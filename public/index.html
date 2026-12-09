@@ -124,6 +124,7 @@ tr.row:hover{background:#f7f9ff}
   <div class="sp"></div>
   <span class="user" id="user"></span>
   <button class="btn" id="reload">Recargar</button>
+  <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,text/csv" class="hide">
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
   <button class="btn" id="logoutBtn">Salir</button>
 </header>
@@ -184,24 +185,14 @@ var S = {leads:[], stages:[], owners:[], priorities:[], presets:{}, view:'dash',
 var $ = function(id){return document.getElementById(id)};
 var esc = function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 
-// almacenamiento local seguro (puede estar bloqueado dentro de Apps Script)
+// almacenamiento local seguro (puede estar bloqueado)
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},2200)}
-// URL de la implementación de Apps Script (Implementar -> Administrar implementaciones -> URL de la aplicación web)
-var API_URL='https://script.google.com/macros/s/AKfycbyAip1rCrSUyo9gDwRamtonWwkCP2I3oAPIu4YXW6FI7cCACiClTYRMwEU9qQ_h75uTqA/exec';
-function run(fn){var args=[].slice.call(arguments,1);return new Promise(function(ok,ko){
-  window.getToken().then(function(t){
-    // text/plain evita el preflight de CORS que Apps Script no soporta
-    return fetch(API_URL,{method:'POST',headers:{'content-type':'text/plain;charset=utf-8'},body:JSON.stringify({token:t,fn:fn,args:args})});
-  }).then(function(r){
-    return r.json().then(function(j){
-      if(j.auth)window.dispatchEvent(new CustomEvent('authfail',{detail:j.error||'Sin acceso'}));
-      if(!j.ok)throw new Error(j.error||'Error del servidor');
-      return j.result;
-    });
-  }).then(ok).catch(function(e){toast('Error: '+(e.message||e));ko(e)});
-})}
+// La interfaz habla con Firestore a través de window.api (ver app.js y core.js)
+function run(fn){var args=[].slice.call(arguments,1);
+  return Promise.resolve().then(function(){return window.api[fn].apply(null,args)})
+    .catch(function(e){toast('Error: '+(e.message||e));throw e})}
 
 function parseDate(s){ // "12/09/2026 1:14am" (mm/dd/yyyy)
   var m=/(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)\s*(am|pm)?/i.exec(s||'');
@@ -661,67 +652,21 @@ $('repWa').onclick=function(){
 };
 
 $('reload').onclick=load;
+$('impBtn').onclick=function(){$('impFile').click()};
+$('impFile').onchange=function(e){
+  var f=e.target.files[0];e.target.value='';if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    toast('Importando…');
+    run('importCsv',r.result).then(function(x){
+      alert('Importados: '+x.importados+'\nYa existían: '+x.omitidos+'\nFilas sin datos: '+x.vacios);
+      load();
+    });
+  };
+  r.readAsText(f,'utf-8');
+};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')$('dClose').click()});
 </script>
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw",
-  authDomain: "crmbeboymike.firebaseapp.com",
-  projectId: "crmbeboymike",
-  storageBucket: "crmbeboymike.firebasestorage.app",
-  messagingSenderId: "827986815532",
-  appId: "1:827986815532:web:06277b5717253887ae7f89"
-};
-const auth = getAuth(initializeApp(firebaseConfig));
-const $$ = (id) => document.getElementById(id);
-const msg = (t) => { $$('lgErr').textContent = t || ''; };
-const FRIENDLY = {
-  'auth/invalid-credential': 'Correo o contraseña incorrectos',
-  'auth/wrong-password': 'Correo o contraseña incorrectos',
-  'auth/user-not-found': 'Correo o contraseña incorrectos',
-  'auth/invalid-email': 'Correo no válido',
-  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos',
-  'auth/network-request-failed': 'Sin conexión. Revisa tu internet'
-};
-
-window.getToken = () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error('Sesión no iniciada'));
-
-let started = false;
-onAuthStateChanged(auth, (u) => {
-  if (u) {
-    $$('login').classList.add('hide');
-    if (!started) { started = true; window.load(); }
-  } else {
-    started = false;
-    $$('login').classList.remove('hide');
-  }
-});
-
-$$('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  msg(''); $$('lgBtn').disabled = true; $$('lgBtn').textContent = 'Entrando…';
-  try {
-    await signInWithEmailAndPassword(auth, $$('lgEmail').value.trim(), $$('lgPass').value);
-    $$('lgPass').value = '';
-  } catch (err) {
-    msg(FRIENDLY[err.code] || 'No se pudo iniciar sesión');
-  }
-  $$('lgBtn').disabled = false; $$('lgBtn').textContent = 'Entrar';
-});
-$$('lgReset').addEventListener('click', async () => {
-  const em = $$('lgEmail').value.trim();
-  if (!em) { msg('Escribe tu correo arriba y vuelve a pulsar'); return; }
-  try { await sendPasswordResetEmail(auth, em); msg('Te enviamos un correo para restablecer la contraseña'); }
-  catch (err) { msg(FRIENDLY[err.code] || 'No se pudo enviar el correo'); }
-});
-$$('logoutBtn').addEventListener('click', () => signOut(auth));
-window.addEventListener('authfail', async (e) => {
-  await signOut(auth);
-  msg(e.detail);
-});
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

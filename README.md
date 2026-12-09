@@ -1,19 +1,20 @@
 # CRM Leads · Bebo y Mike
 
-Interfaz en **Vercel** (`public/index.html`) + API en **Google Apps Script** (`apps-script/Code.gs`) que lee y
-escribe la hoja de Google Sheets. El login es con **Firebase Auth** (correo y contraseña): la API solo responde si
-el token de Firebase es válido y el correo está en `ALLOWED_EMAILS`.
+Sitio estático en Vercel + login con Firebase (correo y contraseña) + datos en Firestore.
+No hay servidor, ni Apps Script, ni cuenta de servicio.
 
-## Puesta en marcha
+- `public/index.html` interfaz (Resumen, Pipeline, Leads, Cola, Reporte)
+- `public/core.js` lógica: datos, métricas, cola y reportes de WhatsApp
+- `public/app.js` conexión con Firebase y login
+- `firestore.rules` reglas: solo los correos de la lista pueden leer y escribir
+- `test/` pruebas (`node test/run.mjs`, `python3 test/ui.py`)
 
-1. **Firebase** (proyecto `crmbeboymike`) → Authentication → activa *Correo electrónico/contraseña* y crea los usuarios.
-2. **Apps Script** (el proyecto de la hoja): pega `apps-script/Code.gs` (reemplaza todo, y puedes borrar `Index.html`).
-   - Edita `ALLOWED_EMAILS` con los correos de los usuarios de Firebase.
-   - **Implementar → Administrar implementaciones → ✏️ Editar** la existente: *Ejecutar como*: **Yo** · *Quién tiene acceso*: **Cualquier persona** · Versión: **Nueva versión** → Implementar.
-   - La URL no cambia. Si creas una implementación nueva, pega la URL en `API_URL` dentro de `public/index.html`.
-3. **Vercel** → Add New → Project → importa este repo (sin variables ni build). Cada `git push` se despliega solo.
+## Puesta en marcha (una sola vez)
+1. Firebase → Build → **Firestore Database** → Crear base de datos (modo producción, región cercana).
+2. Firestore → **Reglas** → pega el contenido de `firestore.rules` → Publicar.
+3. Firebase → Authentication → Usuarios → agrega tu correo y contraseña.
+4. Vercel despliega solo con cada push a `main`.
+5. En la app: **Importar CSV** con el archivo descargado de tu hoja (Archivo → Descargar → CSV). Reimportar no duplica.
 
-## Notas
-- Si cambias `Code.gs`, pégalo en Apps Script y crea una **nueva versión** de la implementación.
-- Los reportes automáticos por correo (8:00 / 17:00) siguen funcionando: ejecuta `instalarTriggers` una vez.
-- Pruebas: `node test/run.js` (API) y `python3 test/ui.py` (interfaz); usan una hoja simulada.
+## Dar acceso a otra persona
+Crea su usuario en Authentication y agrega su correo en la lista de `firestore.rules`; publica las reglas.

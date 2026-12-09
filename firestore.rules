@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo estos correos pueden leer y escribir. Para dar acceso a alguien más, agrega su correo y vuelve a publicar.
+    function permitido() {
+      return request.auth != null
+        && request.auth.token.email in ['jlopez@invictabp.com'];
+    }
+    match /{document=**} {
+      allow read, write: if permitido();
+    }
+  }
+}
