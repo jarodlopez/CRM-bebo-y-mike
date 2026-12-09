@@ -189,7 +189,7 @@ function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},2200)}
 // URL de la implementación de Apps Script (Implementar -> Administrar implementaciones -> URL de la aplicación web)
-var API_URL='https://script.google.com/macros/s/AKfycbxCVwGzpGzny82zJ6yKeKYY_q0Ra78qjBzVYuB-wfCB1uRCQTOEDxqrnHo3y948yFAUqg/exec';
+var API_URL='https://script.google.com/macros/s/AKfycbyAip1rCrSUyo9gDwRamtonWwkCP2I3oAPIu4YXW6FI7cCACiClTYRMwEU9qQ_h75uTqA/exec';
 function run(fn){var args=[].slice.call(arguments,1);return new Promise(function(ok,ko){
   window.getToken().then(function(t){
     // text/plain evita el preflight de CORS que Apps Script no soporta
