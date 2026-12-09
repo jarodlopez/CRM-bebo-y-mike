@@ -10,7 +10,7 @@
 // ====== ACCESO (login con Firebase) ======
 var FIREBASE_API_KEY = 'AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw'; // clave web pública del proyecto crmbeboymike
 // Correos que pueden usar el CRM (los mismos que creas en Firebase -> Authentication -> Usuarios).
-var ALLOWED_EMAILS = ['TU_CORREO@gmail.com', 'bebo@gmail.com', 'mike@gmail.com'];
+var ALLOWED_EMAILS = ['jlopez@invictabp.com'];
 
 // ====== CONFIGURACIÓN ======
 var SPREADSHEET_ID = '1wvLAWIAHcIlAmdLDk4we7n0ptCzWsyzKNsazUTN1bII';
