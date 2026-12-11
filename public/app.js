@@ -27,6 +27,32 @@ const core = createApi({
 window.kbLoad = async () => { const d = await getDoc(doc(db, 'kb', 'guia')); return d.exists() ? JSON.parse(d.data().json) : null; };
 window.kbSave = (k) => setDoc(doc(db, 'kb', 'guia'), { json: JSON.stringify(k), actualizado: new Date().toISOString() });
 
+// Bandeja: leads que manda la hoja (colección bandeja). Se cargan a leads solo los que escojas.
+const LEAD_FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
+  'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial'];
+window.bandejaLoad = async () => {
+  const [b, l] = await Promise.all([getDocs(collection(db, 'bandeja')), getDocs(collection(db, 'leads'))]);
+  const ids = new Set(l.docs.map((d) => d.id));
+  return b.docs.map((d) => ({ ...d.data(), id: d.id, cargado: ids.has(d.id) }));
+};
+window.bandejaCargar = async (items) => {
+  const l = await getDocs(collection(db, 'leads'));
+  const ids = new Set(l.docs.map((d) => d.id));
+  const nuevos = items.filter((x) => !ids.has(x.id)); // los que ya están no se tocan
+  for (let i = 0; i < nuevos.length; i += 400) {
+    const wb = writeBatch(db);
+    nuevos.slice(i, i + 400).forEach((x) => {
+      const d = {};
+      LEAD_FIELDS.forEach((k) => { d[k] = String(x[k] || ''); });
+      if (!d.etapa || d.etapa === 'Registrado' || d.etapa === 'Lead nuevo') d.etapa = 'Nuevo';
+      d.intentos = 0;
+      wb.set(doc(db, 'leads', x.id), d);
+    });
+    await wb.commit();
+  }
+  return nuevos.length;
+};
+
 // La interfaz llama a window.api.<función>(...) y recibe una promesa
 window.api = {};
 Object.keys(core).forEach((k) => {

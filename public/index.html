@@ -120,6 +120,7 @@ tr.row:hover{background:#f7f9ff}
   <h1>CRM Leads · Bebo y Mike</h1>
   <nav>
     <button data-v="guia">Guía</button>
+    <button data-v="bandeja">Bandeja</button>
     <button data-v="dash" class="on">Resumen</button>
     <button data-v="pipe">Pipeline</button>
     <button data-v="list">Leads</button>
@@ -147,6 +148,7 @@ tr.row:hover{background:#f7f9ff}
   <section id="v-cola" class="hide"><div class="filters" id="colaFilters"></div><div id="colaBody"></div></section>
 
   <section id="v-guia" class="hide"></section>
+  <section id="v-bandeja" class="hide"></section>
   <section id="v-rep" class="hide">
     <div class="filters">
       <select id="repType"><option value="inicio">Inicio de gestión</option><option value="cierre">Cierre de gestión</option></select>
@@ -218,7 +220,7 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 // ---------- carga ----------
 function load(){
   $('loading').classList.remove('hide');
-  ['guia','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['guia','bandeja','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};
@@ -293,9 +295,9 @@ function filtered(ignoreStage){
 
 // ---------- vistas ----------
 function render(){
-  ['guia','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['guia','bandeja','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===S.view)});
-  if(S.view==='guia')renderGuia();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='cola')renderCola();else renderList();
+  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='cola')renderCola();else renderList();
 }
 document.querySelector('nav').addEventListener('click',function(e){if(e.target.dataset.v){S.view=e.target.dataset.v;render()}});
 
@@ -674,6 +676,7 @@ $('impFile').onchange=function(e){
 document.addEventListener('keydown',function(e){if(e.key==='Escape')$('dClose').click()});
 </script>
 <script src="kb.js"></script>
+<script src="bandeja.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
