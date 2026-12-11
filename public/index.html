@@ -77,6 +77,10 @@ tr.row:hover{background:#f7f9ff}
 .load{padding:60px;text-align:center;color:var(--mut)}
 .bulk{display:none;gap:8px;align-items:center;background:var(--brand2);padding:8px 12px;border-radius:10px;margin-bottom:10px}
 .bulk.on{display:flex;flex-wrap:wrap}
+.kb-top{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.kb-top input{flex:1;min-width:160px;padding:8px;border:1px solid #ccd;border-radius:8px}
+.kb-tabs{display:flex;flex-wrap:wrap;gap:6px;width:100%}.kb-tabs button{padding:6px 12px;border:1px solid #ccd;border-radius:16px;background:#fff;cursor:pointer}.kb-tabs button.on{background:#1f3a5f;color:#fff}
+.kb-c{border:1px solid #e3e6ee;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}.kb-t{margin-top:6px;line-height:1.5;font-size:15px}
+.kb-warn{background:#fff4e0;border:1px solid #f0c36d;border-radius:8px;padding:8px}.kb-tb{width:100%;border-collapse:collapse;background:#fff}.kb-tb td,.kb-tb th{border-bottom:1px solid #eee;padding:6px;text-align:left}.kb-vin{font-size:11px;color:#667}
 .hide{display:none}
 .qc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px}
 .qc.dim{opacity:.55}
@@ -115,6 +119,7 @@ tr.row:hover{background:#f7f9ff}
 <header>
   <h1>CRM Leads · Bebo y Mike</h1>
   <nav>
+    <button data-v="guia">Guía</button>
     <button data-v="dash" class="on">Resumen</button>
     <button data-v="pipe">Pipeline</button>
     <button data-v="list">Leads</button>
@@ -141,6 +146,7 @@ tr.row:hover{background:#f7f9ff}
 
   <section id="v-cola" class="hide"><div class="filters" id="colaFilters"></div><div id="colaBody"></div></section>
 
+  <section id="v-guia" class="hide"></section>
   <section id="v-rep" class="hide">
     <div class="filters">
       <select id="repType"><option value="inicio">Inicio de gestión</option><option value="cierre">Cierre de gestión</option></select>
@@ -212,7 +218,7 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 // ---------- carga ----------
 function load(){
   $('loading').classList.remove('hide');
-  ['dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['guia','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};
@@ -289,7 +295,7 @@ function filtered(ignoreStage){
 function render(){
   ['dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===S.view)});
-  if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='cola')renderCola();else renderList();
+  if(S.view==='guia')renderGuia();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='cola')renderCola();else renderList();
 }
 document.querySelector('nav').addEventListener('click',function(e){if(e.target.dataset.v){S.view=e.target.dataset.v;render()}});
 
@@ -667,6 +673,7 @@ $('impFile').onchange=function(e){
 };
 document.addEventListener('keydown',function(e){if(e.key==='Escape')$('dClose').click()});
 </script>
+<script src="kb.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

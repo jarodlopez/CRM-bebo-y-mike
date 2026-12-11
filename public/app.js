@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, getDocs, query, where, writeBatch, increment }
+import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, writeBatch, increment }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { createApi } from "./core.js";
 
@@ -22,6 +22,10 @@ const core = createApi({
   db,
   getEmail: () => (auth.currentUser ? auth.currentUser.email : '')
 });
+
+// Contenido de la guía de llamada: un solo documento kb/guia, guardado como texto JSON
+window.kbLoad = async () => { const d = await getDoc(doc(db, 'kb', 'guia')); return d.exists() ? JSON.parse(d.data().json) : null; };
+window.kbSave = (k) => setDoc(doc(db, 'kb', 'guia'), { json: JSON.stringify(k), actualizado: new Date().toISOString() });
 
 // La interfaz llama a window.api.<función>(...) y recibe una promesa
 window.api = {};
