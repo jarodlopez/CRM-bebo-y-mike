@@ -293,7 +293,7 @@ function filtered(ignoreStage){
 
 // ---------- vistas ----------
 function render(){
-  ['dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['guia','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===S.view)});
   if(S.view==='guia')renderGuia();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='cola')renderCola();else renderList();
 }
