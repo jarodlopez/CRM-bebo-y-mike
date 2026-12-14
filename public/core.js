@@ -126,7 +126,7 @@ export function sheetLead(l) {
     id: l.id, nombre: l.nombre, canal: l.canal, formulario: l.formulario, etapa: l.etapa,
     vendedor: l.propietario === 'Unassigned' ? '' : l.propietario,
     telefono: l.whatsapp || l.telefono || l.telefono2 || '', correo: l.correo, fecha: l.fecha,
-    proximo: l.proximo, ultimo: l.ultimoContacto, notas: str(l.historial).split('\n')[0],
+    proximo: l.proximo, ultimo: l.ultimoContacto, notas: str(l.historial).split('\n')[0].replace(/^\[[^\]]*\]\s*(?:[\w.-]+:\s*)?/, ''),
     asistencia: l.asistencia, cierre: l.cierre, vehiculo: l.vehiculo, citaFecha: l.citaFecha, proxAccion: l.proxAccion, reactivado: l.reactivado,
     llamadas: l.llamadas, whatsapps: l.whatsapps, emails: l.emails, ultIntento: l.ultIntento, intentosDia: l.intentosDia, ultResultado: l.ultResultado
   };
