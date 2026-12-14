@@ -456,6 +456,7 @@ function openLead(id){
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
   sec('Plantilla de WhatsApp','wa','<textarea id="tplTxt" rows="2">'+esc(tpl)+'</textarea><div class="user" style="margin-top:4px">Usa {nombre}. Se guarda en este navegador.</div>');
+  pillify($('dBody'));
   $('drawer').classList.add('open');
 }
 $('dClose').onclick=function(){$('drawer').classList.remove('open');S.cur=null};
@@ -491,6 +492,26 @@ $('dBody').addEventListener('click',function(e){
 });
 $('dBody').addEventListener('input',function(e){if(e.target.id==='tplTxt')lsSet('wa_tpl',e.target.value)});
 
+// desplegables -> botones: el <select> queda oculto (guarda el valor) y se muestran opciones en botones
+function pillify(root){
+  var sels=root.querySelectorAll('select[id^="e_"],select[id^="n_"]');
+  for(var i=0;i<sels.length;i++){
+    var sel=sels[i],par=sel.parentNode,opt=[].slice.call(sel.options),h='';
+    par.classList.add('full');sel.style.display='none';
+    opt.forEach(function(o){if(o.value===''&&!o.text.trim())return;h+='<button type="button" class="pill" data-v="'+esc(o.value)+'">'+esc(o.text)+'</button>'});
+    var d=document.createElement('div');d.className='pills';d.dataset.for=sel.id;d.dataset.blank=opt.some(function(o){return o.value===''&&!o.text.trim()})?'1':'';d.innerHTML=h;
+    par.appendChild(d);syncPills(d);
+  }
+  var pr=root.querySelector('#e_proximo');
+  if(pr){var q=document.createElement('div');q.className='pills qd';q.innerHTML='<button type="button" class="pill" data-d="1">Mañana</button><button type="button" class="pill" data-d="3">En 3 días</button><button type="button" class="pill" data-d="7">En 1 semana</button><button type="button" class="pill" data-d="0">Quitar</button>';pr.parentNode.appendChild(q)}
+}
+function syncPills(d){var sel=$(d.dataset.for),bs=d.querySelectorAll('.pill');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].dataset.v===sel.value)}
+$('dBody').addEventListener('click',function(e){
+  var b=e.target.closest('.pill');if(!b)return;
+  if(b.dataset.d!==undefined){var inp=$('e_proximo'),n=+b.dataset.d;if(!n){inp.value=''}else{var t=new Date();t.setDate(t.getDate()+n);inp.value=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}return}
+  var d=b.parentNode,sel=$(d.dataset.for);if(!sel)return;
+  sel.value=(b.classList.contains('on')&&d.dataset.blank)?'':b.dataset.v;syncPills(d);
+});
 function refreshView(){render()}
 function saveLead(id,patch,keepOpen){
   var l=byId(id),prev={};Object.keys(patch).forEach(function(k){prev[k]=l[k];l[k]=patch[k]});
@@ -727,6 +748,7 @@ $('newBtn').onclick=function(){
    '<div><label>Propietario</label><select id="n_propietario">'+opts(['Unassigned'].concat(S.owners),'Unassigned')+'</select></div>'+
    '<div class="full"><label>Notas</label><textarea id="n_notas" rows="3" style="width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></textarea></div>'+
    '<div class="full"><button class="btn p" id="createBtn">Crear lead</button></div></div>';
+  pillify($('dBody'));
   $('drawer').classList.add('open');S.cur=null;
 };
 $('dBody').addEventListener('click',function(e){if(e.target.id==='pasteGo')aplicarForm()});

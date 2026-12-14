@@ -299,3 +299,10 @@ h3.mes{margin:22px 0 10px;font-size:16px}
 }
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}.kpi b{font-size:30px}.f{grid-template-columns:1fr}.filters input[type=search]{min-width:0;flex:1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* opciones en botones (en vez de desplegables) */
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px;cursor:pointer;transition:background .12s,border-color .12s}
+.pill:hover{background:#eef2f6;border-color:#b8c4d1}
+.pill.on{background:var(--brand);border-color:#a9d90f;color:var(--brandink);font-weight:600}
+.pills.qd{margin-top:6px}.pills.qd .pill{font-size:12px;padding:3px 10px;color:var(--mut)}

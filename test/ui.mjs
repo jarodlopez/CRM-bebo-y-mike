@@ -61,6 +61,12 @@ try {
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
   await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 / 3')");
   ok(true, 'intento registrado → 1 / 3');
+  ok((await pg.locator('#dBody select:visible').count()) === 0, 'el panel no tiene desplegables visibles');
+  await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta'); await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta');
+  ok((await pg.inputValue('#e_prioridad')) === '', 'tocar de nuevo un botón activo lo quita');
+  await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta');
+  ok((await pg.inputValue('#e_prioridad')) === 'Alta', 'botón de prioridad elige el valor');
+  await pg.click('.qd .pill >> text=Mañana'); ok((await pg.inputValue('#e_proximo')).length === 10, 'botón de próximo seguimiento: mañana');
   await pg.fill('#e_vehiculo', 'Hilux'); await pg.fill('#e_citaFecha', '2026-12-20T15:30'); await pg.click('#saveBtn');
   await pg.waitForFunction("document.querySelector('#e_vehiculo') && document.querySelector('#e_vehiculo').value==='Hilux'");
   await pg.waitForFunction("document.getElementById('toast').textContent==='Guardado'");
