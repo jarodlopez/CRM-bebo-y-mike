@@ -75,7 +75,7 @@ Object.keys(core).forEach((k) => {
 // ---- Envío a la hoja de Invicta (Apps Script apps-script/Code.gs) ----
 // URL de la implementación (Implementar -> Administrar implementaciones -> URL de la aplicación web). Si se deja vacía,
 // el botón "Hoja" la pide una vez y la guarda en este navegador.
-const SHEET_URL = '';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwMrl2Lr60gKgPTh8XSwasmCbAdIxW4O8zpP3Rr6_ltvnIJhC_dopRLKSoP6yEnLEvUeA/exec';
 const ls = { getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* bloqueado */ } } };
 const sheetUrl = () => SHEET_URL || ls.getItem('sheetUrl') || '';
