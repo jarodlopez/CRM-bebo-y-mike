@@ -161,6 +161,15 @@ assert.match(fdl.g[2].find((v) => typeof v === 'string' && v.startsWith('=sum'))
 assert.strictEqual(fdl.g[1][1], 'Reporte FDL ' + mesActual.toUpperCase());
 console.log('Reporte FDL OK');
 
+// ---- eliminar leads: se vacía su fila en la hoja (se conserva el vendedor de la plantilla) ----
+const filaJuan = tab.g.findIndex((r) => r[16] === juan.id);
+assert.ok(filaJuan >= 0, 'juan está en la hoja');
+const vend = tab.g[filaJuan][7];
+const bor = post({ token: 'tok:jlopez@invictabp.com', action: 'borrarLeads', ids: [juan.id, 'no-existe'] });
+assert.strictEqual(bor.result.borrados, 1);
+assert.strictEqual(tab.g[filaJuan][1], ''); assert.strictEqual(tab.g[filaJuan][16], ''); assert.strictEqual(tab.g[filaJuan][7], vend);
+console.log('eliminar en la hoja OK');
+
 // ---- falla de red / estado pendiente se conserva ----
 const roto = createSheetSync({ getUrl: () => 'https://x/exec', getToken: async () => 'tok:jlopez@invictabp.com', api, storage, fetchFn: async () => { throw new Error('sin conexión'); }, onStatus() {}, delay: 5 });
 roto.mark([ana.id]);

@@ -93,7 +93,8 @@ const str = (v) => (v === null || v === undefined) ? '' : String(v);
 export function parseCsv(text) {
   if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
   const first = text.split(/\r?\n/, 1)[0] || '';
-  const sep = (first.split(';').length > first.split(',').length) ? ';' : ',';
+  const cnt = (c) => first.split(c).length;
+  const sep = (cnt('\t') > cnt(',') && cnt('\t') > cnt(';')) ? '\t' : (cnt(';') > cnt(',') ? ';' : ','); // pegado desde Excel/Sheets = tabulaciones
   const rows = [];
   let row = [], f = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -171,7 +172,7 @@ export function createApi({ fs, db, getEmail }) {
   async function commit(ops) {
     for (let i = 0; i < ops.length; i += 450) {
       const b = writeBatch(db);
-      ops.slice(i, i + 450).forEach((o) => { if (o[0] === 'set') b.set(o[1], o[2]); else b.update(o[1], o[2]); });
+      ops.slice(i, i + 450).forEach((o) => { if (o[0] === 'set') b.set(o[1], o[2]); else if (o[0] === 'delete') b.delete(o[1]); else b.update(o[1], o[2]); });
       await b.commit();
     }
   }
@@ -388,6 +389,17 @@ export function createApi({ fs, db, getEmail }) {
       return { importados, actualizados, ids };
     },
 
+    /** Elimina leads (y deja constancia en la bitácora). */
+    async deleteLeads(ids) {
+      await loadLeads();
+      const lista = Array.from(new Set((ids || []).map(String))).filter((id) => cache.has(id));
+      const ops = [];
+      lista.forEach((id) => { ops.push(['delete', doc(db, 'leads', id)], logOp(id, cache.get(id).nombre, 'Lead eliminado', '')); });
+      await commit(ops);
+      lista.forEach((id) => cache.delete(id));
+      return { eliminados: lista.length, ids: lista };
+    },
+
     /** Importa el CSV descargado de la hoja de Google. Los leads que ya existen se omiten. */
     async importCsv(text) {
       const rows = parseCsv(String(text || ''));
@@ -397,25 +409,44 @@ export function createApi({ fs, db, getEmail }) {
       head.forEach((h, i) => { if (CSV_HEADERS[h] && !(CSV_HEADERS[h] in colOf)) colOf[CSV_HEADERS[h]] = i; });
       if (!('nombre' in colOf)) throw new Error('No encuentro la columna "Nombre". ¿Es el CSV de la hoja de leads?');
       await loadLeads();
-      const ops = [];
-      let importados = 0, omitidos = 0, vacios = 0;
+      const ops = [], ids = [];
+      let importados = 0, actualizados = 0, omitidos = 0, vacios = 0;
       const seen = new Set();
+      // ya existentes: por ID, por teléfono (últimos 10 dígitos), por correo o por nombre
+      const tel10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+      const idx = { tel: new Map(), mail: new Map(), name: new Map() };
+      const indexar = (l) => {
+        [l.telefono, l.whatsapp, l.telefono2].forEach((t) => { const k = tel10(t); if (k.length === 10 && !idx.tel.has(k)) idx.tel.set(k, l); });
+        const m = str(l.correo).trim().toLowerCase(); if (m && !idx.mail.has(m)) idx.mail.set(m, l);
+        const n = normName(l.nombre); if (n && !idx.name.has(n)) idx.name.set(n, l);
+      };
+      cache.forEach(indexar);
       rows.slice(1).forEach((r) => {
         const g = (k) => (k in colOf ? str(r[colOf[k]]).trim() : '');
         if (!g('nombre') && !g('correo') && !g('telefono') && !g('whatsapp')) { vacios++; return; }
         const id = g('id') || 'i' + hash([g('fecha'), g('nombre'), g('correo'), g('telefono'), g('whatsapp')].join('|'), 5381) +
           hash([g('nombre'), g('fecha'), g('whatsapp'), g('correo')].join('~'), 52711);
-        if (cache.has(id) || seen.has(id)) { omitidos++; return; }
+        if (seen.has(id)) { omitidos++; return; }
         seen.add(id);
+        const dup = cache.get(id) || idx.tel.get(tel10(g('telefono') || g('whatsapp'))) || idx.mail.get(g('correo').toLowerCase()) || idx.name.get(normName(g('nombre')));
+        if (dup) { // ya está en el CRM: se pone la fecha de creación real y se completa lo que le falte (no se pisa nada más)
+          const p = {};
+          if (g('fecha') && g('fecha') !== dup.fecha) p.fecha = g('fecha');
+          ['correo', 'origen', 'formulario', 'canal', 'etiquetas', 'telefono', 'whatsapp', 'telefono2'].forEach((k) => { if (g(k) && g(k) !== dup[k] && (!str(dup[k]).trim() || (k === 'origen' && dup[k] === 'Orgánica'))) p[k] = g(k); }); // «Orgánica» es el valor por defecto de un lead creado a mano
+          if (Object.keys(p).length) { ops.push(['update', doc(db, 'leads', dup.id), p]); cache.set(dup.id, Object.assign({}, dup, p)); actualizados++; } else omitidos++;
+          return;
+        }
         const d = {};
         FIELDS.forEach((k) => { d[k] = g(k); });
         d.etapa = normStage(d.etapa);
         d.intentos = (d.historial.match(/\] [^:\n]+: (Llamada|WhatsApp|Email): /g) || []).length;
         ops.push(['set', doc(db, 'leads', id), d]);
+        const nuevo = toLead(id, d); cache.set(id, nuevo); indexar(nuevo);
+        ids.push(id);
         importados++;
       });
       await commit(ops);
-      return { importados, omitidos, vacios, total: rows.length - 1 };
+      return { importados, actualizados, omitidos, vacios, total: rows.length - 1, ids };
     },
 
     // ---------- métricas ----------
@@ -536,7 +567,7 @@ export function createApi({ fs, db, getEmail }) {
 
   // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
   let chain = Promise.resolve();
-  ['updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv'].forEach((k) => {
+  ['updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });

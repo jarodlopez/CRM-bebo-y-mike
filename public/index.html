@@ -54,7 +54,8 @@
   <button class="btn" id="reload">Recargar</button>
   <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta todos los leads y el Reporte FDL">Hoja: conectar</button>
   <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
-  <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,text/csv" class="hide">
+  <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hide">
+  <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
 </header>
 
@@ -108,6 +109,7 @@
       <select id="bulkAct"><option value="">Registrar gestión…</option></select>
       <button class="btn s" id="bulkApply">Aplicar</button>
       <button class="btn s" id="bulkClear">Limpiar</button>
+      <button class="btn s bad" id="bulkDel">Eliminar</button>
     </div>
     <div class="tw"><table id="tbl"></table></div>
     <div class="pager" id="pager"></div>
@@ -120,6 +122,12 @@
   <div class="dh"><div style="flex:1"><b id="dName"></b><div id="dSub" class="user"></div></div><button class="btn s" id="dClose">Cerrar</button></div>
   <div class="db" id="dBody"></div>
 </aside>
+<div class="modal hide" id="pasteModal"><div class="mbox">
+  <h3>Pegar datos de leads</h3>
+  <p class="user">Copia la tabla desde Excel o Google Sheets (con la fila de encabezados: Fecha de creación, Nombre, Correo electrónico, Origen, Formulario, Canal, Etapa, Propietario, Etiquetas, Teléfono) y pégala aquí. Cada dato va a su casilla; los que ya existen (por teléfono, correo o nombre) no se duplican: se les pone la fecha de creación y se completa lo que les falte.</p>
+  <textarea id="pasteData" rows="12" placeholder="Fecha de creación&#9;Nombre&#9;Correo electrónico&#9;…"></textarea>
+  <div class="mact"><span class="user" id="pasteInfo"></span><div class="sp"></div><button class="btn" id="pasteCancel" type="button">Cancelar</button><button class="btn p" id="pasteOk" type="button">Cargar leads</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -332,6 +340,20 @@ $('tbl').addEventListener('click',function(e){
 $('pager').addEventListener('click',function(e){if(e.target.id==='pp'){S.page--;renderList()}if(e.target.id==='pn'){S.page++;renderList()}});
 function updBulk(){var n=Object.keys(S.sel).length;$('bulk').classList.toggle('on',n>0);$('bulkN').textContent=n}
 $('bulkClear').onclick=function(){S.sel={};renderList()};
+function eliminar(ids,etq){
+  if(!ids.length)return Promise.resolve();
+  if(!confirm('¿Eliminar '+etq+'?\nEsta acción no se puede deshacer. En la hoja de Invicta se vacía su fila.'))return Promise.resolve();
+  return run('deleteLeads',ids).then(function(r){
+    var set={};r.ids.forEach(function(i){set[i]=1});
+    S.leads=S.leads.filter(function(l){return !set[l.id]});
+    r.ids.forEach(function(i){delete S.sel[i]});
+    $('drawer').classList.remove('open');S.cur=null;S.ctlT=0;
+    toast(r.eliminados+' lead'+(r.eliminados===1?'':'s')+' eliminado'+(r.eliminados===1?'':'s'));
+    buildFilters();render();
+  });
+}
+$('bulkDel').onclick=function(){var ids=Object.keys(S.sel);eliminar(ids,ids.length+' leads seleccionados')};
+$('dBody').addEventListener('click',function(e){if(e.target.id==='delBtn'&&S.cur){var l=byId(S.cur);eliminar([S.cur],'a «'+(l&&l.nombre||'este lead')+'»')}});
 $('bulkApply').onclick=function(){
   var ids=Object.keys(S.sel),patch={},q=$('bulkAct').value;
   if($('bulkOwner').value)patch.propietario=$('bulkOwner').value;
@@ -410,7 +432,7 @@ function openLead(id){
    '<div><label>Correo</label><input id="e_correo" value="'+esc(l.correo)+'"></div>'+
    '<div><label>Teléfono</label><input id="e_telefono" value="'+esc(l.telefono)+'"></div>'+
    '<div><label>WhatsApp</label><input id="e_whatsapp" value="'+esc(l.whatsapp)+'"></div>'+
-   '<div class="full"><button class="btn p" id="saveBtn">Guardar cambios</button> <span class="user">Último contacto: '+esc(l.ultimoContacto||'—')+'</span></div>'+
+   '<div class="full"><button class="btn p" id="saveBtn">Guardar cambios</button> <button class="btn bad" id="delBtn" type="button">Eliminar lead</button> <span class="user">Último contacto: '+esc(l.ultimoContacto||'—')+'</span></div>'+
   '</div>'+
   '<h3 style="margin:18px 0 6px;font-size:13px;color:var(--mut)">NOTAS E HISTORIAL</h3>'+
   '<textarea id="noteTxt" rows="3" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px" placeholder="Ej: Llamé, pidió que lo contacte mañana…"></textarea>'+
@@ -709,19 +731,28 @@ $('pullBtn').onclick=function(){
 };
 $('reload').onclick=load;
 $('impBtn').onclick=function(){$('impFile').click()};
+function importar(texto){
+  toast('Importando…');
+  return run('importCsv',texto).then(function(x){
+    alert('Leads nuevos: '+x.importados+'\nYa existían y se completaron: '+x.actualizados+'\nYa existían sin cambios: '+x.omitidos+'\nFilas sin datos: '+x.vacios);
+    return load();
+  });
+}
 $('impFile').onchange=function(e){
   var f=e.target.files[0];e.target.value='';if(!f)return;
   var r=new FileReader();
-  r.onload=function(){
-    toast('Importando…');
-    run('importCsv',r.result).then(function(x){
-      alert('Importados: '+x.importados+'\nYa existían: '+x.omitidos+'\nFilas sin datos: '+x.vacios);
-      load();
-    });
-  };
+  r.onload=function(){importar(r.result)};
   r.readAsText(f,'utf-8');
 };
-document.addEventListener('keydown',function(e){if(e.key==='Escape')$('dClose').click()});
+$('pasteBtn').onclick=function(){$('pasteData').value='';$('pasteInfo').textContent='';$('pasteModal').classList.remove('hide');$('pasteData').focus()};
+$('pasteCancel').onclick=function(){$('pasteModal').classList.add('hide')};
+$('pasteData').addEventListener('input',function(){var n=Math.max(0,$('pasteData').value.split(/\r?\n/).filter(function(x){return x.trim()}).length-1);$('pasteInfo').textContent=n?n+' filas detectadas':''});
+$('pasteOk').onclick=function(){
+  var t=$('pasteData').value;if(!t.trim()){toast('Pega primero la tabla');return}
+  var b=$('pasteOk');b.disabled=true;b.textContent='Cargando…';
+  importar(t).then(function(){$('pasteModal').classList.add('hide')}).catch(function(e){alert('No se pudo cargar: '+(e&&e.message||e))}).then(function(){b.disabled=false;b.textContent='Cargar leads'});
+};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){$('pasteModal').classList.add('hide');$('dClose').click()}});
 </script>
 <script src="kb.js"></script>
 <script src="bandeja.js"></script>

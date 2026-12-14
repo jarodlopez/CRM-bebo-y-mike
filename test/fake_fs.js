@@ -23,6 +23,7 @@ export function writeBatch() {
   const ops = [];
   return {
     set: (r, d) => ops.push(() => { col(r.col)[r.id] = apply({}, d); }),
+    delete: (r) => ops.push(() => { delete col(r.col)[r.id]; }),
     update: (r, d) => ops.push(() => { if (!col(r.col)[r.id]) throw new Error('no existe'); col(r.col)[r.id] = apply(col(r.col)[r.id], d); }),
     commit: async () => { if (ops.length > 500) throw new Error('lote > 500'); store.commits++; ops.forEach((f) => f()); }
   };

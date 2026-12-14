@@ -8,6 +8,10 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
   const read = () => { try { return JSON.parse(storage.getItem(KEY) || '[]'); } catch (e) { return []; } };
   const write = () => { try { storage.setItem(KEY, JSON.stringify(Array.from(dirty))); } catch (e) { /* sin almacenamiento */ } };
   const status = (state, text) => { if (onStatus) onStatus(state, text || '', dirty.size); };
+  const DKEY = 'sheetDel';
+  const readDel = () => { try { return JSON.parse(storage.getItem(DKEY) || '[]'); } catch (e) { return []; } };
+  const del = new Set(readDel());
+  const writeDel = () => { try { storage.setItem(DKEY, JSON.stringify(Array.from(del))); } catch (e) { /* sin almacenamiento */ } };
   const dirty = new Set(read());
   let timer = null, running = false, again = false;
 
@@ -31,6 +35,11 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
     const sent = Array.from(dirty);
     const out = { nuevos: 0, actualizados: 0, omitidos: 0, dias: 0 };
     try {
+      if (del.size) { // leads eliminados en el CRM: se vacía su fila en la hoja
+        const borrar = Array.from(del);
+        try { await call(url, 'borrarLeads', { ids: borrar }); borrar.forEach((id) => del.delete(id)); writeDel(); }
+        catch (e) { /* script de la hoja sin actualizar: queda pendiente y no frena el resto */ }
+      }
       const byId = {};
       (await api.sheetLeads(sent)).forEach((l) => { byId[l.id] = l; });
       if (full) (await api.sheetTodos()).forEach((l) => { byId[l.id] = l; });
@@ -80,13 +89,18 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
     timer = setTimeout(() => { flush(false).catch(() => {}); }, delay);
   }
   return {
+    borrar(ids) {
+      (ids || []).forEach((id) => { if (id) { del.add(String(id)); dirty.delete(String(id)); } });
+      write(); writeDel();
+      if (getUrl()) schedule();
+    },
     mark(ids) {
       (ids || []).forEach((id) => { if (id) dirty.add(String(id)); });
       write(); status(getUrl() ? 'pending' : 'off');
       if (getUrl()) schedule();
     },
     flush, traer, publicar,
-    pending: () => dirty.size,
+    pending: () => dirty.size + del.size,
     start() { if (dirty.size && getUrl()) schedule(); else status(getUrl() ? 'ok' : 'off'); }
   };
 }

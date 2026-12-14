@@ -102,6 +102,7 @@ Object.keys(core).forEach((k) => {
     try {
       const r = await core[k](...args);
       if (MARCA[k]) sheet.mark(MARCA[k](r, args));
+      if (k === 'deleteLeads') sheet.borrar(r.ids);
       // la interfaz recibe copias: si modificara los objetos de la caché de core.js, updateLead no vería el cambio de estatus y no lo registraría
       return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
     } catch (e) {

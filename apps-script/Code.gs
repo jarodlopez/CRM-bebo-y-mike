@@ -62,7 +62,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     var email = verifyToken_(req.token);
     if (ALLOWED_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) === -1) throw new AuthError_('Tu correo no tiene acceso');
-    var actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_ };
+    var actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_, borrarLeads: borrarLeads_ };
     if (!actions.hasOwnProperty(req.action)) throw new Error('Acción no permitida');
     var lock = LockService.getScriptLock();
     lock.waitLock(30000);
@@ -244,6 +244,23 @@ function syncLeads_(req) {
     Object.keys(t.dirty).concat(t.add).forEach(function (i) { sh.getRange(FIRST_ROW_ + +i, START_COL_, 1, COLS_.length).setValues([t.vals[i]]); });
   });
   return res;
+}
+
+/** req.ids = CRM IDs de leads eliminados en el CRM: se vacía su fila en la tabla (el vendedor por defecto de la plantilla se conserva). */
+function borrarLeads_(req) {
+  var ids = {}, n = 0;
+  (req.ids || []).forEach(function (i) { ids[String(i)] = 1; });
+  leadTabs_().forEach(function (sh) {
+    var vals = readTab_(sh);
+    vals.forEach(function (r, i) {
+      if (!String(r[COL_.id]) || !ids[String(r[COL_.id])]) return;
+      var blank = COLS_.map(function () { return ''; });
+      blank[COL_.vendedor] = r[COL_.vendedor]; // el de la plantilla
+      sh.getRange(FIRST_ROW_ + i, START_COL_, 1, COLS_.length).setValues([blank]);
+      n++;
+    });
+  });
+  return { borrados: n };
 }
 
 // ====== HOJA -> CRM ======

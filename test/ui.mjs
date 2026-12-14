@@ -84,6 +84,23 @@ try {
   ok((await pg.innerText('#toast')).includes('al día'), 'Traer de Invicta responde: ' + await pg.innerText('#toast'));
   await pg.waitForTimeout(5000);
   ok((await pg.innerText('#sheetBtn')).startsWith('Hoja: al día'), 'envío automático a la hoja: ' + await pg.innerText('#sheetBtn'));
+  // pegar datos masivos y eliminar
+  await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
+  const nAntes = await pg.locator('tr.row').count();
+  await pg.click('#pasteBtn'); await pg.waitForSelector('#pasteModal:not(.hide)');
+  await pg.fill('#pasteData', 'Fecha de creación\tNombre\tCorreo electrónico\tOrigen\tFormulario\tCanal\tEtapa\tPropietario\tEtiquetas\tTeléfono\n' +
+    '12/14/2026 7:54am\tPegado Uno\tp1@x.com\tPagada\tFormulario Octubre IBP opt\tCorreo electrónico\tRegistrado\tUnassigned\t\t17874750001\n' +
+    '12/13/2026 5:32am\tPegado Dos\t\tPagada\t\tMessenger\tRegistrado\tUnassigned\tIntake,messenger_ads\t\n');
+  await pg.click('#pasteOk'); await pg.waitForSelector('#pasteModal.hide', { state: 'attached', timeout: 8000 });
+  await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n + 2, nAntes, { timeout: 8000 });
+  ok(true, 'pegar datos agrega 2 leads');
+  ok((await pg.locator('tr.row', { hasText: 'Pegado Uno' }).innerText()).includes('12/14/2026 7:54am'), 'la fecha de creación queda en su casilla');
+  await pg.locator('tr.row', { hasText: 'Pegado Uno' }).locator('.cb').check(); await pg.locator('tr.row', { hasText: 'Pegado Dos' }).locator('.cb').check();
+  await pg.click('#bulkDel'); await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n, nAntes, { timeout: 8000 });
+  ok(true, 'eliminar en lote');
+  await pg.locator('tr.row').first().click(); await pg.waitForSelector('#delBtn');
+  await pg.click('#delBtn'); await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n - 1, nAntes, { timeout: 8000 });
+  ok(true, 'eliminar desde el panel del lead');
   await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
 } finally { if (browser) await browser.close(); srv.kill(); }
