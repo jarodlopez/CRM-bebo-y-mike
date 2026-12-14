@@ -56,6 +56,17 @@ try {
 
   await pg.click('[data-go=cola]'); await pg.waitForSelector('.qr');
   ok((await pg.locator('.qr b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
+  ok((await pg.locator('.qr b').first().innerText()) === 'Ana Pérez', 'la cola va por fecha de creación (la más reciente primero)');
+  ok((await pg.locator('.qr .cq-c').first().innerText()).includes('12/08/2026'), 'la cola muestra la fecha de creación');
+  await pg.click('#cqStart'); await pg.waitForSelector('#dTask:not(.hide)');
+  ok((await pg.innerText('#dTask')).includes('TAREA 1 DE 2'), 'iniciar cola abre la tarea 1 de 2');
+  await pg.click('#cqSkip'); await pg.waitForFunction("document.querySelector('#dTask').textContent.includes('TAREA 2 DE 2')");
+  ok(true, 'omitir pasa a la tarea 2');
+  if (SH) await shot('tarea');
+  await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
+  await pg.waitForFunction("document.querySelector('#dTask').textContent.includes('TAREA 1 DE 2')", null, { timeout: 8000 });
+  ok((await pg.innerText('#dTask')).includes('1 completadas'), 'al registrar el intento la tarea se completa y pasa a la siguiente pendiente');
+  await pg.click('#cqStop').catch(() => {}); await pg.click('#cqExit'); await pg.evaluate(() => { S.cq = null; renderCola(); }); await pg.waitForSelector('.qr');
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
   ok((await pg.innerText('#att .att-n')).includes('0 / 3'), 'intentos de hoy 0 / 3');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
@@ -81,7 +92,7 @@ try {
   ok((await pg.inputValue('#n_nombre')) === 'Luz Cosme' && (await pg.inputValue('#n_telefono')) === '+1787555' && (await pg.inputValue('#n_vehiculo')) === 'Usado', 'pegar formulario detecta nombre, teléfono y vehículo');
   await pg.click('#createBtn'); await pg.waitForSelector('#toast.show'); await pg.click('#dClose');
 
-  await pg.click('nav [data-v=dash]'); await pg.waitForTimeout(1200); ok(/^35\s*\/ 150 puntos del día/.test(await pg.innerText('.pts')), '1 intento (5) + 1 agendamiento (30) = 35 puntos');
+  await pg.click('nav [data-v=dash]'); await pg.waitForTimeout(1200); ok(/^40\s*\/ 150 puntos del día/.test(await pg.innerText('.pts')), '2 intentos (10) + 1 agendamiento (30) = 40 puntos');
   await pg.click('nav [data-v=inv]'); await pg.click('#invGen'); await pg.waitForSelector('table.inv');
   ok((await pg.innerText('#invBody')).includes('Nuevos contactos'), 'Reporte Invicta muestra la tabla FDL');
   await pg.click('nav [data-v=rep]'); await pg.selectOption('#repType', 'cierre'); await pg.selectOption('#repWho', 'all'); await pg.click('#repGen');

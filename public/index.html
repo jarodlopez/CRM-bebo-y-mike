@@ -123,6 +123,7 @@
 
 <aside class="drawer" id="drawer">
   <div class="dh"><div class="dav" id="dAv"></div><div class="dti"><b id="dName"></b><div id="dSub" class="user"></div></div><button class="dx" id="dClose" title="Cerrar" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="dtask hide" id="dTask"></div>
   <div class="db" id="dBody"></div>
 </aside>
 <div class="modal hide" id="pasteModal"><div class="mbox">
@@ -456,7 +457,7 @@ function openLead(id){
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
   sec('Plantilla de WhatsApp','wa','<textarea id="tplTxt" rows="2">'+esc(tpl)+'</textarea><div class="user" style="margin-top:4px">Usa {nombre}. Se guarda en este navegador.</div>');
-  pillify($('dBody'));
+  pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
 $('dClose').onclick=function(){$('drawer').classList.remove('open');S.cur=null};
@@ -469,12 +470,12 @@ $('dBody').addEventListener('click',function(e){
   if(b.dataset.att){showRes(b.dataset.att);return}
   if(b.dataset.res!==undefined&&S.attTipo&&S.cur){
     var tipo=S.attTipo;b.disabled=true;
-    run('registrarIntento',S.cur,tipo,b.dataset.res).then(function(n){replaceLead(n);S.ctlT=0;toast(n.aviso);var a=$('att');if(a)a.outerHTML=attHtml(n);render()}).catch(function(){b.disabled=false});
+    run('registrarIntento',S.cur,tipo,b.dataset.res).then(function(n){replaceLead(n);S.ctlT=0;toast(n.aviso);var a=$('att');if(a)a.outerHTML=attHtml(n);render();cqDone(n.id)}).catch(function(){b.disabled=false});
     return;
   }
   if(b.dataset.ag){
     var etapa=b.dataset.ag;
-    saveLead(S.cur,{etapa:etapa},true).then(function(){if(etapa==='Confirmación de cita')toast('Agendado: completa vehículo de interés y fecha de la cita')});
+    var cid=S.cur;saveLead(S.cur,{etapa:etapa},true).then(function(){if(etapa==='Confirmación de cita')toast('Agendado: completa vehículo de interés y fecha de la cita');else cqDone(cid)});
     return;
   }
 });
@@ -669,21 +670,23 @@ function renderCola(){
   return run('getCola').then(function(c){
     var m=S.maxInt;
     var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente],['sinexito','Intentados hoy sin éxito','alert','sx',c.cuenta.sinexito],['exito','Con éxito hoy','check','ex',c.cuenta.exito],['completo',m+' intentos hoy sin éxito','ban','cp',c.cuenta.completo]];
-    var h='<div class="cq-kpis">';
+    S.colaItems=c.items;
+    var h=cqBanner(c)+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
-    h+='</div><div class="cq-note">'+svg('flag')+'<span>Meta: '+m+' intentos por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta). Solo leads en Nuevo, Por agendar y Por reagendar. Abre un lead para registrar el intento.</span></div>';
+    h+='</div><div class="cq-note">'+svg('flag')+'<span>Meta: '+m+' intentos por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta). Solo leads en Nuevo, Por agendar y Por reagendar, ordenados por su fecha de creación (la más reciente primero; los seguimientos vencidos van antes). Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
     G.forEach(function(g){
       var its=c.items.filter(function(i){return i.grupo===g[0]});
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
       if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
-      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Intentos</span><span>Siguiente paso</span><span></span></div>';
+      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Intentos</span><span>Siguiente paso</span><span></span></div>';
       its.slice(0,100).forEach(function(i){
         var dots='';for(var k=0;k<m;k++)dots+='<i class="'+(k<i.hoy?'on':'')+'"></i>';
         var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
         var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
-        h+='<div class="qr '+g[3]+'" data-id="'+esc(i.id)+'">'+
+        h+='<div class="qr '+g[3]+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
           '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+
             (i.vencido?'<small class="due">'+svg('flag')+' Seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
+          '<div class="cq-c">'+esc(String(i.fecha||'').replace(/\s.*$/,''))+(i.fecha&&/\s/.test(i.fecha)?'<small>'+esc(i.fecha.replace(/^\S+\s/,''))+'</small>':'')+'</div>'+
           '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
           '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
           '<div class="cq-t">'+(i.telefono?svg('phone')+esc(i.telefono):'<span class="dim">—</span>')+'</div>'+
@@ -696,7 +699,60 @@ function renderCola(){
     $('colaBody').innerHTML=h;
   });
 }
-$('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q)openLead(q.dataset.id)});
+$('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0)S.cq.i=k;openLead(q.dataset.id)}});
+// ---------- cola como tareas (estilo HubSpot): se entra y van pasando al finalizar ----------
+function cqPendientes(){return (S.colaItems||[]).filter(function(i){return i.grupo==='pendiente'||i.grupo==='sinexito'}).map(function(i){return i.id})}
+function cqBanner(c){
+  var n=cqPendientes().length;
+  if(S.cq){var d=Object.keys(S.cq.done).length;
+    return '<div class="cq-run"><div><b>Cola en curso</b><span>'+d+' de '+S.cq.ids.length+' tareas completadas</span></div><div class="bar"><i style="width:'+Math.round(d/Math.max(1,S.cq.ids.length)*100)+'%"></i></div><button class="btn p" id="cqCont">Continuar</button><button class="btn" id="cqStop">Terminar cola</button></div>'}
+  return '<div class="cq-run"><div><b>Tareas de contacto</b><span>'+n+' leads por gestionar hoy</span></div><div class="sp"></div><button class="btn p" id="cqStart"'+(n?'':' disabled')+'>'+svg('chev')+'Iniciar cola</button></div>';
+}
+function cqStart(){
+  var ids=cqPendientes();if(!ids.length){toast('No hay leads por gestionar');return}
+  S.cq={ids:ids,i:0,done:{}};cqOpen();
+}
+function cqOpen(){var id=S.cq.ids[S.cq.i];if(!byId(id)){cqGo(1);return}openLead(id)}
+function cqGo(dir){
+  var q=S.cq;if(!q)return;
+  var j=q.i+dir;
+  while(j>=0&&j<q.ids.length&&dir>0&&q.done[q.ids[j]])j++;
+  if(j<0){return}
+  if(j>=q.ids.length){
+    var pend=q.ids.filter(function(x){return !q.done[x]});
+    if(pend.length&&dir>0){j=q.ids.indexOf(pend[0])}else{toast('Cola terminada: '+Object.keys(q.done).length+' tareas completadas');S.cq=null;$('drawer').classList.remove('open');S.cur=null;renderCola();return}
+  }
+  q.i=j;cqOpen();
+}
+function cqDone(id){
+  if(!S.cq||S.cq.ids[S.cq.i]!==id)return;
+  S.cq.done[id]=1;toast('Tarea completada');
+  setTimeout(function(){if(S.cq&&S.cq.ids[S.cq.i]===id&&S.cur===id)cqGo(1)},900);
+}
+function paintTask(){
+  var t=$('dTask'),q=S.cq;
+  if(!q||!S.cur||q.ids[q.i]!==S.cur){t.classList.add('hide');return}
+  var d=Object.keys(q.done).length,seg='';
+  for(var k=0;k<q.ids.length&&q.ids.length<=40;k++)seg+='<i class="'+(q.done[q.ids[k]]?'ok':k===q.i?'cur':'')+'"></i>';
+  t.innerHTML='<div class="dt-top"><b>TAREA '+(q.i+1)+' DE '+q.ids.length+'</b><span>'+d+' completadas'+(q.done[S.cur]?' · esta ya está hecha':'')+'</span></div>'+
+    '<div class="dt-seg">'+seg+'</div>'+
+    '<div class="dt-b"><button class="btn s" id="cqPrev"'+(q.i?'':' disabled')+'>Anterior</button><span class="sp"></span><button class="btn s" id="cqSkip">Omitir</button><button class="btn s p" id="cqNext">Completar y siguiente</button><button class="btn s" id="cqExit">Salir</button></div>';
+  t.classList.remove('hide');
+}
+$('drawer').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.id==='cqPrev')cqGo(-1);
+  else if(b.id==='cqSkip')cqGo(1);
+  else if(b.id==='cqNext'){S.cq.done[S.cur]=1;cqGo(1)}
+  else if(b.id==='cqExit'){$('drawer').classList.remove('open');S.cur=null;if(S.view==='cola')renderCola()}
+});
+$('colaBody').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.id==='cqStart')cqStart();
+  else if(b.id==='cqCont'){cqOpen()}
+  else if(b.id==='cqStop'){S.cq=null;renderCola()}
+});
+
 
 // ---------- nuevo lead ----------
 function parseForm(t){
@@ -748,7 +804,7 @@ $('newBtn').onclick=function(){
    '<div><label>Propietario</label><select id="n_propietario">'+opts(['Unassigned'].concat(S.owners),'Unassigned')+'</select></div>'+
    '<div class="full"><label>Notas</label><textarea id="n_notas" rows="3" style="width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></textarea></div>'+
    '<div class="full"><button class="btn p" id="createBtn">Crear lead</button></div></div>';
-  pillify($('dBody'));
+  pillify($('dBody'));$('dTask').classList.add('hide');
   $('drawer').classList.add('open');S.cur=null;
 };
 $('dBody').addEventListener('click',function(e){if(e.target.id==='pasteGo')aplicarForm()});

@@ -74,6 +74,13 @@ export function fechaToKey(s) {
   const m = /(\d+)\/(\d+)\/(\d+)/.exec(String(s || ''));
   return m ? m[3] + '-' + pad(+m[1]) + '-' + pad(+m[2]) : '';
 }
+export function fechaTs(s) {
+  const m = /(\d+)\/(\d+)\/(\d+)(?:\s+(\d+):(\d+)\s*(am|pm)?)?/i.exec(String(s || ''));
+  if (!m) return 0;
+  let h = +(m[4] || 0); const pm = (m[6] || '').toLowerCase();
+  if (pm === 'pm' && h < 12) h += 12; if (pm === 'am' && h === 12) h = 0;
+  return new Date(+m[3], +m[1] - 1, +m[2], h, +(m[5] || 0)).getTime();
+}
 const addDays = (key, n) => { const p = key.split('-'); return dayKey(new Date(+p[0], +p[1] - 1, +p[2] + n)); };
 const dmy = (key) => { const p = key.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; };
 
@@ -623,9 +630,9 @@ export function createApi({ fs, db, getEmail }) {
         const sugerencia = n >= max || exito ? '' : por('Llamada') < 2 ? '📞 Llamar' + (por('Llamada') ? ' (2.ª)' : '') : por('WhatsApp') < 1 ? '💬 WhatsApp' : '✉️ Email';
         const vencido = !!l.proximo && l.proximo <= hoy;
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-          proximo: l.proximo, proxAccion: l.proxAccion, vencido, hoy: n, grupo, sugerencia, detalle: detalleIntentos(arr), prio: vencido ? 0 : prio[l.etapa] };
+          proximo: l.proximo, proxAccion: l.proxAccion, vencido, hoy: n, grupo, fecha: l.fecha, ts: fechaTs(l.fecha), sugerencia, detalle: detalleIntentos(arr), prio: vencido ? 0 : prio[l.etapa] };
       });
-      items.sort((a, b) => a.prio - b.prio || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
+      items.sort((a, b) => (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre)); // primero seguimientos vencidos; luego por fecha de creación (la más reciente arriba), no por la de carga
       const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0 };
       items.forEach((i) => { cuenta[i.grupo]++; });
       return { fecha: hoy, cuenta, items };
