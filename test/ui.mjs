@@ -36,6 +36,7 @@ try {
   pg.on('dialog', (d) => { console.log('dialog:', d.message().replace(/\n/g, ' | ')); d.accept(); });
   for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-auth.js', FAKE_AUTH], ['firebase-firestore.js', FS]])
     await pg.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
+  await pg.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await pg.route('**/script.google.com/**', (r) => r.fulfill({ body: SHEET_OK, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
   await pg.goto('http://127.0.0.1:3113/', { waitUntil: 'commit' });
   await pg.waitForSelector('#login:not(.hide)');
@@ -45,6 +46,12 @@ try {
   await pg.waitForSelector('#loading.hide', { state: 'attached', timeout: 8000 });
   await pg.setInputFiles('#impFile', [{ name: 'leads.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }]);
   await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
+  const SH = process.env.SHOTS; // SHOTS=carpeta → guarda capturas de las vistas
+  const shot = async (n) => { if (SH) await pg.screenshot({ path: path.join(SH, n + '.png') }); };
+  if (SH) { for (const [w, h, t] of [[1400, 860, 'pc'], [420, 900, 'movil']]) { await pg.setViewportSize({ width: w, height: h });
+    for (const v of ['dash', 'pipe', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.click('nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
+    await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row'); await pg.click('tr.row'); await pg.waitForTimeout(300); await shot(t + '-lead'); await pg.click('#dClose'); await pg.click('nav [data-v=dash]'); }
+    await pg.setViewportSize({ width: 420, height: 900 }); }
 
   await pg.click('[data-go=cola]'); await pg.waitForSelector('.qr');
   ok((await pg.locator('.qr b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));

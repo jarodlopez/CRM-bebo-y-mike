@@ -4,114 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CRM Leads · Bebo y Mike</title>
-<style>
-:root{--bg:#f5f6f8;--card:#fff;--ink:#1c2230;--mut:#6b7385;--line:#e4e7ed;--brand:#2f5bea;--brand2:#e8eefd;--ok:#12805c;--warn:#b7791f;--bad:#c53030}
-*{box-sizing:border-box}
-body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;flex-wrap:wrap}
-h1{font-size:16px;margin:0}
-nav{display:flex;gap:4px}
-nav button{border:0;background:none;padding:8px 14px;border-radius:8px;cursor:pointer;color:var(--mut);font-weight:600}
-nav button.on{background:var(--brand2);color:var(--brand)}
-.sp{flex:1}
-.user{color:var(--mut);font-size:12px}
-button,select,input,textarea{font:inherit}
-.btn{border:1px solid var(--line);background:var(--card);padding:7px 12px;border-radius:8px;cursor:pointer}
-.btn:hover{background:#f0f2f6}
-.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}
-.btn.p:hover{background:#2548c4}
-.btn.s{padding:4px 9px;font-size:12px}
-main{padding:20px;max-width:1500px;margin:0 auto}
-.grid{display:grid;gap:14px}
-.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.kpi b{display:block;font-size:26px}
-.kpi span{color:var(--mut);font-size:12px}
-.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
-.card h3{margin:0 0 10px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-.bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}
-.bar .l{width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar .t{flex:1;background:#eef0f4;border-radius:6px;height:14px;overflow:hidden}
-.bar .t i{display:block;height:100%;background:var(--brand);border-radius:6px}
-.bar .n{width:46px;text-align:right;color:var(--mut)}
-.spark{display:flex;align-items:flex-end;gap:4px;height:90px}
-.spark div{flex:1;background:var(--brand);border-radius:4px 4px 0 0;min-height:2px;position:relative}
-.spark small{position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:9px;color:var(--mut)}
-.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
-.filters input,.filters select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-.filters input[type=search]{min-width:240px}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
-th{background:#fafbfc;font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
-tr.row{cursor:pointer}
-tr.row:hover{background:#f7f9ff}
-.tw{overflow:auto;border-radius:12px}
-.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:#eef0f4;color:#444}
-.chip.st0{background:#eef0f4}.chip.st1{background:#e0ecff;color:#1d4ed8}.chip.st2{background:#fff3d6;color:#92600a}
-.chip.st3{background:#ece4ff;color:#6b35c9}.chip.st4{background:#dff4f6;color:#0b7285}.chip.st5{background:#d9f5e8;color:#0f7a52}.chip.st6{background:#fde4e4;color:#b42323}
-.qa{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
-.pri-Alta{color:var(--bad);font-weight:700}.pri-Media{color:var(--warn);font-weight:700}.pri-Baja{color:var(--mut)}
-.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;color:var(--mut)}
-.kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,1fr);gap:12px;overflow-x:auto;padding-bottom:10px;align-items:start}
-.col{background:#ecedf1;border-radius:12px;padding:10px;min-height:200px}
-.col.over{outline:2px dashed var(--brand)}
-.col h4{margin:2px 4px 10px;display:flex;justify-content:space-between;font-size:13px}
-.k{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:grab}
-.k b{display:block}.k small{color:var(--mut)}
-.k .due{color:var(--bad);font-weight:600}
-.more{width:100%}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--card);box-shadow:-8px 0 30px rgba(0,0,0,.15);transform:translateX(105%);transition:.2s;z-index:40;display:flex;flex-direction:column}
-.drawer.open{transform:none}
-.dh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
-.db{padding:16px;overflow:auto;flex:1}
-.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.f label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
-.f input,.f select,.f textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.full{grid-column:1/-1}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.hist{white-space:pre-wrap;background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:13px}
-.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.tags .chip{font-size:11px;font-weight:500}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c2230;color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:.2s;z-index:60;pointer-events:none}
-.toast.show{opacity:1}
-.load{padding:60px;text-align:center;color:var(--mut)}
-.bulk{display:none;gap:8px;align-items:center;background:var(--brand2);padding:8px 12px;border-radius:10px;margin-bottom:10px}
-.bulk.on{display:flex;flex-wrap:wrap}
-.kb-top{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.kb-top input{flex:1;min-width:160px;padding:8px;border:1px solid #ccd;border-radius:8px}
-.kb-tabs{display:flex;flex-wrap:wrap;gap:6px;width:100%}.kb-tabs button{padding:6px 12px;border:1px solid #ccd;border-radius:16px;background:#fff;cursor:pointer}.kb-tabs button.on{background:#1f3a5f;color:#fff}
-.kb-c{border:1px solid #e3e6ee;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}.kb-t{margin-top:6px;line-height:1.5;font-size:15px}
-.kb-warn{background:#fff4e0;border:1px solid #f0c36d;border-radius:8px;padding:8px}.kb-tb{width:100%;border-collapse:collapse;background:#fff}.kb-tb td,.kb-tb th{border-bottom:1px solid #eee;padding:6px;text-align:left}.kb-vin{font-size:11px;color:#667}
-.hide{display:none}
-.qc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px}
-.qc.dim{opacity:.55}
-.qc .qb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.gh{margin:14px 0 6px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-weight:700}
-.prog{height:16px;background:#eef0f4;border-radius:8px;overflow:hidden;margin:6px 0 4px}
-.prog i{display:block;height:100%;background:var(--ok);border-radius:8px}
-.metas{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.metas input{width:80px;padding:5px 8px;border:1px solid var(--line);border-radius:8px}
-.login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
-.login.hide{display:none}
-.login form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;width:min(360px,100%);box-shadow:0 10px 30px rgba(0,0,0,.08)}
-.login h2{margin:0 0 4px;font-size:18px}
-.login label{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
-.login input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px}
-.login .btn{width:100%;margin-top:16px;padding:10px}
-.login .err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
-.login a{color:var(--brand);font-size:12px;cursor:pointer;display:inline-block;margin-top:10px}
-table.inv{width:auto;border-collapse:collapse;font-size:12.5px;background:var(--card);margin-bottom:16px}
-table.inv th,table.inv td{border:1px solid var(--line);padding:5px 8px;text-align:center;white-space:nowrap}
-table.inv th{background:#f0f3fa}table.inv td.lb{text-align:left;font-weight:600}table.inv .wk{border-left:2px solid #9aa7c7}
-.att{border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 14px;background:#fafbfc}.att .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.att.full3{border-color:var(--ok);background:#effaf5}
-.qh{margin:18px 0 6px;font-size:15px}.qr{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:6px;cursor:pointer}.qr:hover{background:#f7f9ff}.qr small{color:var(--mut);display:block}.qr.ex{border-color:var(--ok);background:#effaf5}.qr.sx{border-color:#e6b84d;background:#fff9e8}.qr.cp{border-color:var(--bad);background:#fff4f4}.tag{font-size:12px;font-weight:600;white-space:nowrap}
-.res{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
-.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.bad{background:#fff;border-color:var(--bad);color:var(--bad)}
-@media(max-width:700px){main{padding:12px}.f{grid-template-columns:1fr}}
-</style>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#050505">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tema.css">
 </head>
 <body>
 <div class="login" id="login">
   <form id="loginForm">
+    <img src="kodialabs-logo.png" alt="kodialabs">
     <h2>CRM Leads · Bebo y Mike</h2>
     <div class="user">Inicia sesión para continuar</div>
     <label for="lgEmail">Correo</label>
@@ -123,26 +25,37 @@ table.inv th{background:#f0f3fa}table.inv td.lb{text-align:left;font-weight:600}
     <a id="lgReset">Olvidé mi contraseña</a>
   </form>
 </div>
-<header>
-  <h1>CRM Leads · Bebo y Mike</h1>
+<div class="app">
+<aside class="side">
+  <div class="brand"><img src="kodialabs-logo.png" alt="kodialabs"><small>CRM Leads · Bebo y Mike</small></div>
   <nav>
-    <button data-v="guia">Guía</button>
-    <button data-v="bandeja">Bandeja</button>
-    <button data-v="dash" class="on">Resumen</button>
-    <button data-v="pipe">Pipeline</button>
-    <button data-v="list">Leads</button>
-    <button data-v="cola">Cola</button>
-    <button data-v="rep">Reporte</button>
-    <button data-v="inv">Reporte Invicta</button>
+    <div class="grp">
+      <button data-v="dash" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Resumen</span></button>
+      <button data-v="pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>Pipeline</span></button>
+      <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
+      <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
+    </div>
+    <div class="grp">
+      <button data-v="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
+      <button data-v="inv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte Invicta</span></button>
+      <button data-v="bandeja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg><span>Bandeja</span></button>
+      <button data-v="guia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M9 7h7"/></svg><span>Guía</span></button>
+    </div>
   </nav>
+  <div class="sfoot">
+    <span class="user" id="user"></span>
+    <button class="btn s" id="logoutBtn">Salir</button>
+  </div>
+</aside>
+<div class="content">
+<header class="top">
+  <h1 id="vTitle">Resumen</h1>
   <div class="sp"></div>
-  <span class="user" id="user"></span>
   <button class="btn" id="reload">Recargar</button>
   <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta todos los leads y el Reporte FDL">Hoja: conectar</button>
   <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
   <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,text/csv" class="hide">
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
-  <button class="btn" id="logoutBtn">Salir</button>
 </header>
 
 <main>
@@ -200,6 +113,8 @@ table.inv th{background:#f0f3fa}table.inv td.lb{text-align:left;font-weight:600}
     <div class="pager" id="pager"></div>
   </section>
 </main>
+</div>
+</div>
 
 <aside class="drawer" id="drawer">
   <div class="dh"><div style="flex:1"><b id="dName"></b><div id="dSub" class="user"></div></div><button class="btn s" id="dClose">Cerrar</button></div>
@@ -316,10 +231,10 @@ function filtered(ignoreStage){
 // ---------- vistas ----------
 function render(){
   ['guia','bandeja','dash','pipe','list','cola','rep','inv'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
-  document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===S.view)});
+  document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
   if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else renderList();
 }
-document.querySelector('nav').addEventListener('click',function(e){if(e.target.dataset.v){S.view=e.target.dataset.v;render()}});
+document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
 
 function countBy(arr,fn){var o={};arr.forEach(function(l){var k=fn(l)||'(vacío)';o[k]=(o[k]||0)+1});return Object.keys(o).map(function(k){return [k,o[k]]}).sort(function(a,b){return b[1]-a[1]})}
 function bars(rows,total){var max=rows.length?rows[0][1]:1;return rows.map(function(r){return '<div class="bar"><span class="l" title="'+esc(r[0])+'">'+esc(r[0])+'</span><span class="t"><i style="width:'+Math.max(2,r[1]/max*100)+'%"></i></span><span class="n">'+r[1]+'</span></div>'}).join('')}
