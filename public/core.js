@@ -494,7 +494,11 @@ export function createApi({ fs, db, getEmail }) {
           hash([g('nombre'), g('fecha'), g('whatsapp'), g('correo')].join('~'), 52711);
         if (seen.has(id)) { omitidos++; return; }
         seen.add(id);
-        const dup = cache.get(id) || idx.tel.get(tel10(g('telefono') || g('whatsapp'))) || idx.mail.get(g('correo').toLowerCase()) || idx.name.get(normName(g('nombre')));
+        const porNombre = idx.name.get(normName(g('nombre')));
+        const t10 = tel10(g('telefono') || g('whatsapp')), m0 = g('correo').toLowerCase();
+        const choca = porNombre && ((t10.length === 10 && [porNombre.telefono, porNombre.whatsapp, porNombre.telefono2].some((t) => tel10(t).length === 10) && ![porNombre.telefono, porNombre.whatsapp, porNombre.telefono2].some((t) => tel10(t) === t10)) ||
+          (m0 && str(porNombre.correo).trim() && str(porNombre.correo).trim().toLowerCase() !== m0)); // mismo nombre pero otro teléfono/correo = otra persona
+        const dup = cache.get(id) || idx.tel.get(t10) || idx.mail.get(m0) || (choca ? null : porNombre);
         if (dup) { // ya está en el CRM: se pone la fecha de creación real y se completa lo que le falte (no se pisa nada más)
           const p = {};
           if (g('fecha') && g('fecha') !== dup.fecha) p.fecha = g('fecha');

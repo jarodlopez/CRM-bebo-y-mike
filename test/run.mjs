@@ -202,3 +202,13 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   await api.reactivarLeads([nada.id]); assert.strictEqual(L[nada.id].reactivacionMotivo, '');
   console.log('leyenda de reactivación OK');
 }
+
+// --- nombres parecidos con teléfono/correo distinto = personas distintas (no se pisa la fecha)
+{
+  const a2 = createApi({ fs, db: {}, getEmail: () => email });
+  const x = await a2.importCsv('Fecha de creación,Nombre,Correo electrónico,Teléfono\n12/14/2026 7:54am,Zoe Gonzalez,z1@x.com,+17870001111\n10/18/2026 12:02pm,Zoé González,z2@x.com,+14400002222\n');
+  assert.strictEqual(x.importados, 2);
+  const bb = await a2.getBootstrap();
+  assert.strictEqual(bb.leads.find((l) => l.correo === 'z1@x.com').fecha, '12/14/2026 7:54am');
+  console.log('nombres parecidos OK');
+}
