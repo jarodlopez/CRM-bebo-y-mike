@@ -63,7 +63,7 @@ window.bandejaCargar = async (items) => {
 // ---- Envío a la hoja de Invicta (Apps Script apps-script/Code.gs) ----
 // URL de la implementación (Implementar -> Administrar implementaciones -> URL de la aplicación web). Si se deja vacía,
 // el botón "Hoja" la pide una vez y la guarda en este navegador.
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwFSLMWLDBL58ehqNiSEpOn8LrZcBzL0KRr8J1NhoM51wphAyzvMVYOehng2KFiit198A/exec';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwrrGlMhBaXpyFyG3P3a1m0Uz_w44YID4fQZJLRbfoEo_1zOu29E1B8NI8sY1Q7-j8UzA/exec';
 const ls = { getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* bloqueado */ } } };
 const sheetUrl = () => SHEET_URL || ls.getItem('sheetUrl') || '';
