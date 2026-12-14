@@ -4,6 +4,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendP
 import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, writeBatch, increment }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { createApi } from "./core.js";
+import { createSheetSync } from "./sheet.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw",
@@ -57,8 +58,11 @@ window.bandejaCargar = async (items) => {
 window.api = {};
 Object.keys(core).forEach((k) => {
   window.api[k] = async (...args) => {
-    try { return await core[k](...args); }
-    catch (e) {
+    try {
+      const r = await core[k](...args);
+      if (MARCA[k]) sheet.mark(MARCA[k](r, args));
+      return r;
+    } catch (e) {
       if (e && e.code === 'permission-denied') {
         window.dispatchEvent(new CustomEvent('authfail', { detail: 'Tu correo no tiene acceso a este CRM' }));
         throw new Error('Tu correo no tiene acceso a este CRM');
@@ -67,6 +71,38 @@ Object.keys(core).forEach((k) => {
     }
   };
 });
+
+// ---- Envío a la hoja de Invicta (Apps Script apps-script/Code.gs) ----
+// URL de la implementación (Implementar -> Administrar implementaciones -> URL de la aplicación web). Si se deja vacía,
+// el botón "Hoja" la pide una vez y la guarda en este navegador.
+const SHEET_URL = '';
+const ls = { getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* bloqueado */ } } };
+const sheetUrl = () => SHEET_URL || ls.getItem('sheetUrl') || '';
+const SHEET_LABEL = { off: 'Hoja: conectar', pending: 'Hoja: pendiente…', sync: 'Hoja: enviando…', ok: 'Hoja: al día', error: 'Hoja: error' };
+const sheet = createSheetSync({
+  getUrl: sheetUrl, getToken: () => auth.currentUser.getIdToken(), api: core, storage: ls,
+  onStatus: (state, text, n) => {
+    const b = document.getElementById('sheetBtn'); if (!b) return;
+    b.textContent = SHEET_LABEL[state] + (state === 'ok' && text ? ' ' + text : '') + (state === 'error' && n ? ' (' + n + ')' : '');
+    b.title = state === 'error' ? text + ' · pulsa para reintentar' : 'Envía a la hoja de Invicta los leads agendados y el Reporte FDL';
+    b.classList.toggle('p', state === 'error');
+  }
+});
+window.sheetSync = async () => {
+  if (!sheetUrl()) {
+    const u = prompt('Pega la URL de la aplicación web de Apps Script (termina en /exec):');
+    if (!u || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(u.trim())) { if (u) alert('La URL no es válida'); return; }
+    ls.setItem('sheetUrl', u.trim());
+  }
+  try {
+    const r = await sheet.flush(true);
+    if (r) alert('Hoja actualizada: ' + r.nuevos + ' nuevos, ' + r.actualizados + ' actualizados, ' + r.dias + ' días del FDL');
+  } catch (e) { alert('No se pudo actualizar la hoja: ' + e.message); }
+};
+// Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
+const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], createLead: (r) => [r.id],
+  bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0] };
 
 const $$ = (id) => document.getElementById(id);
 const msg = (t) => { $$('lgErr').textContent = t || ''; };
@@ -83,7 +119,7 @@ let started = false;
 onAuthStateChanged(auth, (u) => {
   if (u) {
     $$('login').classList.add('hide');
-    if (!started) { started = true; window.load(); }
+    if (!started) { started = true; window.load(); sheet.start(); }
   } else {
     started = false;
     $$('login').classList.remove('hide');
@@ -107,5 +143,6 @@ $$('lgReset').addEventListener('click', async () => {
   try { await sendPasswordResetEmail(auth, em); msg('Te enviamos un correo para restablecer la contraseña'); }
   catch (err) { msg(FRIENDLY[err.code] || 'No se pudo enviar el correo'); }
 });
+$$('sheetBtn').addEventListener('click', () => window.sheetSync());
 $$('logoutBtn').addEventListener('click', () => signOut(auth));
 window.addEventListener('authfail', async (e) => { await signOut(auth); msg(e.detail); });

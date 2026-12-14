@@ -20,6 +20,9 @@ export const CONFIG = {
   DIAS_HABILES: [1, 2, 3, 4, 5] // 0=dom ... 6=sáb
 };
 
+const AGENDADAS = ['Confirmación de cita', 'En proceso de documentos', 'Ganado']; // viven en "Agendamientos <Mes>" de la hoja
+const PROPUESTAS = ['Por agendar', 'Por reagendar', 'Confirmación de cita']; // pasar a estos estatus = "llamada propuesta" del FDL
+const TOUCH_FDL = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 }; // acciones que cuentan como "gestión" del día
 const EFECTIVO = /^(Responde llamada|Pidió que lo llamen|Respondió)/i; // resultados que cuentan como "contactado"
 const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 // campos que guarda cada lead
@@ -83,6 +86,16 @@ function hash(s, seed) {
   let h = seed;
   for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) + s.charCodeAt(i)) >>> 0;
   return h.toString(36);
+}
+
+/** Lead del CRM -> lo que recibe la hoja (ver apps-script/Code.gs, syncLeads_). */
+export function sheetLead(l) {
+  return {
+    id: l.id, nombre: l.nombre, canal: l.canal, formulario: l.formulario, etapa: l.etapa,
+    vendedor: l.propietario === 'Unassigned' ? '' : l.propietario,
+    telefono: l.whatsapp || l.telefono || l.telefono2 || '', correo: l.correo, fecha: l.fecha,
+    proximo: l.proximo, ultimo: l.ultimoContacto, notas: str(l.historial).split('\n')[0]
+  };
 }
 
 // ---------- API ----------
@@ -330,6 +343,51 @@ export function createApi({ fs, db, getEmail }) {
         inicio: CONFIG.REPORT_START_HOUR, fin: CONFIG.REPORT_END_HOUR,
         hoy: finAgg(hoy), mes: finAgg(mes), diasActivos: Object.keys(dias).length, habiles: hab, transcurridos: trans
       };
+    },
+
+    /** Leads del CRM listos para mandar a la hoja (por id). */
+    async sheetLeads(ids) {
+      await ensureLeads();
+      return (ids || []).map((id) => cache.get(String(id))).filter(Boolean).map(sheetLead);
+    },
+
+    /** Todos los leads que ya están agendados (para la sincronización completa). */
+    async sheetAgendadas() {
+      await ensureLeads();
+      return Array.from(cache.values()).filter((l) => AGENDADAS.indexOf(l.etapa) !== -1).map(sheetLead);
+    },
+
+    /**
+     * Conteos diarios del mes para el "Reporte FDL <Mes>" (toda la actividad, de todos los usuarios), desde la bitácora:
+     *  nuevos = leads gestionados por primera vez ese día · seg = gestionados ese día que ya se habían gestionado antes
+     *  prop = pasaron a Por agendar / Por reagendar / Confirmación de cita · agend = pasaron a Confirmación de cita (y siguen agendados)
+     * Devuelve { mes, dias: { 'yyyy-MM-dd': {nuevos, seg, prop, agend} } } solo con los días que tuvieron actividad.
+     */
+    async getFdl(mes) {
+      mes = /^\d{4}-\d{2}$/.test(mes || '') ? mes : dayKey(new Date()).substring(0, 7);
+      await ensureLeads();
+      const logs = await logsBetween('0000-00-00', mes + '-31');
+      const first = {};
+      logs.forEach((x) => { if (TOUCH_FDL[x.action] && (!first[x.id] || x.day < first[x.id])) first[x.id] = x.day; });
+      const days = {};
+      logs.forEach((x) => {
+        if (x.day.substring(0, 7) !== mes) return;
+        const d = days[x.day] = days[x.day] || { nuevos: {}, seg: {}, prop: {}, agend: {} };
+        if (TOUCH_FDL[x.action]) (first[x.id] === x.day ? d.nuevos : d.seg)[x.id] = 1;
+        if (x.action === 'Cambio de etapa') {
+          const to = x.detail.split(' → ')[1];
+          if (PROPUESTAS.indexOf(to) !== -1) d.prop[x.id] = 1;
+          const l = cache.get(x.id);
+          if (to === CONFIG.STAGE_CITA && l && AGENDADAS.indexOf(l.etapa) !== -1) d.agend[x.id] = 1;
+        }
+      });
+      const dias = {};
+      Object.keys(days).forEach((k) => {
+        const d = days[k], c = { nuevos: Object.keys(d.nuevos).length, seg: Object.keys(d.seg).length,
+          prop: Object.keys(d.prop).length, agend: Object.keys(d.agend).length };
+        if (c.nuevos || c.seg || c.prop || c.agend) dias[k] = c;
+      });
+      return { mes, dias };
     },
 
     async getReport(tipo, dateStr, opts) {

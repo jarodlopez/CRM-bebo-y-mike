@@ -1,0 +1,145 @@
+// Prueba de punta a punta: CRM (Firestore en memoria) -> sheet.js -> apps-script/Code.gs sobre una hoja simulada.
+import assert from 'node:assert';
+import fsm from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import * as fs from './fake_fs.js';
+import { createApi } from '../public/core.js';
+import { createSheetSync } from '../public/sheet.js';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const pad = (n) => ('0' + n).slice(-2);
+
+// ---- hoja simulada (solo lo que usa Code.gs) ----
+class Sheet {
+  constructor(name, ss, rows = 60, cols = 17) { this.name = name; this.ss = ss; this.g = Array.from({ length: rows }, () => Array(cols).fill('')); this.dv = {}; }
+  getName() { return this.name; } setName(n) { this.name = n; return this; }
+  getMaxRows() { return this.g.length; } getMaxColumns() { return this.g[0].length; }
+  insertRowsAfter(_, n) { for (let i = 0; i < n; i++) this.g.push(Array(this.getMaxColumns()).fill('')); }
+  insertColumnsAfter(_, n) { this.g.forEach((r) => { for (let i = 0; i < n; i++) r.push(''); }); }
+  hideColumns() {}
+  copyTo(ss) { const s = new Sheet('Copia de ' + this.name, ss, this.g.length, this.getMaxColumns()); s.g = this.g.map((r) => r.slice()); s.dv = this.dv; ss.sheets.push(s); return s; }
+  getRange(r, c, nr = 1, nc = 1) {
+    const s = this, cell = (i, j) => { while (s.g.length < r + i) s.g.push(Array(s.getMaxColumns()).fill('')); return [r - 1 + i, c - 1 + j]; };
+    const self = {
+      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const [a, b] = cell(i, j); return s.g[a][b]; })),
+      getValue: () => s.g[r - 1][c - 1],
+      setValues: (vs) => { vs.forEach((row, i) => row.forEach((v, j) => { const [a, b] = cell(i, j); s.g[a][b] = v; })); return self; },
+      setValue: (v) => { s.g[r - 1][c - 1] = v; return self; },
+      setFormula: (f) => { s.g[r - 1][c - 1] = f; return self; },
+      setFontWeight: () => self, setNumberFormat: () => self, copyTo: () => self,
+      getDataValidations: () => [Array.from({ length: nc }, (_, j) => s.dv[c + j] || null)]
+    };
+    return self;
+  }
+}
+const ss = { sheets: [], getName: () => 'Reporte Invicta', getSheets() { return this.sheets; }, getSheetByName(n) { return this.sheets.find((s) => s.name === n) || null; } };
+const mk = (n) => { const s = new Sheet(n, ss); ss.sheets.push(s); return s; };
+const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const now = new Date(), mesActual = meses[now.getMonth()];
+const plantilla = mk('Agendamientos Plantilla Base');
+const lista = (arr) => ({ getCriteriaType: () => 'LIST', getCriteriaValues: () => [arr] });
+plantilla.dv[3] = lista(['Campañas Meta', 'Facebook', 'Email']); plantilla.dv[4] = lista(['Form', 'DM']);
+for (let r = 8; r < 60; r++) plantilla.g[r][7] = 'Bebo'; // vendedor por defecto en las filas en blanco
+mk('Plantilla Base'); for (let r = 0; r < 8; r++) ss.sheets[1].g[r] = Array(30).fill('');
+const tab = mk('Agendamientos ' + mesActual); tab.g = plantilla.g.map((r) => r.slice());
+for (let r = 8; r < 60; r++) tab.g[r][7] = 'Bebo';
+// Ya hay 2 filas escritas por el dealer (una con Asistencia/Cierre)
+tab.g[8][1] = 'Dealer Uno'; tab.g[8][5] = 'SI ✅'; tab.g[8][6] = 'SI ✅'; tab.g[8][7] = 'Mike';
+tab.g[9][1] = 'Juan Pérez'; tab.g[9][4] = 'SI ✅'; tab.g[9][7] = 'Mike';
+
+// ---- Apps Script simulado ----
+const fmt = (d, p) => p.replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate()));
+let fetchCalls = 0;
+Object.assign(globalThis, {
+  SpreadsheetApp: { openById: () => ss, DataValidationCriteria: { VALUE_IN_LIST: 'LIST', VALUE_IN_RANGE: 'RANGE' }, CopyPasteType: { PASTE_FORMAT: 1 } },
+  Session: { getScriptTimeZone: () => 'America/Managua' },
+  Utilities: { formatDate: (d, tz, p) => fmt(d, p), base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'),
+    computeDigest: (a, s) => crypto.createHash('sha256').update(s).digest(), DigestAlgorithm: { SHA_256: 1 } },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) },
+  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ s, setMimeType() { return this; }, getContent: () => s }) },
+  UrlFetchApp: { fetch: (u, o) => { fetchCalls++; const t = JSON.parse(o.payload).idToken;
+    return /^tok:/.test(t) ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ users: [{ email: t.slice(4) }] }) } : { getResponseCode: () => 400, getContentText: () => '{}' }; } }
+});
+vm.runInThisContext(fsm.readFileSync(path.join(dir, '..', 'apps-script', 'Code.gs'), 'utf8'));
+const post = (body) => JSON.parse(doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+const fakeFetch = async (url, o) => ({ json: async () => post(JSON.parse(o.body)) });
+
+// ---- seguridad ----
+assert.strictEqual(post({ token: 'malo', action: 'ping' }).ok, false);
+assert.match(post({ token: 'tok:otro@x.com', action: 'ping' }).error, /acceso/);
+assert.strictEqual(post({ token: 'tok:jlopez@invictabp.com', action: 'borrarTodo' }).ok, false);
+assert.strictEqual(post({ token: 'tok:jlopez@invictabp.com', action: 'ping' }).ok, true);
+
+// ---- CRM real con Firestore en memoria ----
+const api = createApi({ fs, db: {}, getEmail: () => 'jarod@gmail.com' });
+const store = {}; const storage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
+const estados = [];
+const sync = createSheetSync({ getUrl: () => 'https://x/exec', getToken: async () => 'tok:jlopez@invictabp.com', api, storage, fetchFn: fakeFetch,
+  onStatus: (s) => estados.push(s), delay: 5 });
+const ana = await api.createLead({ nombre: 'Ana Gómez', whatsapp: '505111', correo: 'ana@x.com', canal: 'Facebook', propietario: 'Noel Ramos' });
+const luis = await api.createLead({ nombre: 'Luis Mora', whatsapp: '505222' });
+await api.updateLead(ana.id, { etapa: 'Confirmación de cita' });
+await api.logActivity(luis.id, 'Llamada', 'Responde llamada', 'quiere cita', { etapa: 'Por agendar' });
+sync.mark([ana.id, luis.id]);
+assert.strictEqual(sync.pending(), 2);
+let r = await sync.flush(false);
+assert.deepStrictEqual([r.nuevos, r.actualizados, r.omitidos], [1, 0, 1]); // Luis no está agendado: no va a la hoja
+assert.strictEqual(sync.pending(), 0);
+// Ana cae en la PRIMERA fila libre (fila 11: filas 9 y 10 ya tienen prospectos), con el formato de Invicta
+const fila = tab.g[10];
+assert.deepStrictEqual(fila.slice(1, 9), ['Ana Gómez', 'Facebook', 'Form', 'SI ✅', '', '', 'Noel Ramos', fila[8]]);
+assert.strictEqual(fila[9], 'Confirmación de cita'); assert.strictEqual(fila[10], '505111'); assert.strictEqual(fila[11], 'ana@x.com');
+assert.ok(fila[16].length > 0, 'CRM ID'); assert.strictEqual(tab.g[11][1], ''); // la siguiente sigue libre
+assert.strictEqual(tab.g[11][7], 'Bebo'); // y conserva su vendedor por defecto
+assert.strictEqual(tab.g[8][5], 'SI ✅'); assert.strictEqual(tab.g[8][6], 'SI ✅'); // lo del dealer no se toca
+console.log('envío de leads OK');
+
+// Reenviar no duplica; un cambio actualiza la misma fila y no pisa Asistencia/Cierre
+tab.g[10][5] = 'SI ✅'; tab.g[10][6] = 'En proceso'; // el dealer llena asistencia y cierre
+await api.updateLead(ana.id, { etapa: 'En proceso de documentos', propietario: 'Mike' });
+sync.mark([ana.id]); r = await sync.flush(false);
+assert.deepStrictEqual([r.nuevos, r.actualizados], [0, 1]);
+assert.strictEqual(tab.g[10][9], 'En proceso de documentos'); assert.strictEqual(tab.g[10][7], 'Mike');
+assert.strictEqual(tab.g[10][5], 'SI ✅'); assert.strictEqual(tab.g[10][6], 'En proceso'); assert.strictEqual(tab.g[11][1], '');
+r = await sync.flush(true); // sincronización completa tampoco duplica
+assert.deepStrictEqual([r.nuevos, r.actualizados], [0, 1]);
+// Luis pasa a agendado: entra en la fila 12; la fila "Juan Pérez" sin ID se adopta sin duplicar
+const juan = await api.createLead({ nombre: 'juan perez', whatsapp: '505333' });
+await api.updateLead(juan.id, { etapa: 'Ganado' }); await api.updateLead(luis.id, { etapa: 'Confirmación de cita' });
+sync.mark([juan.id, luis.id]); r = await sync.flush(false);
+assert.deepStrictEqual([r.nuevos, r.actualizados], [1, 1]);
+assert.strictEqual(tab.g[9][16], juan.id); assert.strictEqual(tab.g[9][9], 'Ganado'); assert.strictEqual(tab.g[9][4], 'SI ✅');
+assert.strictEqual(tab.g[11][1], 'Luis Mora'); assert.strictEqual(tab.g[12][1], '');
+// un lead no agendado que no está en la hoja no se agrega
+const carla = await api.createLead({ nombre: 'Carla' }); sync.mark([carla.id]); r = await sync.flush(false);
+assert.strictEqual(r.nuevos, 0); assert.strictEqual(tab.g[12][1], '');
+console.log('actualizaciones y filas en blanco OK');
+
+// ---- Reporte FDL ----
+const fdl = ss.getSheetByName('Reporte FDL ' + mesActual);
+assert.ok(fdl, 'se creó el FDL desde la plantilla');
+const hoy = fmt(now, 'yyyy-MM-dd'), f = await api.getFdl(), c = f.dias[hoy];
+// Ana, Luis y Juan: 3 nuevos contactos (primera gestión hoy); propuestas: Ana y Luis; agendadas: Ana (sigue agendada) y Luis; Juan fue a Ganado
+assert.deepStrictEqual(c, { nuevos: 3, seg: 0, prop: 2, agend: 2 });
+const dow = now.getDay();
+if (dow >= 1 && dow <= 5) { // ese día cae en una columna L-V: las 4 filas del FDL traen sus conteos
+  const total = [0, 1, 2, 3].map((k) => fdl.g[2 + k].slice(2).filter((v) => typeof v === 'number').reduce((a, b) => a + b, 0));
+  assert.deepStrictEqual(total, [3, 0, 2, 2]);
+}
+assert.match(fdl.g[2].find((v) => typeof v === 'string' && v.startsWith('=sum')), /^=sum\(C3:/);
+assert.strictEqual(fdl.g[1][1], 'Reporte FDL ' + mesActual.toUpperCase());
+console.log('Reporte FDL OK');
+
+// ---- falla de red / estado pendiente se conserva ----
+const roto = createSheetSync({ getUrl: () => 'https://x/exec', getToken: async () => 'tok:jlopez@invictabp.com', api, storage, fetchFn: async () => { throw new Error('sin conexión'); }, onStatus() {}, delay: 5 });
+roto.mark([ana.id]);
+await assert.rejects(roto.flush(false), /sin conexión/);
+assert.strictEqual(roto.pending(), 1);
+assert.deepStrictEqual(JSON.parse(storage.getItem('sheetDirty')), [ana.id]); // sobrevive a cerrar la pestaña
+const sin = createSheetSync({ getUrl: () => '', getToken: async () => '', api, storage: { getItem: () => null, setItem() {} }, fetchFn: async () => { throw new Error('no debe llamar'); }, onStatus() {} });
+sin.mark([ana.id]); assert.strictEqual(await sin.flush(true), null); // sin URL configurada no hace nada
+console.log('reintentos OK | TODO OK');
