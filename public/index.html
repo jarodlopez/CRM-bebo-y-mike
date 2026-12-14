@@ -153,17 +153,29 @@ function digits(p){return String(p||'').replace(/[^\d]/g,'')}
 function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(v)o[v]=1});return Object.keys(o).sort()}
 
 // ---------- carga ----------
+var LOADED=0;
 function load(){
-  $('loading').classList.remove('hide');
+  $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
   ['guia','bandeja','dash','pipe','list','cola','rep','inv'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
     $('user').textContent=d.user;
+    LOADED=Date.now();
     $('loading').classList.add('hide');
-    buildFilters();render();
-  });
+    buildFilters();render();marcaCarga();badgeBandeja();
+  }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=load});
 }
+function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
+function badgeBandeja(){
+  if(!window.bandejaLoad)return;
+  window.bandejaLoad().then(function(b){
+    var n=b.filter(function(x){return !x.cargado}).length,btn=document.querySelector('nav [data-v=bandeja] span');
+    if(btn)btn.textContent='Bandeja'+(n?' ('+n+' nuevos)':'');
+  }).catch(function(){});
+}
+// al volver a la pestaña tras un rato, trae de nuevo los datos para no ver información vieja
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&LOADED&&Date.now()-LOADED>120000&&!$('drawer').classList.contains('open'))load()});
 
 // ---------- filtros ----------
 function filtersHtml(id,withStage){
