@@ -92,8 +92,16 @@ window.sheetSync = async () => {
 core.traerHoja = () => sheet.traer();
 core.publicarInvicta = (mes) => sheet.publicar(mes);
 // Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
-const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id],
+const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id], importCsv: (r) => r.ids,
   bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0] };
+
+// Los leads que se cargan desde la Bandeja también se mandan a la hoja
+const cargarBandeja = window.bandejaCargar;
+window.bandejaCargar = async (items) => {
+  const n = await cargarBandeja(items);
+  sheet.mark((items || []).map((x) => x.id));
+  return n;
+};
 
 // La interfaz llama a window.api.<función>(...) y recibe una promesa
 window.api = {};

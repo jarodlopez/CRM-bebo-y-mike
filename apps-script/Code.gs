@@ -200,7 +200,8 @@ function mergeRow_(old, l, mes, op) {
  * Todos los leads quedan en la hoja: el que no está se agrega en la primera fila libre; el que ya está se actualiza en su fila.
  */
 function syncLeads_(req) {
-  var leads = req.leads || [], op = opciones_(), tabs = {}, byId = {}, byName = {};
+  var leads = req.leads || [], op = opciones_(), tabs = {}, byId = {}, byName = {}, claimed = {}, enLote = {};
+  leads.forEach(function (l) { if (l && l.id) enLote[String(l.id)] = 1; });
   leadTabs_().forEach(function (sh) {
     ensureHeaders_(sh); // por si la pestaña se creó con una versión anterior (menos columnas)
     var vals = readTab_(sh);
@@ -209,14 +210,16 @@ function syncLeads_(req) {
       if (!String(r[COL_.nombre]).trim()) return;
       var ref = { tab: sh.getName(), i: i };
       if (String(r[COL_.id])) byId[String(r[COL_.id])] = ref;
-      // también por nombre: filas con un ID antiguo (de la versión anterior) se reutilizan en vez de duplicarse
-      if (!byName[norm_(r[COL_.nombre])]) byName[norm_(r[COL_.nombre])] = ref;
+      // también por nombre: filas sin ID o con un ID antiguo (que no es de ningún lead de este envío) se reutilizan en vez de duplicarse
+      if (!String(r[COL_.id]) || !enLote[String(r[COL_.id])]) { var kn = norm_(r[COL_.nombre]); if (!byName[kn]) byName[kn] = ref; }
     });
   });
   var cur = null, res = { nuevos: 0, actualizados: 0, omitidos: 0 }, curName = 'Agendamientos ' + MESES_[mesIdx_()];
   leads.forEach(function (l) {
     if (!l || !l.id || !String(l.nombre || '').trim()) { res.omitidos++; return; }
-    var ref = byId[String(l.id)] || byName[norm_(l.nombre)];
+    var ref = byId[String(l.id)], nk = norm_(l.nombre);
+    if (!ref && byName[nk] && !claimed[byName[nk].tab + '#' + byName[nk].i]) ref = byName[nk]; // un nombre repetido no pisa la fila de otro lead
+    if (ref) claimed[ref.tab + '#' + ref.i] = 1;
     if (ref) { // ya está: se actualiza en su fila
       var t = tabs[ref.tab];
       t.vals[ref.i] = mergeRow_(t.vals[ref.i], l, t.mes, op);

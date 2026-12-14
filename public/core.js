@@ -399,7 +399,7 @@ export function createApi({ fs, db, getEmail }) {
       await loadLeads();
       const ops = [];
       let importados = 0, omitidos = 0, vacios = 0;
-      const seen = new Set();
+      const seen = new Set(), ids = [];
       rows.slice(1).forEach((r) => {
         const g = (k) => (k in colOf ? str(r[colOf[k]]).trim() : '');
         if (!g('nombre') && !g('correo') && !g('telefono') && !g('whatsapp')) { vacios++; return; }
@@ -412,10 +412,11 @@ export function createApi({ fs, db, getEmail }) {
         d.etapa = normStage(d.etapa);
         d.intentos = (d.historial.match(/\] [^:\n]+: (Llamada|WhatsApp|Email): /g) || []).length;
         ops.push(['set', doc(db, 'leads', id), d]);
+        ids.push(id);
         importados++;
       });
       await commit(ops);
-      return { importados, omitidos, vacios, total: rows.length - 1 };
+      return { importados, omitidos, vacios, total: rows.length - 1, ids };
     },
 
     // ---------- métricas ----------
