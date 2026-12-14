@@ -57,9 +57,9 @@ try {
   await pg.click('[data-go=cola]'); await pg.waitForSelector('.qr');
   ok((await pg.locator('.qr b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
-  ok((await pg.innerText('#att b')).includes('0 / 3'), 'intentos de hoy 0 / 3');
+  ok((await pg.innerText('#att .att-n')).includes('0 / 3'), 'intentos de hoy 0 / 3');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
-  await pg.waitForFunction("document.querySelector('#att b').textContent.includes('1 / 3')");
+  await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 / 3')");
   ok(true, 'intento registrado → 1 / 3');
   await pg.fill('#e_vehiculo', 'Hilux'); await pg.fill('#e_citaFecha', '2026-12-20T15:30'); await pg.click('#saveBtn');
   await pg.waitForFunction("document.querySelector('#e_vehiculo') && document.querySelector('#e_vehiculo').value==='Hilux'");

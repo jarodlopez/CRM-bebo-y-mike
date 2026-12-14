@@ -122,7 +122,7 @@
 </div>
 
 <aside class="drawer" id="drawer">
-  <div class="dh"><div style="flex:1"><b id="dName"></b><div id="dSub" class="user"></div></div><button class="btn s" id="dClose">Cerrar</button></div>
+  <div class="dh"><div class="dav" id="dAv"></div><div class="dti"><b id="dName"></b><div id="dSub" class="user"></div></div><button class="dx" id="dClose" title="Cerrar" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="db" id="dBody"></div>
 </aside>
 <div class="modal hide" id="pasteModal"><div class="mbox">
@@ -357,7 +357,7 @@ function eliminar(ids,etq){
   });
 }
 $('bulkDel').onclick=function(){var ids=Object.keys(S.sel);eliminar(ids,ids.length+' leads seleccionados')};
-$('dBody').addEventListener('click',function(e){if(e.target.id==='delBtn'&&S.cur){var l=byId(S.cur);eliminar([S.cur],'a «'+(l&&l.nombre||'este lead')+'»')}});
+$('dBody').addEventListener('click',function(e){if(e.target.closest('#delBtn')&&S.cur){var l=byId(S.cur);eliminar([S.cur],'a «'+(l&&l.nombre||'este lead')+'»')}});
 $('bulkApply').onclick=function(){
   var ids=Object.keys(S.sel),patch={},q=$('bulkAct').value;
   if($('bulkOwner').value)patch.propietario=$('bulkOwner').value;
@@ -383,75 +383,85 @@ function replaceLead(n){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===n.id
 function opts(arr,v,blank){return (blank?'<option value=""></option>':'')+arr.map(function(x){return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
 function optsV(arr,v,blank){arr=(arr||[]).slice();if(v&&arr.indexOf(v)===-1)arr.push(v);return opts(arr,v,blank)}
 function hoyDe(l){return l.ultIntento===today()?(l.intentosDia||0):0}
-function attHtml(l){var h=hoyDe(l),m=S.maxInt;
-  return '<div class="att'+(h>=m?' full3':'')+'" id="att"><b>Intentos de contacto hoy: '+h+' / '+m+'</b> <span class="user">(meta: 2 llamadas + 1 WhatsApp; el email también cuenta)</span>'+
-  '<div class="user" style="margin-top:4px">Acumulado: 📞 '+(l.llamadas||0)+' llamadas · 💬 '+(l.whatsapps||0)+' WhatsApp · ✉️ '+(l.emails||0)+' emails'+(l.ultResultado?' · Último: '+esc(l.ultResultado):'')+'</div>'+
-  '<div class="row2"><button class="btn s" data-att="Llamada">📞 Llamé</button><button class="btn s" data-att="WhatsApp">💬 Envié WhatsApp</button><button class="btn s" data-att="Email">✉️ Envié email</button></div><div class="res" id="attRes"></div></div>';
+var IC={wa:'<path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5z"/><path d="M9 9.5c.3 2 2 3.8 4.5 4.5l1.3-1.2-1.8-1-.8.7a3 3 0 0 1-1.7-1.7l.7-.8-1-1.8z"/>',
+ phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+ mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ no:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+ trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+ save:'<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+ note:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4 4-6 8-6s7.3 2 8 6"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ tag:'<path d="M3 12V4h8l9 9-8 8z"/><circle cx="8" cy="8" r="1.3"/>'};
+function svgi(n){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+IC[n]+'</svg>'}
+function sec(t,ico,body,cls){return '<section class="sec'+(cls?' '+cls:'')+'"><h3>'+svgi(ico)+t+'</h3>'+body+'</section>'}
+function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?')[0]+((p[1]||'')[0]||'')).toUpperCase()}
+function attHtml(l){var h=hoyDe(l),m=S.maxInt,pct=Math.min(100,Math.round(h/m*100));
+  return '<div class="att'+(h>=m?' full3':'')+'" id="att"><div class="att-h"><b>Intentos de contacto hoy</b><span class="att-n">'+h+' / '+m+'</span></div>'+
+  '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+  '<div class="user att-s">Meta: 2 llamadas + 1 WhatsApp (el email también cuenta) · Acumulado: '+(l.llamadas||0)+' llamadas · '+(l.whatsapps||0)+' WhatsApp · '+(l.emails||0)+' emails'+(l.ultResultado?' · Último: '+esc(l.ultResultado):'')+'</div>'+
+  '<div class="row2"><button class="btn ch" data-att="Llamada">'+svgi('phone')+'Llamé</button><button class="btn ch" data-att="WhatsApp">'+svgi('wa')+'Envié WhatsApp</button><button class="btn ch" data-att="Email">'+svgi('mail')+'Envié email</button></div><div class="res" id="attRes"></div></div>';
 }
 function showRes(tipo){
   var r=$('attRes');if(!r)return;S.attTipo=tipo;
+  var bs=document.querySelectorAll('#att [data-att]');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].dataset.att===tipo);
   r.innerHTML='<span class="user">¿Cómo salió?</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-res="'+esc(x)+'">'+esc(x)+'</button>'}).join('')+'<button class="btn s" data-res="">Sin dato</button>';
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
-  $('dSub').textContent=l.fecha+' · '+l.origen+' · '+l.canal+(l.cargado?' · cargado '+l.cargado:'')+(l.ultRespuesta?' · respondió '+l.ultRespuesta:'');
+  $('dAv').textContent=iniciales(l.nombre);$('dAv').style.display='';
+  $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+esc(l.fecha)+' · '+esc(l.origen)+' · '+esc(l.canal)+(l.cargado?' · cargado '+esc(l.cargado):'')+(l.ultRespuesta?' · respondió '+esc(l.ultRespuesta):'');
   var tpl=lsGet('wa_tpl')||'Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
   var ph=digits(phone(l));
   var msg=encodeURIComponent(tpl.replace('{nombre}',(l.nombre||'').split(' ')[0]));
   var ownerOpts=['Unassigned'].concat(S.owners);
+  function F(lbl,inner,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><label>'+lbl+'</label>'+inner+'</div>'}
   $('dBody').innerHTML=
+  '<div class="hl">'+
+    '<div><small>Teléfono</small><b>'+esc(phone(l)||'—')+'</b></div><div><small>Correo</small><b>'+esc(l.correo||'—')+'</b></div>'+
+    '<div><small>Propietario</small><b>'+esc(owner(l))+'</b></div><div><small>Último contacto</small><b>'+esc(l.ultimoContacto||'—')+'</b></div>'+
+  '</div>'+
   '<div class="acts">'+
-    (ph?'<a class="btn p" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">WhatsApp</a><a class="btn" href="tel:+'+ph+'">Llamar</a>':'<span class="user">Sin teléfono registrado</span>')+
-    (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">Correo</a>':'')+
-  '</div>'+
-  '<div class="acts"><button class="btn ok" data-ag="Confirmación de cita">✅ Se agendó</button><button class="btn bad" data-ag="Perdido">🚫 No agendó</button></div>'+
-  attHtml(l)+
-  '<h3 style="margin:6px 0 0;font-size:13px;color:var(--mut)">REGISTRAR GESTIÓN</h3>'+
-  '<div class="qa">'+QUICK.map(function(q,i){return '<button class="btn s" data-q="'+i+'">'+esc(q[2])+'</button>'}).join('')+'</div>'+
-  '<div class="f" style="margin-bottom:14px">'+
-   '<div><label>Tipo</label><select id="g_tipo">'+opts(['Llamada','WhatsApp','Email'],'Llamada')+'</select></div>'+
-   '<div><label>Resultado</label><select id="g_res">'+resOpts('Llamada')+'</select></div>'+
-   '<div class="full"><label>Detalle (opcional)</label><input id="g_nota" placeholder="Ej: pidió que lo llamen mañana"></div>'+
-   '<div><label>Mover a etapa</label><select id="g_etapa">'+opts(S.stages,'',true)+'</select></div>'+
-   '<div><label>Próximo seguimiento</label><input type="date" id="g_prox"></div>'+
-   '<div class="full"><button class="btn p" id="gBtn">Registrar gestión</button></div>'+
-  '</div>'+
-  '<h3 style="margin:6px 0 8px;font-size:13px;color:var(--mut)">DATOS DEL LEAD</h3>'+
-  '<div class="f">'+
-   '<div><label>Etapa</label><select id="e_etapa">'+opts(S.stages,l.etapa)+'</select></div>'+
-   '<div><label>Propietario</label><select id="e_propietario">'+opts(ownerOpts,l.propietario||'Unassigned')+'</select></div>'+
-   '<div><label>Prioridad</label><select id="e_prioridad">'+opts(S.priorities,l.prioridad,true)+'</select></div>'+
-   '<div><label>Próximo seguimiento</label><input type="date" id="e_proximo" value="'+esc(l.proximo)+'"></div>'+
-   '<div><label>Canal</label><select id="e_canal">'+optsV(S.op.canal,l.canal,true)+'</select></div>'+
-   '<div><label>Fuente</label><select id="e_formulario">'+optsV(S.op.fuente,l.formulario,true)+'</select></div>'+
-   '<div><label>Vehículo de interés</label><input id="e_vehiculo" value="'+esc(l.vehiculo)+'"></div>'+
-   '<div><label>Fecha y hora de la cita</label><input type="datetime-local" id="e_citaFecha" value="'+esc(l.citaFecha)+'"></div>'+
-   '<div><label>Asistencia</label><select id="e_asistencia">'+optsV(S.op.asistencia,l.asistencia,true)+'</select></div>'+
-   '<div><label>Cierre - Pago</label><select id="e_cierre">'+optsV(S.op.cierre,l.cierre,true)+'</select></div>'+
-   '<div><label>¿Lead reactivado?</label><select id="e_reactivado"><option value=""'+(l.reactivado?'':' selected')+'>No</option><option value="Sí"'+(l.reactivado?' selected':'')+'>Sí</option></select></div>'+
-   '<div><label>Próxima acción</label><input id="e_proxAccion" value="'+esc(l.proxAccion)+'" placeholder="Ej. llamar el jueves"></div>'+
-   '<div><label>Nombre</label><input id="e_nombre" value="'+esc(l.nombre)+'"></div>'+
-   '<div><label>Correo</label><input id="e_correo" value="'+esc(l.correo)+'"></div>'+
-   '<div><label>Teléfono</label><input id="e_telefono" value="'+esc(l.telefono)+'"></div>'+
-   '<div><label>WhatsApp</label><input id="e_whatsapp" value="'+esc(l.whatsapp)+'"></div>'+
-   '<div class="full"><button class="btn p" id="saveBtn">Guardar cambios</button> <button class="btn bad" id="delBtn" type="button">Eliminar lead</button> <span class="user">Último contacto: '+esc(l.ultimoContacto||'—')+'</span></div>'+
-  '</div>'+
-  '<h3 style="margin:18px 0 6px;font-size:13px;color:var(--mut)">NOTAS E HISTORIAL</h3>'+
-  '<textarea id="noteTxt" rows="3" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px" placeholder="Ej: Llamé, pidió que lo contacte mañana…"></textarea>'+
-  '<div style="margin:6px 0 10px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
-  '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>'+
-  (l.etiquetas?'<h3 style="margin:18px 0 6px;font-size:13px;color:var(--mut)">ETIQUETAS</h3><div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>':'')+
-  '<h3 style="margin:18px 0 6px;font-size:13px;color:var(--mut)">PLANTILLA DE WHATSAPP</h3>'+
-  '<textarea id="tplTxt" rows="2" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:8px">'+esc(tpl)+'</textarea><div class="user">Usa {nombre}. Se guarda en este navegador.</div>';
+    (ph?'<a class="btn" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a><a class="btn" href="tel:+'+ph+'">'+svgi('phone')+'Llamar</a>':'')+
+    (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">'+svgi('mail')+'Correo</a>':'')+
+    '</div>'+
+  '<div class="acts dec"><button class="btn ok" data-ag="Confirmación de cita">'+svgi('check')+'Se agendó</button><button class="btn bad" data-ag="Perdido">'+svgi('no')+'No agendó</button></div>'+
+  sec('Registrar gestión','phone',attHtml(l))+
+  sec('Datos del lead','user',
+   '<div class="f">'+
+   F('Etapa','<select id="e_etapa">'+opts(S.stages,l.etapa)+'</select>')+
+   F('Propietario','<select id="e_propietario">'+opts(ownerOpts,l.propietario||'Unassigned')+'</select>')+
+   F('Prioridad','<select id="e_prioridad">'+opts(S.priorities,l.prioridad,true)+'</select>')+
+   F('Próximo seguimiento','<input type="date" id="e_proximo" value="'+esc(l.proximo)+'">')+
+   F('Canal','<select id="e_canal">'+optsV(S.op.canal,l.canal,true)+'</select>')+
+   F('Fuente','<select id="e_formulario">'+optsV(S.op.fuente,l.formulario,true)+'</select>')+
+   F('Vehículo de interés','<input id="e_vehiculo" value="'+esc(l.vehiculo)+'">')+
+   F('Fecha y hora de la cita','<input type="datetime-local" id="e_citaFecha" value="'+esc(l.citaFecha)+'">')+
+   F('Asistencia','<select id="e_asistencia">'+optsV(S.op.asistencia,l.asistencia,true)+'</select>')+
+   F('Cierre - Pago','<select id="e_cierre">'+optsV(S.op.cierre,l.cierre,true)+'</select>')+
+   F('¿Lead reactivado?','<select id="e_reactivado"><option value=""'+(l.reactivado?'':' selected')+'>No</option><option value="Sí"'+(l.reactivado?' selected':'')+'>Sí</option></select>')+
+   F('Próxima acción','<input id="e_proxAccion" value="'+esc(l.proxAccion)+'" placeholder="Ej. llamar el jueves">')+
+   F('Nombre','<input id="e_nombre" value="'+esc(l.nombre)+'">')+
+   F('Correo','<input id="e_correo" value="'+esc(l.correo)+'">')+
+   F('Teléfono','<input id="e_telefono" value="'+esc(l.telefono)+'">')+
+   F('WhatsApp','<input id="e_whatsapp" value="'+esc(l.whatsapp)+'">')+
+   '<div class="full foot"><button class="btn p" id="saveBtn">'+svgi('save')+'Guardar cambios</button><button class="btn bad" id="delBtn" type="button">'+svgi('trash')+'Eliminar lead</button></div>'+
+   '</div>')+
+  sec('Notas e historial','note',
+   '<textarea id="noteTxt" rows="3" placeholder="Ej: Llamé, pidió que lo contacte mañana…"></textarea>'+
+   '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
+   '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
+  (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
+  sec('Plantilla de WhatsApp','wa','<textarea id="tplTxt" rows="2">'+esc(tpl)+'</textarea><div class="user" style="margin-top:4px">Usa {nombre}. Se guarda en este navegador.</div>');
   $('drawer').classList.add('open');
 }
 $('dClose').onclick=function(){$('drawer').classList.remove('open');S.cur=null};
 function logged(n){var o=byId(n.id);n.intentos=((o&&o.intentos)||0)+1;replaceLead(n);S.ctlT=0}
 function applyLogged(n){logged(n);toast('Gestión registrada');openLead(n.id);render()}
 $('dBody').addEventListener('change',function(e){
-  if(e.target.id==='g_tipo')$('g_res').innerHTML=resOpts(e.target.value);
 });
 $('dBody').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
@@ -468,18 +478,7 @@ $('dBody').addEventListener('click',function(e){
   }
 });
 $('dBody').addEventListener('click',function(e){
-  var qi=e.target.dataset&&e.target.dataset.q;
-  if(qi!==undefined&&qi!==''){
-    var q=QUICK[+qi];e.target.disabled=true;
-    run('logActivity',S.cur,q[0],q[1],'',{}).then(applyLogged).catch(function(){e.target.disabled=false});
-    return;
-  }
-  if(e.target.id==='gBtn'){
-    var ex={etapa:$('g_etapa').value,proximo:$('g_prox').value};
-    e.target.disabled=true;
-    run('logActivity',S.cur,$('g_tipo').value,$('g_res').value,$('g_nota').value,ex).then(applyLogged).catch(function(){e.target.disabled=false});
-    return;
-  }
+  e={target:e.target.closest('button')||e.target};
   if(e.target.id==='saveBtn'){
     var p={};['etapa','propietario','prioridad','proximo','nombre','correo','telefono','whatsapp','canal','formulario','vehiculo','citaFecha','asistencia','cierre','reactivado','proxAccion'].forEach(function(k){p[k]=$('e_'+k).value});
     saveLead(S.cur,p,true);
@@ -713,11 +712,11 @@ function aplicarForm(){
   if(o.nombre)$('n_nombre').value=o.nombre;if(o.tel){$('n_telefono').value=o.tel;$('n_whatsapp').value=o.tel}if(o.mail)$('n_correo').value=o.mail;
   if(o.tipo)$('n_vehiculo').value=o.tipo;if(o.notas)$('n_notas').value=o.notas;
   setSel('n_canal',function(x){return x.indexOf('meta')!==-1});setSel('n_formulario',function(x){return x==='form'});
-  $('pasteMsg').textContent='Listo ✔ revisa y pulsa «Crear lead»';toast('Campos detectados');
+  $('pasteMsg').textContent='Listo, revisa y pulsa «Crear lead»';toast('Campos detectados');
 }
 $('newBtn').onclick=function(){
-  $('dName').textContent='Nuevo lead';$('dSub').textContent='';
-  $('dBody').innerHTML='<div class="att"><b>📋 Pegar formulario</b> <span class="user">(Meta / web: copia todo y pégalo aquí; detecta los campos)</span><textarea id="pasteBox" rows="5" style="width:100%;margin-top:6px;padding:7px 9px;border:1px solid var(--line);border-radius:8px" placeholder="¿Qué tipo de vehículo estás buscando?&#10;Usado&#10;First name&#10;Luz&#10;Last name&#10;Cosme&#10;Phone number&#10;+1787…"></textarea><div class="row2"><button class="btn s p" id="pasteGo" type="button">Detectar campos</button><span class="user" id="pasteMsg"></span></div></div>'+
+  $('dName').textContent='Nuevo lead';$('dSub').textContent='';$('dAv').style.display='none';
+  $('dBody').innerHTML='<div class="sec att"><b>Pegar formulario</b> <span class="user">(Meta / web: copia todo y pégalo aquí; detecta los campos)</span><textarea id="pasteBox" rows="5" style="width:100%;margin-top:6px;padding:7px 9px;border:1px solid var(--line);border-radius:8px" placeholder="¿Qué tipo de vehículo estás buscando?&#10;Usado&#10;First name&#10;Luz&#10;Last name&#10;Cosme&#10;Phone number&#10;+1787…"></textarea><div class="row2"><button class="btn s p" id="pasteGo" type="button">Detectar campos</button><span class="user" id="pasteMsg"></span></div></div>'+
    '<div class="f">'+
    '<div class="full"><label>Nombre</label><input id="n_nombre"></div>'+
    '<div><label>Teléfono</label><input id="n_telefono"></div><div><label>WhatsApp</label><input id="n_whatsapp"></div>'+
