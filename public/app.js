@@ -45,7 +45,12 @@ window.bandejaCargar = async (items) => {
     const wb = writeBatch(db);
     nuevos.slice(i, i + 400).forEach((x) => {
       const d = {};
-      LEAD_FIELDS.forEach((k) => { d[k] = String(x[k] || ''); });
+      const ALIAS = { propietario: 'vendedor', formulario: 'fuente', ultimoContacto: 'ultimo', historial: 'notas' };
+      LEAD_FIELDS.forEach((k) => { d[k] = String(x[k] || x[ALIAS[k]] || ''); });
+      // lo que la hoja trae y el lead no tiene como campo se guarda en el historial para no perder nada
+      const SKIP = new Set(['id', 'cargado', 'mes', 'ultimoContacto', 'ultimo', 'notas', 'vendedor', 'fuente', ...LEAD_FIELDS]);
+      const extra = Object.keys(x).filter((k) => !SKIP.has(k) && x[k] !== '' && x[k] != null && typeof x[k] !== 'object').map((k) => k + ': ' + x[k]);
+      if (extra.length) d.historial = (d.historial ? d.historial + '\n' : '') + 'Datos de la hoja: ' + extra.join(' | ');
       if (!d.etapa || d.etapa === 'Registrado' || d.etapa === 'Lead nuevo') d.etapa = 'Nuevo';
       d.intentos = 0;
       wb.set(doc(db, 'leads', x.id), d);
