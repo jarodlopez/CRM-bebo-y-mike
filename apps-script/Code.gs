@@ -291,6 +291,8 @@ function publicarFdl_(req) {
     w[dow - 1] = mes + '-' + ('0' + i).slice(-2);
   }
   var nW = weeks.length, bloques = Math.max(nW, 4), totalCol = 3 + 5 * bloques, today = todayKey_();
+  if (sh.getMaxColumns() < totalCol) sh.insertColumnsAfter(sh.getMaxColumns(), totalCol - sh.getMaxColumns()); // meses de 5 semanas necesitan más columnas que la plantilla
+  if (sh.getMaxRows() < 8) sh.insertRowsAfter(sh.getMaxRows(), 8 - sh.getMaxRows());
   if (nW > 4) { // meses de 5 semanas: se amplía la plantilla (que trae 4)
     sh.getRange(2, 23, 5, 1).copyTo(sh.getRange(2, totalCol, 5, 1), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
     for (var k = 4; k < nW; k++) sh.getRange(2, 3, 5, 5).copyTo(sh.getRange(2, 3 + 5 * k, 5, 5), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
