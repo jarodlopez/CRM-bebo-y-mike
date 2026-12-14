@@ -14,7 +14,7 @@ const pad = (n) => ('0' + n).slice(-2);
 
 // ---- hoja simulada (solo lo que usa Code.gs) ----
 class Sheet {
-  constructor(name, ss, rows = 60, cols = 21) { this.name = name; this.ss = ss; this.g = Array.from({ length: rows }, () => Array(cols).fill('')); this.dv = {}; }
+  constructor(name, ss, rows = 60, cols = 28) { this.name = name; this.ss = ss; this.g = Array.from({ length: rows }, () => Array(cols).fill('')); this.dv = {}; }
   getName() { return this.name; } setName(n) { this.name = n; return this; }
   getMaxRows() { return this.g.length; } getMaxColumns() { return this.g[0].length; }
   insertRowsAfter(_, n) { for (let i = 0; i < n; i++) this.g.push(Array(this.getMaxColumns()).fill('')); }
@@ -124,7 +124,7 @@ console.log('actualizaciones y filas en blanco OK');
 
 // ---- hoja -> CRM: lo que agrega el dealer entra al CRM, y vuelve a la hoja con su CRM ID (sin duplicar filas)
 tab.g[8][16] = ''; // "Dealer Uno" (fila 9) no tiene CRM ID
-tab.g[8][17] = 'RAV4'; tab.g[8][18] = new Date(2026, 11, 20, 15, 30); // vehículo y cita (Sheets la guarda como fecha)
+tab.g[8][22] = 'RAV4'; tab.g[8][23] = new Date(2026, 11, 20, 15, 30); // vehículo y cita (Sheets la guarda como fecha)
 const pull = post({ token: 'tok:jlopez@invictabp.com', action: 'pullLeads' }).result.filas;
 const dealer = pull.find((x) => x.nombre === 'Dealer Uno');
 assert.deepStrictEqual([dealer.id, dealer.etapa, dealer.asistencia, dealer.vehiculo, dealer.citaFecha], ['', 'Ganado', 'SI ✅', 'RAV4', '2026-12-20T15:30']);
@@ -143,7 +143,7 @@ assert.strictEqual((await sync.traer()).importados, 0); // volver a traer no rep
 // Asistencia puesta desde el CRM sí se escribe
 await api.updateLead(du.id, { asistencia: 'Reagendar', proxAccion: 'llamar jueves', vehiculo: 'Corolla' });
 sync.mark([du.id]); await sync.flush(false);
-assert.deepStrictEqual([tab.g[8][5], tab.g[8][17], tab.g[8][19]], ['Reagendar', 'Corolla', 'llamar jueves']);
+assert.deepStrictEqual([tab.g[8][5], tab.g[8][22], tab.g[8][24]], ['Reagendar', 'Corolla', 'llamar jueves']);
 console.log('hoja -> CRM OK');
 
 // ---- Reporte FDL ----

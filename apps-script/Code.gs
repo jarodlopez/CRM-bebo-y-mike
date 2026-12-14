@@ -28,7 +28,8 @@ var COLS_ = [['nombre', 'Prospecto'], ['canal', 'Canal'], ['fuente', 'Fuente'], 
   ['cierre', 'Cierre - Pago'], ['vendedor', 'Vendedor Asignado'], ['notas', 'Notas Adicionales'],
   ['etapa', 'Estatus'], ['telefono', 'Teléfono'], ['correo', 'Correo electrónico'], ['fecha', 'Fecha de registro'], ['proximo', 'Próximo seguimiento'],
   ['ultimo', 'Última gestión'], ['mes', 'Mes de cita'], ['id', 'CRM ID'],
-  ['vehiculo', 'Vehículo de interés'], ['citaFecha', 'Fecha y hora de la cita'], ['proxAccion', 'Próxima acción'], ['reactivado', 'Reactivación']];
+  ['llamadas', 'Llamadas'], ['whatsapps', 'WhatsApp enviados'], ['emails', 'Emails enviados'], ['ultIntento', 'Último intento'], ['intentosDia', 'Intentos ese día'],
+  ['vehiculo', 'Vehículo de interés'], ['citaFecha', 'Fecha y hora de la cita'], ['proxAccion', 'Próxima acción'], ['reactivado', 'Reactivación'], ['ultResultado', 'Último resultado']];
 var COL_ = {};
 COLS_.forEach(function (c, i) { COL_[c[0]] = i; });
 
@@ -179,6 +180,9 @@ function mergeRow_(old, l, mes, op) {
   r[COL_.fecha] = String(l.fecha || '');
   r[COL_.proximo] = String(l.proximo || '');
   r[COL_.ultimo] = String(l.ultimo || '');
+  ['llamadas', 'whatsapps', 'emails', 'intentosDia'].forEach(function (k) { if (l[k] !== undefined && l[k] !== null && l[k] !== '') r[COL_[k]] = Number(l[k]) || 0; });
+  if (String(l.ultIntento || '').trim()) r[COL_.ultIntento] = String(l.ultIntento);
+  if (String(l.ultResultado || '').trim()) r[COL_.ultResultado] = String(l.ultResultado);
   r[COL_.vehiculo] = String(l.vehiculo || '');
   r[COL_.citaFecha] = String(l.citaFecha || '');
   r[COL_.proxAccion] = String(l.proxAccion || '');
@@ -205,7 +209,8 @@ function syncLeads_(req) {
       if (!String(r[COL_.nombre]).trim()) return;
       var ref = { tab: sh.getName(), i: i };
       if (String(r[COL_.id])) byId[String(r[COL_.id])] = ref;
-      else if (!byName[norm_(r[COL_.nombre])]) byName[norm_(r[COL_.nombre])] = ref;
+      // también por nombre: filas con un ID antiguo (de la versión anterior) se reutilizan en vez de duplicarse
+      if (!byName[norm_(r[COL_.nombre])]) byName[norm_(r[COL_.nombre])] = ref;
     });
   });
   var cur = null, res = { nuevos: 0, actualizados: 0, omitidos: 0 }, curName = 'Agendamientos ' + MESES_[mesIdx_()];

@@ -127,7 +127,8 @@ export function sheetLead(l) {
     vendedor: l.propietario === 'Unassigned' ? '' : l.propietario,
     telefono: l.whatsapp || l.telefono || l.telefono2 || '', correo: l.correo, fecha: l.fecha,
     proximo: l.proximo, ultimo: l.ultimoContacto, notas: str(l.historial).split('\n')[0],
-    asistencia: l.asistencia, cierre: l.cierre, vehiculo: l.vehiculo, citaFecha: l.citaFecha, proxAccion: l.proxAccion, reactivado: l.reactivado
+    asistencia: l.asistencia, cierre: l.cierre, vehiculo: l.vehiculo, citaFecha: l.citaFecha, proxAccion: l.proxAccion, reactivado: l.reactivado,
+    llamadas: l.llamadas, whatsapps: l.whatsapps, emails: l.emails, ultIntento: l.ultIntento, intentosDia: l.intentosDia, ultResultado: l.ultResultado
   };
 }
 
@@ -375,6 +376,8 @@ export function createApi({ fs, db, getEmail }) {
           canal: str(r.canal), etapa: str(r.etapa), propietario: str(r.vendedor) || 'Unassigned', telefono: str(r.telefono),
           proximo: str(r.proximo), ultimoContacto: str(r.ultimo), vehiculo: str(r.vehiculo), citaFecha: str(r.citaFecha),
           proxAccion: str(r.proxAccion), reactivado: str(r.reactivado), asistencia: str(r.asistencia), cierre: str(r.cierre),
+          llamadas: r.llamadas, whatsapps: r.whatsapps, emails: r.emails, ultIntento: str(r.ultIntento), intentosDia: r.intentosDia, ultResultado: str(r.ultResultado),
+          intentos: (Number(r.llamadas) || 0) + (Number(r.whatsapps) || 0) + (Number(r.emails) || 0),
           historial: notas ? '[' + stampDMY(new Date()) + '] Hoja: ' + notas : ''
         });
         const body = Object.assign({}, lead); delete body.id;
