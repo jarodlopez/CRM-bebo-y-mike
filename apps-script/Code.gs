@@ -6,7 +6,8 @@
  *  - action 'syncLeads': escribe/actualiza TODOS los leads (en cualquier estatus) en la tabla "Agendamientos <Mes>" (mismo formato de Invicta).
  *    Si el lead ya está (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila; si no, lo agrega en la primera fila en blanco
  *    de la tabla (según la columna Prospecto), respetando el vendedor por defecto de la plantilla.
- *    Asistencia y Cierre - Pago NO se tocan (los llena el dealer).
+ *    Asistencia y Cierre - Pago solo se escriben si el CRM trae un valor (normalmente los llena el dealer).
+ *  - action 'pullLeads': devuelve las filas de las tablas (las que agregue el dealer incluidas) para que el CRM las incorpore.
  *  - action 'publicarFdl': llena "Reporte FDL <Mes>" (Nuevos contactos, Seguimientos, Llamadas propuestas, Llamadas agendadas)
  *    solo en los días con actividad; los demás días no se tocan.
  *
@@ -26,7 +27,8 @@ var FIRST_ROW_ = 9, START_COL_ = 2;
 var COLS_ = [['nombre', 'Prospecto'], ['canal', 'Canal'], ['fuente', 'Fuente'], ['agendamiento', 'Agendamiento'], ['asistencia', 'Asistencia'],
   ['cierre', 'Cierre - Pago'], ['vendedor', 'Vendedor Asignado'], ['notas', 'Notas Adicionales'],
   ['etapa', 'Estatus'], ['telefono', 'Teléfono'], ['correo', 'Correo electrónico'], ['fecha', 'Fecha de registro'], ['proximo', 'Próximo seguimiento'],
-  ['ultimo', 'Última gestión'], ['mes', 'Mes de cita'], ['id', 'CRM ID']];
+  ['ultimo', 'Última gestión'], ['mes', 'Mes de cita'], ['id', 'CRM ID'],
+  ['vehiculo', 'Vehículo de interés'], ['citaFecha', 'Fecha y hora de la cita'], ['proxAccion', 'Próxima acción'], ['reactivado', 'Reactivación']];
 var COL_ = {};
 COLS_.forEach(function (c, i) { COL_[c[0]] = i; });
 
@@ -59,7 +61,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     var email = verifyToken_(req.token);
     if (ALLOWED_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) === -1) throw new AuthError_('Tu correo no tiene acceso');
-    var actions = { ping: ping_, syncLeads: syncLeads_, publicarFdl: publicarFdl_ };
+    var actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_ };
     if (!actions.hasOwnProperty(req.action)) throw new Error('Acción no permitida');
     var lock = LockService.getScriptLock();
     lock.waitLock(30000);
@@ -106,7 +108,7 @@ function ensureHeaders_(sh) {
   var extra = COLS_.slice(8).map(function (c) { return c[1]; });
   sh.getRange(FIRST_ROW_ - 1, col, 1, extra.length).setValues([extra]).setFontWeight('bold');
   try {
-    [COL_.telefono, COL_.mes].forEach(function (c) { sh.getRange(FIRST_ROW_, START_COL_ + c, sh.getMaxRows() - FIRST_ROW_ + 1, 1).setNumberFormat('@'); });
+    [COL_.telefono, COL_.mes, COL_.citaFecha].forEach(function (c) { sh.getRange(FIRST_ROW_, START_COL_ + c, sh.getMaxRows() - FIRST_ROW_ + 1, 1).setNumberFormat('@'); });
     sh.hideColumns(START_COL_ + COL_.mes, 2); // "Mes de cita" y "CRM ID" son técnicas
   } catch (e) { /* formato: opcional */ }
 }
@@ -177,6 +179,13 @@ function mergeRow_(old, l, mes, op) {
   r[COL_.fecha] = String(l.fecha || '');
   r[COL_.proximo] = String(l.proximo || '');
   r[COL_.ultimo] = String(l.ultimo || '');
+  r[COL_.vehiculo] = String(l.vehiculo || '');
+  r[COL_.citaFecha] = String(l.citaFecha || '');
+  r[COL_.proxAccion] = String(l.proxAccion || '');
+  r[COL_.reactivado] = String(l.reactivado || '');
+  // Asistencia y Cierre - Pago los llena el dealer en la hoja: el CRM solo los escribe si trae un valor
+  if (String(l.asistencia || '').trim()) r[COL_.asistencia] = String(l.asistencia).trim();
+  if (String(l.cierre || '').trim()) r[COL_.cierre] = String(l.cierre).trim();
   if (!r[COL_.mes]) r[COL_.mes] = mes;
   r[COL_.id] = String(l.id);
   return r;
@@ -189,6 +198,7 @@ function mergeRow_(old, l, mes, op) {
 function syncLeads_(req) {
   var leads = req.leads || [], op = opciones_(), tabs = {}, byId = {}, byName = {};
   leadTabs_().forEach(function (sh) {
+    ensureHeaders_(sh); // por si la pestaña se creó con una versión anterior (menos columnas)
     var vals = readTab_(sh);
     tabs[sh.getName()] = { sh: sh, vals: vals, mes: tabMes_(sh.getName()), dirty: {}, add: [] };
     vals.forEach(function (r, i) {
@@ -229,6 +239,38 @@ function syncLeads_(req) {
     Object.keys(t.dirty).concat(t.add).forEach(function (i) { sh.getRange(FIRST_ROW_ + +i, START_COL_, 1, COLS_.length).setValues([t.vals[i]]); });
   });
   return res;
+}
+
+// ====== HOJA -> CRM ======
+function cell_(k, v) {
+  if (v instanceof Date) {
+    if (k === 'citaFecha') return Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm");
+    if (k === 'fecha') return Utilities.formatDate(v, tz_(), 'MM/dd/yyyy h:mma').toLowerCase();
+    return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd');
+  }
+  return v === null || v === undefined ? '' : String(v).trim();
+}
+/** Estatus de una fila que escribió el dealer (sin estatus): Agendamiento SI -> según Cierre; NO -> Perdido; vacío -> Nuevo. */
+function stageDesdeHoja_(r) {
+  var ag = norm_(r.agendamiento);
+  if (/^si/.test(ag)) return /^si/.test(norm_(r.cierre)) ? 'Ganado' : /proceso/.test(norm_(r.cierre)) ? 'En proceso de documentos' : 'Confirmación de cita';
+  return /^no/.test(ag) ? 'Perdido' : 'Nuevo';
+}
+/** Todas las filas de las tablas "Agendamientos <Mes>" (con su CRM ID si lo tienen; las del dealer vienen sin ID). No escribe nada. */
+function pullLeads_() {
+  var out = [];
+  leadTabs_().forEach(function (sh) {
+    ensureHeaders_(sh);
+    readTab_(sh).forEach(function (r) {
+      if (!String(r[COL_.nombre]).trim()) return;
+      var o = { tab: sh.getName() };
+      COLS_.forEach(function (c, i) { o[c[0]] = cell_(c[0], r[i]); });
+      o.fuente = o.fuente || '';
+      if (!o.etapa) o.etapa = stageDesdeHoja_(o);
+      out.push(o);
+    });
+  });
+  return { filas: out };
 }
 
 // ====== REPORTE FDL ======

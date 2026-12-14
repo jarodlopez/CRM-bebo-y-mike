@@ -55,6 +55,26 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
       if (again) { again = false; schedule(); }
     }
   }
+  /** Trae lo que haya en las tablas de la hoja (p. ej. filas que agregó el dealer) y lo incorpora al CRM. */
+  async function traer() {
+    const url = getUrl();
+    if (!url) throw new Error('Falta conectar la hoja');
+    status('sync');
+    try {
+      const r = await call(url, 'pullLeads', {});
+      const x = await api.importDesdeHoja(r.filas);
+      if (x.ids.length) { x.ids.forEach((id) => dirty.add(id)); write(); schedule(); } // se mandan a la hoja para que queden con su CRM ID
+      status(dirty.size ? 'pending' : 'ok', new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }));
+      return x;
+    } catch (e) { status('error', (e && e.message) || String(e)); throw e; }
+  }
+  /** Llena el Reporte FDL del mes en la hoja (solo los días con actividad). */
+  async function publicar(mes) {
+    const url = getUrl();
+    if (!url) throw new Error('Falta conectar la hoja');
+    const f = await api.getFdl(mes);
+    return call(url, 'publicarFdl', f);
+  }
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(() => { flush(false).catch(() => {}); }, delay);
@@ -65,7 +85,7 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
       write(); status(getUrl() ? 'pending' : 'off');
       if (getUrl()) schedule();
     },
-    flush,
+    flush, traer, publicar,
     pending: () => dirty.size,
     start() { if (dirty.size && getUrl()) schedule(); else status(getUrl() ? 'ok' : 'off'); }
   };

@@ -1,0 +1,82 @@
+// Prueba de interfaz: navegador real + Firebase simulado (login) + Firestore en memoria. Uso: node test/ui.mjs
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const FAKE_APP = 'export function initializeApp(c){return {c}}';
+const FAKE_AUTH = `
+let user=null, ls=[];
+const auth={ get currentUser(){return user} };
+export function getAuth(){ return auth }
+export function onAuthStateChanged(a,f){ ls.push(f); setTimeout(()=>f(user),0) }
+export async function signInWithEmailAndPassword(a,email,pass){
+  if(pass!=='clave123'){ const e=new Error('x'); e.code='auth/invalid-credential'; throw e }
+  user={email,getIdToken:async()=>'tok'}; ls.forEach(f=>f(user)); return {user}
+}
+export async function signOut(){ user=null; ls.forEach(f=>f(null)) }
+export async function sendPasswordResetEmail(){}
+`;
+const FS = fs.readFileSync(path.join(ROOT, 'fake_fs.js'), 'utf8') + '\nexport function getFirestore(){return {}}\nexport async function getDoc(){return {exists:()=>false}}\nexport async function setDoc(){}\n';
+const CSV = 'Fecha de creación,Nombre,Correo electrónico,Origen,Canal,Etapa,Propietario,Etiquetas,Teléfono,Número de WhatsApp\n' +
+  '12/08/2026 1:14am,Ana Pérez,ana@x.com,Meta,Facebook,Registrado,Unassigned,ad_id.1,505111,505111\n' +
+  '12/07/2026 3:00pm,Luis Gómez,,Orgánica,,Por agendar,Mike,,505222,\n';
+const SHEET_OK = '{"ok":true,"result":{"nuevos":0,"actualizados":0,"omitidos":0,"diasEscritos":0,"filas":[]}}';
+const srv = spawn('node', [path.join(ROOT, 'serve.js')], { stdio: ['ignore', 'pipe', 'inherit'] });
+await new Promise((r) => srv.stdout.once('data', r));
+const ok = (c, m) => { if (!c) throw new Error('FALLÓ: ' + m); console.log('OK:', m); };
+let browser;
+try {
+  browser = await chromium.launch({ args: ['--no-proxy-server'] });
+  const pg = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+  pg.on('dialog', (d) => { console.log('dialog:', d.message().replace(/\n/g, ' | ')); d.accept(); });
+  for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-auth.js', FAKE_AUTH], ['firebase-firestore.js', FS]])
+    await pg.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
+  await pg.route('**/script.google.com/**', (r) => r.fulfill({ body: SHEET_OK, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
+  await pg.goto('http://127.0.0.1:3113/', { waitUntil: 'commit' });
+  await pg.waitForSelector('#login:not(.hide)');
+  await pg.fill('#lgEmail', 'jarod@gmail.com'); await pg.fill('#lgPass', 'mala'); await pg.click('#lgBtn');
+  await pg.waitForFunction("document.getElementById('lgErr').textContent.length>0");
+  await pg.fill('#lgPass', 'clave123'); await pg.click('#lgBtn');
+  await pg.waitForSelector('#loading.hide', { state: 'attached', timeout: 8000 });
+  await pg.setInputFiles('#impFile', [{ name: 'leads.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }]);
+  await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
+
+  await pg.click('[data-go=cola]'); await pg.waitForSelector('.qr');
+  ok((await pg.locator('.qr b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
+  await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
+  ok((await pg.innerText('#att b')).includes('0 / 3'), 'intentos de hoy 0 / 3');
+  await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
+  await pg.waitForFunction("document.querySelector('#att b').textContent.includes('1 / 3')");
+  ok(true, 'intento registrado → 1 / 3');
+  await pg.fill('#e_vehiculo', 'Hilux'); await pg.fill('#e_citaFecha', '2026-12-20T15:30'); await pg.click('#saveBtn');
+  await pg.waitForFunction("document.querySelector('#e_vehiculo') && document.querySelector('#e_vehiculo').value==='Hilux'");
+  await pg.waitForFunction("document.getElementById('toast').textContent==='Guardado'");
+  await pg.click('[data-ag="Confirmación de cita"]');
+  await pg.waitForFunction("document.querySelector('#e_etapa').value==='Confirmación de cita'");
+  ok(true, 'botón «Se agendó» cambia el estatus');
+  await pg.click('#dClose');
+
+  await pg.click('#newBtn');
+  await pg.fill('#pasteBox', '¿Qué tipo de vehículo estás buscando?\nUsado\nFirst name\nLuz\nLast name\nCosme\nPhone number\np:+1787555\nEmail\nluz@x.com');
+  await pg.click('#pasteGo');
+  ok((await pg.inputValue('#n_nombre')) === 'Luz Cosme' && (await pg.inputValue('#n_telefono')) === '+1787555' && (await pg.inputValue('#n_vehiculo')) === 'Usado', 'pegar formulario detecta nombre, teléfono y vehículo');
+  await pg.click('#createBtn'); await pg.waitForSelector('#toast.show'); await pg.click('#dClose');
+
+  await pg.click('nav [data-v=inv]'); await pg.click('#invGen'); await pg.waitForSelector('table.inv');
+  ok((await pg.innerText('#invBody')).includes('Nuevos contactos'), 'Reporte Invicta muestra la tabla FDL');
+  await pg.click('nav [data-v=rep]'); await pg.selectOption('#repType', 'cierre'); await pg.selectOption('#repWho', 'all'); await pg.click('#repGen');
+  await pg.waitForFunction("document.getElementById('repTxt').value.length>50");
+  const t = await pg.inputValue('#repTxt');
+  ok(t.includes('AGENDAMIENTOS DEL DÍA') && t.includes('Hilux') && t.includes('20-12-2026 3:30 PM'), 'cierre de gestión con agendamiento, vehículo y fecha de cita');
+  await pg.click('#pullBtn'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('al día')");
+  ok((await pg.innerText('#toast')).includes('al día'), 'Traer de Invicta responde: ' + await pg.innerText('#toast'));
+  await pg.waitForTimeout(5000);
+  ok((await pg.innerText('#sheetBtn')).startsWith('Hoja: al día'), 'envío automático a la hoja: ' + await pg.innerText('#sheetBtn'));
+  await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');
+  ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
+} finally { if (browser) await browser.close(); srv.kill(); }

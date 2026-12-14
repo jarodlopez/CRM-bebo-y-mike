@@ -99,6 +99,13 @@ tr.row:hover{background:#f7f9ff}
 .login .btn{width:100%;margin-top:16px;padding:10px}
 .login .err{color:var(--bad);font-size:13px;margin-top:10px;min-height:18px}
 .login a{color:var(--brand);font-size:12px;cursor:pointer;display:inline-block;margin-top:10px}
+table.inv{width:auto;border-collapse:collapse;font-size:12.5px;background:var(--card);margin-bottom:16px}
+table.inv th,table.inv td{border:1px solid var(--line);padding:5px 8px;text-align:center;white-space:nowrap}
+table.inv th{background:#f0f3fa}table.inv td.lb{text-align:left;font-weight:600}table.inv .wk{border-left:2px solid #9aa7c7}
+.att{border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 14px;background:#fafbfc}.att .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.att.full3{border-color:var(--ok);background:#effaf5}
+.qh{margin:18px 0 6px;font-size:15px}.qr{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:6px;cursor:pointer}.qr:hover{background:#f7f9ff}.qr small{color:var(--mut);display:block}.qr.ex{border-color:var(--ok);background:#effaf5}.qr.sx{border-color:#e6b84d;background:#fff9e8}.qr.cp{border-color:var(--bad);background:#fff4f4}.tag{font-size:12px;font-weight:600;white-space:nowrap}
+.res{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.bad{background:#fff;border-color:var(--bad);color:var(--bad)}
 @media(max-width:700px){main{padding:12px}.f{grid-template-columns:1fr}}
 </style>
 </head>
@@ -126,11 +133,13 @@ tr.row:hover{background:#f7f9ff}
     <button data-v="list">Leads</button>
     <button data-v="cola">Cola</button>
     <button data-v="rep">Reporte</button>
+    <button data-v="inv">Reporte Invicta</button>
   </nav>
   <div class="sp"></div>
   <span class="user" id="user"></span>
   <button class="btn" id="reload">Recargar</button>
-  <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta los leads agendados y el Reporte FDL">Hoja: conectar</button>
+  <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta todos los leads y el Reporte FDL">Hoja: conectar</button>
+  <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
   <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,text/csv" class="hide">
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
   <button class="btn" id="logoutBtn">Salir</button>
@@ -157,14 +166,24 @@ tr.row:hover{background:#f7f9ff}
       <input id="repName" placeholder="Tu nombre" title="Nombre que aparece en el reporte" style="width:130px">
       <input id="repTeam" placeholder="Equipo" title="Nombre del equipo" style="width:130px">
       <select id="repWho"><option value="me">Solo mi actividad</option><option value="all">Toda la actividad</option></select>
-      <label class="user" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="repExt" checked> Extendido</label>
       <input id="repPhone" placeholder="WhatsApp destino (ej. 50588888888)" style="width:240px">
       <button class="btn p" id="repGen">Generar</button>
       <button class="btn" id="repCopy">Copiar</button>
       <button class="btn" id="repWa">Enviar por WhatsApp</button>
     </div>
     <textarea id="repTxt" rows="26" placeholder="Pulsa «Generar» para crear el reporte…" style="width:100%;max-width:760px;padding:12px;border:1px solid var(--line);border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:13px"></textarea>
-    <div class="user" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El reporte se arma con las gestiones (llamadas, WhatsApp, emails y notas) registradas en el CRM ese día.</div>
+    <div class="user" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
+  </section>
+
+  <section id="v-inv" class="hide">
+    <div class="filters">
+      <input type="month" id="invMes">
+      <button class="btn p" id="invGen">Calcular</button>
+      <button class="btn p" id="invPub">Publicar en el archivo de Invicta</button>
+      <button class="btn" id="invCopy1">Copiar Reporte FDL</button>
+      <button class="btn" id="invCopy2">Copiar Agendamientos</button>
+    </div>
+    <div id="invBody"><div class="user">Pulsa «Calcular». «Publicar» llena el Reporte FDL del mes en la hoja (solo los días con actividad). Los leads ya se envían solos a la tabla Agendamientos del mes.</div></div>
   </section>
 
   <section id="v-list" class="hide">
@@ -221,10 +240,10 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 // ---------- carga ----------
 function load(){
   $('loading').classList.remove('hide');
-  ['guia','bandeja','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['guia','bandeja','dash','pipe','list','cola','rep','inv'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
-    S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};
+    S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
     $('user').textContent=d.user;
     $('loading').classList.add('hide');
     buildFilters();render();
@@ -296,9 +315,9 @@ function filtered(ignoreStage){
 
 // ---------- vistas ----------
 function render(){
-  ['guia','bandeja','dash','pipe','list','cola','rep'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['guia','bandeja','dash','pipe','list','cola','rep','inv'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===S.view)});
-  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='cola')renderCola();else renderList();
+  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else renderList();
 }
 document.querySelector('nav').addEventListener('click',function(e){if(e.target.dataset.v){S.view=e.target.dataset.v;render()}});
 
@@ -361,7 +380,7 @@ $('kanban').addEventListener('drop',function(e){
 });
 $('kanban').addEventListener('click',function(e){var k=e.target.closest('.k');if(k)openLead(k.dataset.id)});
 
-var COLS=[['nombre','Nombre'],['fecha','Creado'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['prioridad','Prior.'],['proximo','Seguimiento']];
+var COLS=[['nombre','Nombre'],['fecha','Creado'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['vehiculo','Vehículo'],['asistencia','Asistencia'],['cierre','Cierre - Pago'],['proximo','Seguimiento']];
 function renderList(){
   var rows=filtered(false),k=S.sort.k,d=S.sort.d;
   rows.sort(function(a,b){
@@ -372,7 +391,7 @@ function renderList(){
   var pages=Math.max(1,Math.ceil(rows.length/S.perPage));if(S.page>=pages)S.page=pages-1;
   var slice=rows.slice(S.page*S.perPage,(S.page+1)*S.perPage),t=today();
   $('tbl').innerHTML='<thead><tr><th><input type="checkbox" id="selAll"></th>'+COLS.map(function(c){return '<th data-sort="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.d>0?' ▲':' ▼'):'')+'</th>'}).join('')+'</tr></thead><tbody>'+
-   slice.map(function(l){return '<tr class="row" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(l.fecha)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td class="pri-'+esc(l.prioridad)+'">'+esc(l.prioridad)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
+   slice.map(function(l){return '<tr class="row" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(l.fecha)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
   $('pager').innerHTML='<span>'+rows.length+' leads</span><button class="btn s" id="pp"'+(S.page===0?' disabled':'')+'>←</button><span>Pág. '+(S.page+1)+' / '+pages+'</span><button class="btn s" id="pn"'+(S.page>=pages-1?' disabled':'')+'>→</button>';
   updBulk();
 }
@@ -409,6 +428,17 @@ $('bulkApply').onclick=function(){
 function byId(id){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===id)return S.leads[i]}
 function replaceLead(n){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===n.id){n._t=S.leads[i]._t||parseDate(n.fecha);if(n.intentos===undefined)n.intentos=S.leads[i].intentos||0;S.leads[i]=n;return n}}
 function opts(arr,v,blank){return (blank?'<option value=""></option>':'')+arr.map(function(x){return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
+function optsV(arr,v,blank){arr=(arr||[]).slice();if(v&&arr.indexOf(v)===-1)arr.push(v);return opts(arr,v,blank)}
+function hoyDe(l){return l.ultIntento===today()?(l.intentosDia||0):0}
+function attHtml(l){var h=hoyDe(l),m=S.maxInt;
+  return '<div class="att'+(h>=m?' full3':'')+'" id="att"><b>Intentos de contacto hoy: '+h+' / '+m+'</b> <span class="user">(meta: 2 llamadas + 1 WhatsApp; el email también cuenta)</span>'+
+  '<div class="user" style="margin-top:4px">Acumulado: 📞 '+(l.llamadas||0)+' llamadas · 💬 '+(l.whatsapps||0)+' WhatsApp · ✉️ '+(l.emails||0)+' emails'+(l.ultResultado?' · Último: '+esc(l.ultResultado):'')+'</div>'+
+  '<div class="row2"><button class="btn s" data-att="Llamada">📞 Llamé</button><button class="btn s" data-att="WhatsApp">💬 Envié WhatsApp</button><button class="btn s" data-att="Email">✉️ Envié email</button></div><div class="res" id="attRes"></div></div>';
+}
+function showRes(tipo){
+  var r=$('attRes');if(!r)return;S.attTipo=tipo;
+  r.innerHTML='<span class="user">¿Cómo salió?</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-res="'+esc(x)+'">'+esc(x)+'</button>'}).join('')+'<button class="btn s" data-res="">Sin dato</button>';
+}
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
@@ -423,6 +453,8 @@ function openLead(id){
     (ph?'<a class="btn p" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">WhatsApp</a><a class="btn" href="tel:+'+ph+'">Llamar</a>':'<span class="user">Sin teléfono registrado</span>')+
     (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">Correo</a>':'')+
   '</div>'+
+  '<div class="acts"><button class="btn ok" data-ag="Confirmación de cita">✅ Se agendó</button><button class="btn bad" data-ag="Perdido">🚫 No agendó</button></div>'+
+  attHtml(l)+
   '<h3 style="margin:6px 0 0;font-size:13px;color:var(--mut)">REGISTRAR GESTIÓN</h3>'+
   '<div class="qa">'+QUICK.map(function(q,i){return '<button class="btn s" data-q="'+i+'">'+esc(q[2])+'</button>'}).join('')+'</div>'+
   '<div class="f" style="margin-bottom:14px">'+
@@ -439,6 +471,14 @@ function openLead(id){
    '<div><label>Propietario</label><select id="e_propietario">'+opts(ownerOpts,l.propietario||'Unassigned')+'</select></div>'+
    '<div><label>Prioridad</label><select id="e_prioridad">'+opts(S.priorities,l.prioridad,true)+'</select></div>'+
    '<div><label>Próximo seguimiento</label><input type="date" id="e_proximo" value="'+esc(l.proximo)+'"></div>'+
+   '<div><label>Canal</label><select id="e_canal">'+optsV(S.op.canal,l.canal,true)+'</select></div>'+
+   '<div><label>Fuente</label><select id="e_formulario">'+optsV(S.op.fuente,l.formulario,true)+'</select></div>'+
+   '<div><label>Vehículo de interés</label><input id="e_vehiculo" value="'+esc(l.vehiculo)+'"></div>'+
+   '<div><label>Fecha y hora de la cita</label><input type="datetime-local" id="e_citaFecha" value="'+esc(l.citaFecha)+'"></div>'+
+   '<div><label>Asistencia</label><select id="e_asistencia">'+optsV(S.op.asistencia,l.asistencia,true)+'</select></div>'+
+   '<div><label>Cierre - Pago</label><select id="e_cierre">'+optsV(S.op.cierre,l.cierre,true)+'</select></div>'+
+   '<div><label>¿Lead reactivado?</label><select id="e_reactivado"><option value=""'+(l.reactivado?'':' selected')+'>No</option><option value="Sí"'+(l.reactivado?' selected':'')+'>Sí</option></select></div>'+
+   '<div><label>Próxima acción</label><input id="e_proxAccion" value="'+esc(l.proxAccion)+'" placeholder="Ej. llamar el jueves"></div>'+
    '<div><label>Nombre</label><input id="e_nombre" value="'+esc(l.nombre)+'"></div>'+
    '<div><label>Correo</label><input id="e_correo" value="'+esc(l.correo)+'"></div>'+
    '<div><label>Teléfono</label><input id="e_telefono" value="'+esc(l.telefono)+'"></div>'+
@@ -461,6 +501,20 @@ $('dBody').addEventListener('change',function(e){
   if(e.target.id==='g_tipo')$('g_res').innerHTML=resOpts(e.target.value);
 });
 $('dBody').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.att){showRes(b.dataset.att);return}
+  if(b.dataset.res!==undefined&&S.attTipo&&S.cur){
+    var tipo=S.attTipo;b.disabled=true;
+    run('registrarIntento',S.cur,tipo,b.dataset.res).then(function(n){replaceLead(n);S.ctlT=0;toast(n.aviso);var a=$('att');if(a)a.outerHTML=attHtml(n);render()}).catch(function(){b.disabled=false});
+    return;
+  }
+  if(b.dataset.ag){
+    var etapa=b.dataset.ag;
+    saveLead(S.cur,{etapa:etapa},true).then(function(){if(etapa==='Confirmación de cita')toast('Agendado: completa vehículo de interés y fecha de la cita')});
+    return;
+  }
+});
+$('dBody').addEventListener('click',function(e){
   var qi=e.target.dataset&&e.target.dataset.q;
   if(qi!==undefined&&qi!==''){
     var q=QUICK[+qi];e.target.disabled=true;
@@ -474,7 +528,7 @@ $('dBody').addEventListener('click',function(e){
     return;
   }
   if(e.target.id==='saveBtn'){
-    var p={};['etapa','propietario','prioridad','proximo','nombre','correo','telefono','whatsapp'].forEach(function(k){p[k]=$('e_'+k).value});
+    var p={};['etapa','propietario','prioridad','proximo','nombre','correo','telefono','whatsapp','canal','formulario','vehiculo','citaFecha','asistencia','cierre','reactivado','proxAccion'].forEach(function(k){p[k]=$('e_'+k).value});
     saveLead(S.cur,p,true);
   }
   if(e.target.id==='noteBtn'){
@@ -555,77 +609,86 @@ document.addEventListener('change',function(e){
 });
 document.addEventListener('click',function(e){var g=e.target.dataset&&e.target.dataset.go;if(g){S.view=g;render()}});
 
-// ---------- cola de trabajo ----------
-var GRP=['Seguimientos de hoy o vencidos','Del mes · sin ningún intento','Del mes · en cadencia','Anteriores · sin ningún intento','Anteriores · en cadencia','Ya gestionados hoy'];
-function buildQueue(max,own){
-  var t=today(),mk=t.substring(0,7);
-  var rows=S.leads.filter(function(l){
-    if(ACT.indexOf(l.etapa)<0)return false;
-    if(own&&owner(l)!==own)return false;
-    if(l.proximo&&l.proximo>t)return false;
-    var n=l.intentos||0,due=l.proximo&&l.proximo<=t,mes=ymd(new Date(l._t)).substring(0,7)===mk;
-    if(l.ultimoContacto===t)l._g=5;
-    else if(due)l._g=0;
-    else if(n>=max)return false;
-    else l._g=mes?(n?2:1):(n?4:3);
-    return true;
-  });
-  rows.sort(function(a,b){return a._g-b._g||b._t-a._t});
-  return rows;
-}
+// ---------- cola del día ----------
 function renderCola(){
-  var max=S.colaMax||+lsGet('cola_max')||5,own=S.colaOwner||'';
-  $('colaFilters').innerHTML='<span class="user">Máx. intentos por lead:</span><input type="number" min="1" max="30" id="colaMax" value="'+max+'" style="width:70px;padding:7px 10px;border:1px solid var(--line);border-radius:8px">'+
-    '<select id="colaOwner"><option value="">Propietario: todos</option>'+['Sin asignar'].concat(S.owners).map(function(o){return '<option'+(own===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select>';
-  var rows=buildQueue(max,own),lim=S.colaN||40,cnt=[0,0,0,0,0,0];
-  rows.forEach(function(l){cnt[l._g]++});
-  var h='<div class="user" style="margin-bottom:6px">'+rows.length+' leads en cola · orden: seguimientos de hoy, recientes del mes, luego el resto. Los ya gestionados hoy quedan al final.</div>',last=-1;
-  rows.slice(0,lim).forEach(function(l){
-    if(l._g!==last){last=l._g;h+='<div class="gh">'+GRP[l._g]+' ('+cnt[l._g]+')</div>'}
-    var ph=digits(phone(l));
-    h+='<div class="qc'+(l._g===5?' dim':'')+'"><b>'+esc(l.nombre||'(sin nombre)')+'</b> <span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span>'+
-      '<div class="user">Intentos: '+(l.intentos||0)+' · Creado: '+esc(l.fecha.split(' ')[0])+' · Último: '+esc(l.ultimoContacto||'—')+(l.proximo?' · Seg: '+esc(l.proximo):'')+'</div>'+
-      '<div class="qb">'+
-        (ph?'<a class="btn s p" href="tel:+'+ph+'">Llamar</a><a class="btn s" target="_blank" href="https://wa.me/'+ph+'">WhatsApp</a>':'')+
-        [0,1,2,3].map(function(i){return '<button class="btn s" data-cq="'+i+'" data-cid="'+l.id+'">'+esc(QUICK[i][2])+'</button>'}).join('')+
-        '<button class="btn s" data-copen="1" data-cid="'+l.id+'">Abrir</button>'+
-      '</div></div>';
+  $('colaFilters').innerHTML='';
+  $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
+  return run('getCola').then(function(c){
+    var m=S.maxInt;
+    var G=[['pendiente','⏳ Por contactar hoy','',c.cuenta.pendiente],['sinexito','🟡 Intentados hoy sin éxito','sx',c.cuenta.sinexito],['exito','✅ Con éxito hoy','ex',c.cuenta.exito],['completo','🔴 '+m+' intentos hoy sin éxito','cp',c.cuenta.completo]];
+    var h='<div class="user" style="margin-bottom:6px">Meta: '+m+' intentos por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta). Solo leads en Nuevo, Por agendar y Por reagendar. Toca un lead para registrar el intento.</div>';
+    G.forEach(function(g){
+      var its=c.items.filter(function(i){return i.grupo===g[0]});
+      h+='<h3 class="qh">'+g[1]+' · '+g[3]+'</h3>';
+      if(!its.length)h+='<div class="user">Ninguno</div>';
+      its.slice(0,100).forEach(function(i){
+        h+='<div class="qr '+g[2]+'" data-id="'+esc(i.id)+'"><div><b>'+esc(i.nombre)+'</b>'+(i.vencido?' <span class="tag" style="color:var(--bad)">seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</span>':'')+
+          '<small>'+esc(i.etapa)+(i.propietario&&i.propietario!=='Unassigned'?' · '+esc(i.propietario):'')+(i.telefono?' · '+esc(i.telefono):'')+(i.detalle?' · '+esc(i.detalle):'')+(i.proxAccion?' · Próx.: '+esc(i.proxAccion):'')+'</small></div>'+
+          '<div class="tag">'+i.hoy+'/'+m+(i.sugerencia?' · '+i.sugerencia:'')+'</div></div>';
+      });
+    });
+    $('colaBody').innerHTML=h;
   });
-  if(rows.length>lim)h+='<button class="btn more" id="colaMore">Mostrar 40 más ('+(rows.length-lim)+' restantes)</button>';
-  if(!rows.length)h+='<div class="load">Nada pendiente en la cola.</div>';
-  $('colaBody').innerHTML=h;
 }
-$('colaFilters').addEventListener('change',function(e){
-  if(e.target.id==='colaMax'){S.colaMax=Math.max(1,+e.target.value||5);lsSet('cola_max',S.colaMax)}
-  if(e.target.id==='colaOwner'){S.colaOwner=e.target.value}
-  S.colaN=40;setTimeout(renderCola,0);
-});
-$('colaBody').addEventListener('click',function(e){
-  if(e.target.id==='colaMore'){S.colaN=(S.colaN||40)+40;renderCola();return}
-  var b=e.target.closest('button');if(!b||!b.dataset.cid)return;
-  var id=b.dataset.cid;
-  if(b.dataset.copen){openLead(id);return}
-  if(b.dataset.cq!==undefined){
-    var q=QUICK[+b.dataset.cq];b.disabled=true;
-    run('logActivity',id,q[0],q[1],'',{}).then(function(n){logged(n);toast('Registrado');renderCola()}).catch(function(){b.disabled=false});
-  }
-});
+$('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q)openLead(q.dataset.id)});
 
 // ---------- nuevo lead ----------
+function parseForm(t){
+  var L=String(t||'').split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean);
+  var isKey=function(x){return /\?$/.test(x)||/^(first name|last name|full name|name|phone number|phone|e-?mail|nombre|apellidos?|tel[eé]fono|celular|correo|city|ciudad)\s*:?$/i.test(x)};
+  var pairs=[];
+  for(var i=0;i<L.length;i++){
+    var m=/^([^:?]{2,40}):\s*(.+)$/.exec(L[i]);
+    if(m&&!isKey(L[i])){pairs.push([m[1],m[2]]);continue}
+    if(isKey(L[i])){var v='';if(L[i+1]&&!isKey(L[i+1])){v=L[i+1];i++}pairs.push([L[i-(v?1:0)].replace(/\s*:$/,''),v])}
+  }
+  var o={first:'',last:'',full:'',tel:'',mail:'',tipo:'',cuando:'',pref:'',extra:[]};
+  pairs.forEach(function(p){
+    var k=p[0].toLowerCase(),v=p[1];if(!v)return;
+    if(/first name|^nombre$/.test(k))o.first=v;
+    else if(/last name|apellido/.test(k))o.last=v;
+    else if(/full name|^name$/.test(k))o.full=v;
+    else if(/phone|tel[eé]fono|celular/.test(k))o.tel=v.replace(/^p:/i,'').replace(/[^\d+]/g,'');
+    else if(/e-?mail|correo/.test(k))o.mail=v;
+    else if(/tipo de veh|vehicle type|type of vehicle/.test(k))o.tipo=v;
+    else if(/cu[aá]ndo|when/.test(k))o.cuando=v;
+    else if(/comunique|contact|prefier/.test(k))o.pref=v;
+    else o.extra.push(p[0].replace(/\?$/,'')+': '+v);
+  });
+  o.nombre=o.full||[o.first,o.last].filter(Boolean).join(' ');
+  var n=[];if(o.cuando)n.push('Compra: '+o.cuando);if(o.pref)n.push('Prefiere contacto por: '+o.pref);
+  o.notas=n.concat(o.extra).join(' | ');
+  return o;
+}
+function setSel(id,fn){var el=$(id);if(!el)return;[].some.call(el.options,function(x){if(fn(x.value.toLowerCase())){el.value=x.value;return true}})}
+function aplicarForm(){
+  var o=parseForm($('pasteBox').value);
+  if(!o.nombre&&!o.tel&&!o.mail){$('pasteMsg').textContent='No encontré campos. Pega el formulario completo.';return}
+  if(o.nombre)$('n_nombre').value=o.nombre;if(o.tel){$('n_telefono').value=o.tel;$('n_whatsapp').value=o.tel}if(o.mail)$('n_correo').value=o.mail;
+  if(o.tipo)$('n_vehiculo').value=o.tipo;if(o.notas)$('n_notas').value=o.notas;
+  setSel('n_canal',function(x){return x.indexOf('meta')!==-1});setSel('n_formulario',function(x){return x==='form'});
+  $('pasteMsg').textContent='Listo ✔ revisa y pulsa «Crear lead»';toast('Campos detectados');
+}
 $('newBtn').onclick=function(){
   $('dName').textContent='Nuevo lead';$('dSub').textContent='';
-  $('dBody').innerHTML='<div class="f">'+
+  $('dBody').innerHTML='<div class="att"><b>📋 Pegar formulario</b> <span class="user">(Meta / web: copia todo y pégalo aquí; detecta los campos)</span><textarea id="pasteBox" rows="5" style="width:100%;margin-top:6px;padding:7px 9px;border:1px solid var(--line);border-radius:8px" placeholder="¿Qué tipo de vehículo estás buscando?&#10;Usado&#10;First name&#10;Luz&#10;Last name&#10;Cosme&#10;Phone number&#10;+1787…"></textarea><div class="row2"><button class="btn s p" id="pasteGo" type="button">Detectar campos</button><span class="user" id="pasteMsg"></span></div></div>'+
+   '<div class="f">'+
    '<div class="full"><label>Nombre</label><input id="n_nombre"></div>'+
    '<div><label>Teléfono</label><input id="n_telefono"></div><div><label>WhatsApp</label><input id="n_whatsapp"></div>'+
    '<div class="full"><label>Correo</label><input id="n_correo"></div>'+
-   '<div><label>Canal</label><select id="n_canal">'+opts(['WhatsApp','Messenger','Instagram','Correo electrónico','Referido','Otro'],'')+'</select></div>'+
+   '<div><label>Canal</label><select id="n_canal">'+optsV(S.op.canal,'',true)+'</select></div>'+
+   '<div><label>Fuente</label><select id="n_formulario">'+optsV(S.op.fuente,'',true)+'</select></div>'+
+   '<div><label>Vehículo de interés</label><input id="n_vehiculo"></div>'+
    '<div><label>Propietario</label><select id="n_propietario">'+opts(['Unassigned'].concat(S.owners),'Unassigned')+'</select></div>'+
+   '<div class="full"><label>Notas</label><textarea id="n_notas" rows="3" style="width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></textarea></div>'+
    '<div class="full"><button class="btn p" id="createBtn">Crear lead</button></div></div>';
   $('drawer').classList.add('open');S.cur=null;
 };
+$('dBody').addEventListener('click',function(e){if(e.target.id==='pasteGo')aplicarForm()});
+$('dBody').addEventListener('paste',function(e){if(e.target.id==='pasteBox')setTimeout(aplicarForm,50)});
 $('dBody').addEventListener('click',function(e){
   if(e.target.id!=='createBtn')return;
-  var d={};['nombre','telefono','whatsapp','correo','canal','propietario'].forEach(function(k){d[k]=$('n_'+k).value});
+  var d={};['nombre','telefono','whatsapp','correo','canal','formulario','vehiculo','propietario','notas'].forEach(function(k){d[k]=$('n_'+k).value});
   if(!d.nombre&&!d.telefono&&!d.whatsapp&&!d.correo){toast('Escribe al menos un dato de contacto');return}
   e.target.disabled=true;
   run('createLead',d).then(function(n){n._t=Date.now();n.intentos=0;S.leads.unshift(n);toast('Lead creado');openLead(n.id);buildFilters();render()}).catch(function(){e.target.disabled=false});
@@ -634,18 +697,17 @@ $('dBody').addEventListener('click',function(e){
 // ---------- reporte ----------
 function renderRep(){
   if(!$('repDate').value)$('repDate').value=ymd(new Date());
-  if(!renderRep.init){renderRep.init=1;$('repType').value=new Date().getHours()<12?'inicio':'cierre';$('repPhone').value=lsGet('rep_phone')||'';$('repName').value=lsGet('rep_name')||'Jarod';$('repTeam').value=lsGet('rep_team')||'Stars Team';$('repWho').value=lsGet('rep_who')||'me';$('repExt').checked=lsGet('rep_ext')!=='0'}
+  if(!renderRep.init){renderRep.init=1;$('repType').value=new Date().getHours()<12?'inicio':'cierre';$('repPhone').value=lsGet('rep_phone')||'';$('repName').value=lsGet('rep_name')||'Jarod';$('repTeam').value=lsGet('rep_team')||'Stars Team';$('repWho').value=lsGet('rep_who')||'me';}
 }
 $('repGen').onclick=function(){
   var b=$('repGen');b.disabled=true;b.textContent='Generando…';
-  run('getReport',$('repType').value,$('repDate').value,{asesor:$('repName').value,equipo:$('repTeam').value,usuario:$('repWho').value,ext:$('repExt').checked,metaIntentos:getMeta('int')}).then(function(t){$('repTxt').value=t;b.disabled=false;b.textContent='Generar'})
+  run('getReport',$('repType').value,$('repDate').value,{asesor:$('repName').value,equipo:$('repTeam').value,usuario:$('repWho').value}).then(function(t){$('repTxt').value=t;b.disabled=false;b.textContent='Generar'})
     .catch(function(){b.disabled=false;b.textContent='Generar'});
 };
 $('repPhone').addEventListener('input',function(){lsSet('rep_phone',this.value)});
 $('repName').addEventListener('input',function(){lsSet('rep_name',this.value)});
 $('repTeam').addEventListener('input',function(){lsSet('rep_team',this.value)});
 $('repWho').addEventListener('change',function(){lsSet('rep_who',this.value)});
-$('repExt').addEventListener('change',function(){lsSet('rep_ext',this.checked?'1':'0')});
 $('repCopy').onclick=function(){
   var t=$('repTxt');if(!t.value){toast('Genera el reporte primero');return}
   t.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}
@@ -660,6 +722,38 @@ $('repWa').onclick=function(){
   window.open('https://wa.me/'+ph+'?text='+enc,'_blank');
 };
 
+function invHtml(d){
+  var L=['L','M','M','J','V'],nm=['nuevos','seg','prop','agend'],lab=['Nuevos contactos','Seguimientos','Llamadas propuestas','Llamadas agendadas'];
+  var h='<table class="inv"><tr><th class="lb">'+esc(d.label)+'</th>';
+  d.weeks.forEach(function(w,i){w.forEach(function(c,j){h+='<th'+(j===0&&i>0?' class="wk"':'')+'>'+L[j]+'</th>'})});
+  h+='<th class="wk">TOTAL</th></tr>';
+  nm.forEach(function(k,r){h+='<tr><td class="lb">'+lab[r]+'</td>';
+    d.weeks.forEach(function(w,i){w.forEach(function(c,j){h+='<td'+(j===0&&i>0?' class="wk"':'')+'>'+(c?c[k]:'')+'</td>'})});
+    h+='<td class="wk"><b>'+d.totales[k]+'</b></td></tr>'});
+  h+='</table><div class="user" style="margin-bottom:6px">Prospectos agendados: <b>'+d.resumen.prospectos+'</b> · Asistencia: <b>'+d.resumen.pctAsistencia+'</b> · Cierres: <b>'+d.resumen.cierres+'</b></div>';
+  h+='<div class="tw"><table class="inv"><tr><th>Prospecto</th><th>Canal</th><th>Fuente</th><th>Agendamiento</th><th>Asistencia</th><th>Cierre - Pago</th><th>Vendedor</th><th>Notas</th></tr>';
+  d.filas.forEach(function(r){h+='<tr><td class="lb">'+esc(r.prospecto)+'</td><td>'+esc(r.canal)+'</td><td>'+esc(r.fuente)+'</td><td>'+esc(r.agendamiento)+'</td><td>'+esc(r.asistencia)+'</td><td>'+esc(r.cierre)+'</td><td>'+esc(r.vendedor)+'</td><td>'+esc(r.notas)+'</td></tr>'});
+  return h+'</table></div>';
+}
+function calcInv(){return run('getInvicta',$('invMes').value).then(function(d){S.inv=d;$('invBody').innerHTML=invHtml(d)})}
+function renderInv(){if(!$('invMes').value)$('invMes').value=today().substring(0,7);if(!S.inv)calcInv()}
+$('invGen').onclick=calcInv;
+$('invCopy1').onclick=function(){if(!S.inv){toast('Pulsa Calcular primero');return}copyTxt(S.inv.fdlTsv,'Reporte FDL copiado')};
+$('invCopy2').onclick=function(){if(!S.inv){toast('Pulsa Calcular primero');return}copyTxt(S.inv.agTsv,'Agendamientos copiado')};
+function copyTxt(t,msg){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(a);
+  if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t);ok=true}toast(ok?msg:'No se pudo copiar')}
+$('invPub').onclick=function(){
+  if(!confirm('Esto llena el Reporte FDL del mes en el archivo de Invicta (solo los días con actividad en el CRM). ¿Continuar?'))return;
+  var b=$('invPub');b.disabled=true;
+  run('publicarInvicta',$('invMes').value).then(function(r){b.disabled=false;toast('Publicado en «'+r.pestana+'» ('+r.diasEscritos+' días con actividad)');calcInv()}).catch(function(){b.disabled=false});
+};
+$('pullBtn').onclick=function(){
+  var b=$('pullBtn');b.disabled=true;b.textContent='Trayendo…';
+  run('traerHoja').then(function(r){
+    toast(r.importados||r.actualizados?r.importados+' leads nuevos y '+r.actualizados+' con asistencia/cierre actualizados desde la hoja':'Todo está al día con la hoja');
+    return load();
+  }).catch(function(){}).then(function(){b.disabled=false;b.textContent='Traer de Invicta'});
+};
 $('reload').onclick=load;
 $('impBtn').onclick=function(){$('impFile').click()};
 $('impFile').onchange=function(e){

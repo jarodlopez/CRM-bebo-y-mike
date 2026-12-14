@@ -14,7 +14,7 @@ const pad = (n) => ('0' + n).slice(-2);
 
 // ---- hoja simulada (solo lo que usa Code.gs) ----
 class Sheet {
-  constructor(name, ss, rows = 60, cols = 17) { this.name = name; this.ss = ss; this.g = Array.from({ length: rows }, () => Array(cols).fill('')); this.dv = {}; }
+  constructor(name, ss, rows = 60, cols = 21) { this.name = name; this.ss = ss; this.g = Array.from({ length: rows }, () => Array(cols).fill('')); this.dv = {}; }
   getName() { return this.name; } setName(n) { this.name = n; return this; }
   getMaxRows() { return this.g.length; } getMaxColumns() { return this.g[0].length; }
   insertRowsAfter(_, n) { for (let i = 0; i < n; i++) this.g.push(Array(this.getMaxColumns()).fill('')); }
@@ -47,11 +47,13 @@ mk('Plantilla Base'); for (let r = 0; r < 8; r++) ss.sheets[1].g[r] = Array(30).
 const tab = mk('Agendamientos ' + mesActual); tab.g = plantilla.g.map((r) => r.slice());
 for (let r = 8; r < 60; r++) tab.g[r][7] = 'Bebo';
 // Ya hay 2 filas escritas por el dealer (una con Asistencia/Cierre)
-tab.g[8][1] = 'Dealer Uno'; tab.g[8][5] = 'SI ✅'; tab.g[8][6] = 'SI ✅'; tab.g[8][7] = 'Mike';
+tab.g[8][1] = 'Dealer Uno'; tab.g[8][4] = 'SI ✅'; tab.g[8][5] = 'SI ✅'; tab.g[8][6] = 'SI ✅'; tab.g[8][7] = 'Mike';
 tab.g[9][1] = 'Juan Pérez'; tab.g[9][4] = 'SI ✅'; tab.g[9][7] = 'Mike';
 
 // ---- Apps Script simulado ----
-const fmt = (d, p) => p.replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate()));
+const fmt = (d, p) => p.replace('h:mma', (d.getHours() % 12 || 12) + ':' + pad(d.getMinutes()) + (d.getHours() < 12 ? 'AM' : 'PM'))
+  .replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate()))
+  .replace("'T'", 'T').replace('HH', pad(d.getHours())).replace('mm', pad(d.getMinutes()));
 let fetchCalls = 0;
 Object.assign(globalThis, {
   SpreadsheetApp: { openById: () => ss, DataValidationCriteria: { VALUE_IN_LIST: 'LIST', VALUE_IN_RANGE: 'RANGE' }, CopyPasteType: { PASTE_FORMAT: 1 } },
@@ -119,6 +121,30 @@ assert.strictEqual(tab.g[11][1], 'Luis Mora'); assert.strictEqual(tab.g[11][4], 
 const carla = await api.createLead({ nombre: 'Carla' }); sync.mark([carla.id]); r = await sync.flush(false);
 assert.strictEqual(r.nuevos, 1); assert.strictEqual(tab.g[12][1], 'Carla'); assert.strictEqual(tab.g[12][4], ''); assert.strictEqual(tab.g[13][1], '');
 console.log('actualizaciones y filas en blanco OK');
+
+// ---- hoja -> CRM: lo que agrega el dealer entra al CRM, y vuelve a la hoja con su CRM ID (sin duplicar filas)
+tab.g[8][16] = ''; // "Dealer Uno" (fila 9) no tiene CRM ID
+tab.g[8][17] = 'RAV4'; tab.g[8][18] = new Date(2026, 11, 20, 15, 30); // vehículo y cita (Sheets la guarda como fecha)
+const pull = post({ token: 'tok:jlopez@invictabp.com', action: 'pullLeads' }).result.filas;
+const dealer = pull.find((x) => x.nombre === 'Dealer Uno');
+assert.deepStrictEqual([dealer.id, dealer.etapa, dealer.asistencia, dealer.vehiculo, dealer.citaFecha], ['', 'Ganado', 'SI ✅', 'RAV4', '2026-12-20T15:30']);
+assert.ok(pull.find((x) => x.nombre === 'Ana Gómez').id, 'las filas del CRM traen su ID');
+const filasAntes = tab.g.filter((r) => String(r[1]).trim()).length;
+const t = await sync.traer();
+assert.strictEqual(t.importados, 1); assert.strictEqual(t.ids.length, 1);
+const du = (await api.getBootstrap()).leads.find((x) => x.nombre === 'Dealer Uno');
+assert.deepStrictEqual([du.asistencia, du.cierre, du.vehiculo, du.propietario, du.canal], ['SI ✅', 'SI ✅', 'RAV4', 'Mike', '']);
+assert.strictEqual(sync.pending(), 1);
+await sync.flush(false); // el lead creado desde la hoja se empareja por nombre y la fila recibe su CRM ID
+assert.strictEqual(tab.g[8][16], du.id);
+assert.strictEqual(tab.g.filter((r) => String(r[1]).trim()).length, filasAntes); // no se duplicó la fila
+assert.strictEqual(tab.g[8][5], 'SI ✅'); assert.strictEqual(tab.g[8][6], 'SI ✅'); // asistencia/cierre del dealer intactos
+assert.strictEqual((await sync.traer()).importados, 0); // volver a traer no repite
+// Asistencia puesta desde el CRM sí se escribe
+await api.updateLead(du.id, { asistencia: 'Reagendar', proxAccion: 'llamar jueves', vehiculo: 'Corolla' });
+sync.mark([du.id]); await sync.flush(false);
+assert.deepStrictEqual([tab.g[8][5], tab.g[8][17], tab.g[8][19]], ['Reagendar', 'Corolla', 'llamar jueves']);
+console.log('hoja -> CRM OK');
 
 // ---- Reporte FDL ----
 const fdl = ss.getSheetByName('Reporte FDL ' + mesActual);

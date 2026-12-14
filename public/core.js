@@ -15,6 +15,17 @@ export const CONFIG = {
       'Se envió WhatsApp de seguimiento de registro y documentos', 'Respondió por WhatsApp'],
     Email: ['Se envió email']
   },
+  CLIENT_NAME: 'Bebo & Mike',
+  MAX_INTENTOS: 3, // intentos de contacto por lead por día: 2 llamadas + 1 WhatsApp (el email también cuenta)
+  RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
+  RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
+  // listas de la tabla "Agendamientos" de Invicta
+  OPCIONES: {
+    canal: ['Campañas Meta', 'Facebook', 'LinkedIn', 'Email', 'instagram', 'Llamada'],
+    fuente: ['Form', 'DM'],
+    asistencia: ['SI ✅', 'NO 🚫', 'Reagendar'],
+    cierre: ['SI ✅', 'En proceso', 'NO 🚫']
+  },
   REPORT_START_HOUR: 8,
   REPORT_END_HOUR: 17,
   DIAS_HABILES: [1, 2, 3, 4, 5] // 0=dom ... 6=sáb
@@ -23,22 +34,29 @@ export const CONFIG = {
 const AGENDADAS = ['Confirmación de cita', 'En proceso de documentos', 'Ganado']; // los que cuentan como agendados
 const PROPUESTAS = ['Por agendar', 'Por reagendar', 'Confirmación de cita']; // pasar a estos estatus = "llamada propuesta" del FDL
 const TOUCH_FDL = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 }; // acciones que cuentan como "gestión" del día
-const EFECTIVO = /^(Responde llamada|Pidió que lo llamen|Respondió)/i; // resultados que cuentan como "contactado"
+const EFECTIVO = /^(Responde llamada|Pidió que lo llamen|Respondió|Contestó|Pidió agendar)/i; // resultados que cuentan como "contactado"
 const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 // campos que guarda cada lead
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
-  'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial'];
+  'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
+  'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado'];
+const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
+const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
-const EDITABLE = ['nombre', 'correo', 'origen', 'canal', 'etapa', 'propietario', 'telefono', 'telefono2',
-  'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'etiquetas'];
+const EDITABLE = ['nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'telefono', 'telefono2',
+  'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'etiquetas', 'vehiculo', 'citaFecha', 'proxAccion', 'reactivado',
+  'asistencia', 'cierre'];
 // encabezados de la hoja de Google (CSV) -> campo
 export const CSV_HEADERS = {
   'Fecha de creación': 'fecha', 'Nombre': 'nombre', 'Correo electrónico': 'correo', 'Origen': 'origen',
   'Formulario': 'formulario', 'Canal': 'canal', 'Etapa': 'etapa', 'Propietario': 'propietario',
   'Etiquetas': 'etiquetas', 'Teléfono': 'telefono', 'Número de teléfono secundario': 'telefono2',
   'Número de WhatsApp': 'whatsapp', 'Prioridad': 'prioridad', 'Último contacto': 'ultimoContacto',
-  'Próximo seguimiento': 'proximo', 'Historial': 'historial', 'CRM ID': 'id'
+  'Próximo seguimiento': 'proximo', 'Historial': 'historial', 'CRM ID': 'id',
+  'Vehículo de interés': 'vehiculo', 'Fecha y hora de la cita': 'citaFecha', 'Próxima acción': 'proxAccion',
+  'Reactivación': 'reactivado', 'Asistencia': 'asistencia', 'Cierre - Pago': 'cierre'
 };
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 // ---------- fechas ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -56,7 +74,19 @@ export function fechaToKey(s) {
 const addDays = (key, n) => { const p = key.split('-'); return dayKey(new Date(+p[0], +p[1] - 1, +p[2] + n)); };
 const dmy = (key) => { const p = key.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; };
 
-export const normStage = (s) => { s = String(s || '').trim(); return (!s || s === 'Registrado') ? CONFIG.STAGES[0] : s; };
+export const normStage = (s) => {
+  s = String(s || '').trim();
+  if (!s || s === 'Registrado') return CONFIG.STAGES[0];
+  return s === 'No agendó' ? 'Perdido' : s;
+};
+/** "2026-12-10T15:30" -> "10-12-2026 3:30 PM" */
+export function fmtCita(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v || ''));
+  if (!m) return String(v || '');
+  let out = m[3] + '-' + m[2] + '-' + m[1];
+  if (m[4]) { const h = +m[4]; out += ' ' + (h % 12 || 12) + ':' + m[5] + ' ' + (h >= 12 ? 'PM' : 'AM'); }
+  return out;
+}
 const str = (v) => (v === null || v === undefined) ? '' : String(v);
 
 // ---------- CSV ----------
@@ -82,6 +112,8 @@ export function parseCsv(text) {
   return rows.filter((r) => r.some((x) => String(x).trim() !== ''));
 }
 
+const normName = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+
 function hash(s, seed) {
   let h = seed;
   for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) + s.charCodeAt(i)) >>> 0;
@@ -94,7 +126,8 @@ export function sheetLead(l) {
     id: l.id, nombre: l.nombre, canal: l.canal, formulario: l.formulario, etapa: l.etapa,
     vendedor: l.propietario === 'Unassigned' ? '' : l.propietario,
     telefono: l.whatsapp || l.telefono || l.telefono2 || '', correo: l.correo, fecha: l.fecha,
-    proximo: l.proximo, ultimo: l.ultimoContacto, notas: str(l.historial).split('\n')[0]
+    proximo: l.proximo, ultimo: l.ultimoContacto, notas: str(l.historial).split('\n')[0],
+    asistencia: l.asistencia, cierre: l.cierre, vehiculo: l.vehiculo, citaFecha: l.citaFecha, proxAccion: l.proxAccion, reactivado: l.reactivado
   };
 }
 
@@ -112,7 +145,7 @@ export function createApi({ fs, db, getEmail }) {
     const o = { id };
     FIELDS.forEach((k) => { o[k] = str(d[k]); });
     o.etapa = normStage(o.etapa);
-    o.intentos = Number(d.intentos) || 0;
+    NUMS.forEach((k) => { o[k] = Number(d[k]) || 0; });
     return o;
   }
 
@@ -178,6 +211,7 @@ export function createApi({ fs, db, getEmail }) {
       return {
         leads: Array.from(cache.values()),
         stages: CONFIG.STAGES, owners: CONFIG.OWNERS, priorities: CONFIG.PRIORITIES, presets: CONFIG.PRESETS,
+        opciones: CONFIG.OPCIONES, resultados: CONFIG.RESULTADOS, resAgendar: CONFIG.RES_AGENDAR, maxIntentos: CONFIG.MAX_INTENTOS,
         user: String(getEmail() || '')
       };
     },
@@ -238,14 +272,31 @@ export function createApi({ fs, db, getEmail }) {
       if (extra && extra.proximo) p.proximo = str(extra.proximo);
       const texto = activityText(tipo, resultado, nota);
       const line = '[' + stampDMY(new Date()) + '] ' + user() + ': ' + tipo + ': ' + texto;
-      const upd = Object.assign({}, p, { historial: prepend(before.historial, line), ultimoContacto: dayKey(new Date()) });
-      const after = Object.assign({}, before, upd, { intentos: before.intentos + 1 });
-      const ops = [['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentos: increment(1) })],
+      const hoyKey = dayKey(new Date()), ck = CONTADOR[tipo];
+      const hoy = (before.ultIntento === hoyKey ? before.intentosDia : 0) + 1;
+      const cnt = { ultIntento: hoyKey, intentosDia: hoy, ultResultado: tipo + ': ' + texto };
+      const upd = Object.assign({}, p, { historial: prepend(before.historial, line), ultimoContacto: hoyKey, ultIntento: hoyKey, ultResultado: cnt.ultResultado });
+      const after = Object.assign({}, before, upd, { intentosDia: hoy, intentos: before.intentos + 1, [ck]: before[ck] + 1 });
+      const ops = [['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })],
         logOp(before.id, before.nombre, tipo, texto)];
       changeOps(before, after, p).forEach((o) => ops.push(o));
       await commit(ops);
       cache.set(after.id, after);
-      return after;
+      const max = CONFIG.MAX_INTENTOS;
+      const aviso = EFECTIVO.test(texto)
+        ? tipo + ': ' + texto + ' ✔ con éxito' + (texto === CONFIG.RES_AGENDAR ? ' · cambia el estatus si ya lo vas a agendar' : '')
+        : hoy > max ? 'Ojo: ya van ' + hoy + ' intentos hoy (meta ' + max + ')'
+        : hoy === max ? tipo + ' registrada · completó los ' + max + ' intentos de hoy'
+        : tipo + ' registrada · ' + hoy + '/' + max + ' hoy';
+      return Object.assign({}, after, { aviso });
+    },
+
+    /** Intento de contacto con resultado: tipo = Llamada | WhatsApp | Email; resultado = uno de CONFIG.RESULTADOS[tipo] o 'Pidió agendar'. */
+    async registrarIntento(id, tipo, resultado) {
+      if (TIPOS.indexOf(tipo) === -1) throw new Error('Tipo de gestión no válido');
+      const r = str(resultado).trim();
+      if (r && CONFIG.RESULTADOS[tipo].concat(CONFIG.RES_AGENDAR).indexOf(r) === -1) throw new Error('Resultado no válido');
+      return api.logActivity(id, tipo, r, '', {});
     },
 
     /** Misma gestión en varios leads (ej. 13 buzones de voz). */
@@ -261,10 +312,11 @@ export function createApi({ fs, db, getEmail }) {
           const before = cache.get(String(id));
           if (!before) return;
           const line = '[' + stamp + '] ' + user() + ': ' + tipo + ': ' + texto;
-          const upd = { historial: prepend(before.historial, line), ultimoContacto: today };
-          ops.push(['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentos: increment(1) })]);
+          const ck = CONTADOR[tipo], hoy = (before.ultIntento === today ? before.intentosDia : 0) + 1;
+          const upd = { historial: prepend(before.historial, line), ultimoContacto: today, ultIntento: today, ultResultado: tipo + ': ' + texto };
+          ops.push(['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })]);
           ops.push(logOp(before.id, before.nombre, tipo, texto));
-          done.push(Object.assign({}, before, upd, { intentos: before.intentos + 1 }));
+          done.push(Object.assign({}, before, upd, { intentosDia: hoy, intentos: before.intentos + 1, [ck]: before[ck] + 1 }));
         });
         await commit(ops);
         done.forEach((a) => cache.set(a.id, a));
@@ -276,16 +328,61 @@ export function createApi({ fs, db, getEmail }) {
     async createLead(data) {
       data = data || {};
       const ref = doc(leadsCol());
+      const notas = str(data.notas).trim().replace(/\n/g, ' ');
       const lead = toLead(ref.id, {
         fecha: fechaFmt(new Date()), nombre: str(data.nombre).trim(), correo: str(data.correo).trim(),
-        origen: str(data.origen) || 'Orgánica', canal: str(data.canal), etapa: CONFIG.STAGES[0],
+        origen: str(data.origen) || 'Orgánica', canal: str(data.canal), formulario: str(data.formulario), etapa: CONFIG.STAGES[0],
         propietario: str(data.propietario) || 'Unassigned', telefono: str(data.telefono).trim(),
-        whatsapp: str(data.whatsapp).trim(), prioridad: str(data.prioridad), intentos: 0
+        whatsapp: str(data.whatsapp).trim(), prioridad: str(data.prioridad), vehiculo: str(data.vehiculo).trim(),
+        historial: notas ? '[' + stampDMY(new Date()) + '] ' + user() + ': ' + notas : '', intentos: 0
       });
       const body = Object.assign({}, lead); delete body.id;
       await commit([['set', ref, body], logOp(lead.id, lead.nombre, 'Lead creado', lead.canal || '')]);
       cache.set(lead.id, lead);
       return lead;
+    },
+
+    /**
+     * Filas de las pestañas "Agendamientos" de la hoja (acción pullLeads del Apps Script).
+     *  - fila con CRM ID que no está en el CRM, o fila sin ID cuyo nombre no está: se crea el lead.
+     *  - lead que ya está: solo se trae Asistencia y Cierre - Pago (los llena el dealer en la hoja).
+     * Devuelve { importados, actualizados, ids }: ids = leads creados (hay que mandarlos a la hoja para que queden con su CRM ID).
+     */
+    async importDesdeHoja(rows) {
+      await loadLeads();
+      const names = new Set(Array.from(cache.values()).map((l) => normName(l.nombre)));
+      const ops = [], ids = [];
+      let importados = 0, actualizados = 0;
+      (rows || []).forEach((r) => {
+        const nombre = str(r.nombre).trim();
+        if (!nombre) return;
+        const cur = r.id ? cache.get(String(r.id)) : null;
+        if (cur) {
+          const p = {};
+          ['asistencia', 'cierre'].forEach((k) => { const v = str(r[k]).trim(); if (v && v !== cur[k]) p[k] = v; });
+          if (Object.keys(p).length) {
+            ops.push(['update', doc(db, 'leads', cur.id), p]);
+            cache.set(cur.id, Object.assign({}, cur, p)); actualizados++;
+          }
+          return;
+        }
+        if (names.has(normName(nombre))) return; // ya existe en el CRM (con otro ID): la sincronización lo empareja por nombre
+        names.add(normName(nombre));
+        const ref = r.id ? doc(db, 'leads', String(r.id)) : doc(leadsCol());
+        const notas = str(r.notas).trim().replace(/\n/g, ' ');
+        const lead = toLead(ref.id, {
+          fecha: str(r.fecha) || fechaFmt(new Date()), nombre, correo: str(r.correo), origen: 'Hoja de Invicta', formulario: str(r.fuente),
+          canal: str(r.canal), etapa: str(r.etapa), propietario: str(r.vendedor) || 'Unassigned', telefono: str(r.telefono),
+          proximo: str(r.proximo), ultimoContacto: str(r.ultimo), vehiculo: str(r.vehiculo), citaFecha: str(r.citaFecha),
+          proxAccion: str(r.proxAccion), reactivado: str(r.reactivado), asistencia: str(r.asistencia), cierre: str(r.cierre),
+          historial: notas ? '[' + stampDMY(new Date()) + '] Hoja: ' + notas : ''
+        });
+        const body = Object.assign({}, lead); delete body.id;
+        ops.push(['set', ref, body], logOp(lead.id, nombre, 'Lead creado', 'Desde la hoja'));
+        cache.set(lead.id, lead); ids.push(lead.id); importados++;
+      });
+      await commit(ops);
+      return { importados, actualizados, ids };
     },
 
     /** Importa el CSV descargado de la hoja de Google. Los leads que ya existen se omiten. */
@@ -364,36 +461,122 @@ export function createApi({ fs, db, getEmail }) {
      * Devuelve { mes, dias: { 'yyyy-MM-dd': {nuevos, seg, prop, agend} } } solo con los días que tuvieron actividad.
      */
     async getFdl(mes) {
-      mes = /^\d{4}-\d{2}$/.test(mes || '') ? mes : dayKey(new Date()).substring(0, 7);
+      const f = await fdlCalc(mes);
+      return { mes: f.mes, dias: f.dias };
+    },
+
+    /** Vista "Reporte Invicta": tabla FDL del mes (semanas L-V), resumen y filas agendadas del mes. */
+    async getInvicta(mes) {
+      const f = await fdlCalc(mes);
+      const y = +f.mes.substring(0, 4), mo = +f.mes.substring(5) - 1, dim = new Date(y, mo + 1, 0).getDate();
+      const weeks = [], tot = { nuevos: 0, seg: 0, prop: 0, agend: 0 };
+      let w = null;
+      for (let i = 1; i <= dim; i++) {
+        const dow = new Date(y, mo, i).getDay();
+        if (dow < 1 || dow > 5) continue;
+        if (!w || dow === 1) { w = [null, null, null, null, null]; weeks.push(w); }
+        const key = f.mes + '-' + pad(i), c = Object.assign({ fecha: key, nuevos: 0, seg: 0, prop: 0, agend: 0 }, f.dias[key]);
+        w[dow - 1] = c;
+        Object.keys(tot).forEach((t) => { tot[t] += c[t]; });
+      }
+      const filas = Array.from(cache.values()).filter((l) => {
+        if (AGENDADAS.indexOf(l.etapa) === -1) return false;
+        const m = l.citaFecha ? l.citaFecha.substring(0, 7) : (f.agendDia[l.id] || dayKey(new Date())).substring(0, 7);
+        return m === f.mes;
+      }).map((l) => ({ id: l.id, prospecto: l.nombre, canal: l.canal || CONFIG.OPCIONES.canal[0], fuente: l.formulario || CONFIG.OPCIONES.fuente[0],
+        agendamiento: 'SI ✅', asistencia: l.asistencia, cierre: l.cierre, vendedor: l.propietario === 'Unassigned' ? '' : l.propietario, notas: str(l.historial).split('\n')[0] }));
+      const si = (v) => /^SI/i.test(v || '');
+      const asist = filas.filter((r) => si(r.asistencia)).length;
+      const resumen = { prospectos: filas.length, pctAsistencia: filas.length ? Math.round(asist / filas.length * 100) + '%' : '0%', cierres: filas.filter((r) => si(r.cierre)).length };
+      const L = ['L', 'M', 'M', 'J', 'V'];
+      const head = ['Reporte FDL ' + MESES[mo].toUpperCase()], rows = [['Nuevos contactos'], ['Seguimientos'], ['Llamadas propuestas'], ['Llamadas agendadas']];
+      const keys = ['nuevos', 'seg', 'prop', 'agend'];
+      weeks.forEach((wk) => wk.forEach((c, j) => { head.push(L[j]); keys.forEach((k, r) => rows[r].push(c ? c[k] : '')); }));
+      head.push('TOTAL'); keys.forEach((k, r) => rows[r].push(tot[k]));
+      const tsv = (arr) => arr.map((r) => r.join('\t')).join('\n');
+      const ag = [['Prospecto', 'Canal', 'Fuente', 'Agendamiento', 'Asistencia', 'Cierre - Pago', 'Vendedor Asignado', 'Notas Adicionales']]
+        .concat(filas.map((r) => [r.prospecto, r.canal, r.fuente, r.agendamiento, r.asistencia, r.cierre, r.vendedor, r.notas]));
+      return { mes: f.mes, label: MESES[mo] + ' ' + y, weeks, totales: tot, resumen, filas, fdlTsv: tsv([head].concat(rows)), agTsv: tsv(ag) };
+    },
+
+    /**
+     * Cola del día: a quién falta contactar, a quién ya se le intentó sin éxito y a quién con éxito (solo Nuevo, Por agendar y Por reagendar).
+     * Meta: CONFIG.MAX_INTENTOS por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta).
+     */
+    async getCola() {
       await ensureLeads();
-      const logs = await logsBetween('0000-00-00', mes + '-31');
-      const first = {};
-      logs.forEach((x) => { if (TOUCH_FDL[x.action] && (!first[x.id] || x.day < first[x.id])) first[x.id] = x.day; });
-      const days = {};
-      logs.forEach((x) => {
-        if (x.day.substring(0, 7) !== mes) return;
-        const d = days[x.day] = days[x.day] || { nuevos: {}, seg: {}, prop: {}, agend: {} };
-        if (TOUCH_FDL[x.action]) (first[x.id] === x.day ? d.nuevos : d.seg)[x.id] = 1;
-        if (x.action === 'Cambio de etapa') {
-          const to = x.detail.split(' → ')[1];
-          if (PROPUESTAS.indexOf(to) !== -1) d.prop[x.id] = 1;
-          const l = cache.get(x.id);
-          if (to === CONFIG.STAGE_CITA && l && AGENDADAS.indexOf(l.etapa) !== -1) d.agend[x.id] = 1;
-        }
+      const hoy = dayKey(new Date()), intentos = {};
+      (await logsBetween(hoy, hoy)).forEach((x) => {
+        if (TIPOS.indexOf(x.action) !== -1) (intentos[x.id] = intentos[x.id] || []).push({ canal: x.action, res: x.detail });
       });
-      const dias = {};
-      Object.keys(days).forEach((k) => {
-        const d = days[k], c = { nuevos: Object.keys(d.nuevos).length, seg: Object.keys(d.seg).length,
-          prop: Object.keys(d.prop).length, agend: Object.keys(d.agend).length };
-        if (c.nuevos || c.seg || c.prop || c.agend) dias[k] = c;
+      const prio = { 'Por reagendar': 1, 'Por agendar': 2, 'Nuevo': 3 }, max = CONFIG.MAX_INTENTOS;
+      const items = Array.from(cache.values()).filter((l) => prio[l.etapa]).map((l) => {
+        const arr = intentos[l.id] || [], n = arr.length;
+        const por = (c) => arr.filter((a) => a.canal === c).length;
+        const exito = arr.some((a) => EFECTIVO.test(a.res));
+        const grupo = exito ? 'exito' : n >= max ? 'completo' : n > 0 ? 'sinexito' : 'pendiente';
+        const sugerencia = n >= max || exito ? '' : por('Llamada') < 2 ? '📞 Llamar' + (por('Llamada') ? ' (2.ª)' : '') : por('WhatsApp') < 1 ? '💬 WhatsApp' : '✉️ Email';
+        const vencido = !!l.proximo && l.proximo <= hoy;
+        return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
+          proximo: l.proximo, proxAccion: l.proxAccion, vencido, hoy: n, grupo, sugerencia, detalle: detalleIntentos(arr), prio: vencido ? 0 : prio[l.etapa] };
       });
-      return { mes, dias };
+      items.sort((a, b) => a.prio - b.prio || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
+      const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0 };
+      items.forEach((i) => { cuenta[i.grupo]++; });
+      return { fecha: hoy, cuenta, items };
     },
 
     async getReport(tipo, dateStr, opts) {
       return buildReport(tipo, dateStr, opts || {});
     }
   };
+
+  // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
+  let chain = Promise.resolve();
+  ['updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv'].forEach((k) => {
+    const fn = api[k];
+    api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
+  });
+
+  /** "2 llamadas (Buzón de voz, No contestó), 1 WhatsApp (Sin respuesta)" */
+  function detalleIntentos(arr) {
+    const por = {}, orden = [], lab = { Llamada: ['llamada', 'llamadas'], WhatsApp: ['WhatsApp', 'WhatsApp'], Email: ['email', 'emails'] };
+    arr.forEach((a) => { if (!por[a.canal]) { por[a.canal] = []; orden.push(a.canal); } por[a.canal].push(a.res); });
+    return orden.map((c) => {
+      const rs = por[c], n = rs.length, l = lab[c] || [c, c], res = rs.filter(Boolean);
+      return n + ' ' + (n > 1 ? l[1] : l[0]) + (res.length ? ' (' + res.join(', ') + ')' : '');
+    }).join(', ');
+  }
+
+  async function fdlCalc(mes) {
+    mes = /^\d{4}-\d{2}$/.test(mes || '') ? mes : dayKey(new Date()).substring(0, 7);
+    await ensureLeads();
+    const logs = await logsBetween('0000-00-00', mes + '-31');
+    const first = {}, agendDia = {};
+    logs.forEach((x) => {
+      if (TOUCH_FDL[x.action] && (!first[x.id] || x.day < first[x.id])) first[x.id] = x.day;
+      if (x.action === 'Cambio de etapa' && /→ Confirmación de cita$/.test(x.detail) && !agendDia[x.id]) agendDia[x.id] = x.day;
+    });
+    const days = {};
+    logs.forEach((x) => {
+      if (x.day.substring(0, 7) !== mes) return;
+      const d = days[x.day] = days[x.day] || { nuevos: {}, seg: {}, prop: {}, agend: {} };
+      if (TOUCH_FDL[x.action]) (first[x.id] === x.day ? d.nuevos : d.seg)[x.id] = 1;
+      if (x.action === 'Cambio de etapa') {
+        const to = x.detail.split(' → ')[1];
+        if (PROPUESTAS.indexOf(to) !== -1) d.prop[x.id] = 1;
+        const l = cache.get(x.id);
+        if (to === CONFIG.STAGE_CITA && l && AGENDADAS.indexOf(l.etapa) !== -1) d.agend[x.id] = 1;
+      }
+    });
+    const dias = {};
+    Object.keys(days).forEach((k) => {
+      const d = days[k], c = { nuevos: Object.keys(d.nuevos).length, seg: Object.keys(d.seg).length,
+        prop: Object.keys(d.prop).length, agend: Object.keys(d.agend).length };
+      if (c.nuevos || c.seg || c.prop || c.agend) dias[k] = c;
+    });
+    return { mes, dias, agendDia };
+  }
 
   async function logsBetween(from, to) {
     const snap = await getDocs(query(logCol(), where('day', '>=', from), where('day', '<=', to)));
@@ -414,117 +597,89 @@ export function createApi({ fs, db, getEmail }) {
     leads: Object.keys(a.leads).length, contactados: Object.keys(a.contactados).length, agend: a.agend });
 
   // ---------- reportes de WhatsApp ----------
-  const COUNT_LABELS = [['Nuevo', 'Nuevos'], ['Por agendar', 'Por Agendar'], ['Por reagendar', 'Por Reagendar'],
-    ['En proceso de documentos', 'En Proceso de Documentos'], ['Confirmación de cita', 'Confirmación de cita']];
-  const SEC_AGENDAR = ['Nuevo', 'Por agendar', 'Por reagendar'];
-  const SEC_CITAS = ['Confirmación de cita'];
-  const SEC_DOCS = ['En proceso de documentos'];
-  const topLines = (arr, fmt, max) => {
-    const out = arr.slice(0, max).map(fmt);
-    if (arr.length > max) out.push('… y ' + (arr.length - max) + ' más');
-    return out;
-  };
+  const VACIO = '—';
 
   async function buildReport(tipo, dateStr, opts) {
     const day = dateStr || dayKey(new Date());
     const asesor = str(opts.asesor || CONFIG.AGENT_NAME).trim();
-    const equipo = str(opts.equipo || CONFIG.TEAM_NAME).trim();
-    await ensureLeads();
-    const leads = Array.from(cache.values());
-    const leadById = cache;
-    const isOpen = (l) => l.etapa !== 'Ganado' && l.etapa !== 'Perdido';
-    let out = [];
+    const cliente = CONFIG.CLIENT_NAME;
 
     if (tipo === 'inicio') {
-      const stock = {};
-      leads.forEach((l) => { stock[l.etapa] = (stock[l.etapa] || 0) + 1; });
-      const dueToday = leads.filter((l) => isOpen(l) && l.proximo === day);
-      const overdue = leads.filter((l) => isOpen(l) && l.proximo && l.proximo < day);
-      const ayer = leads.filter((l) => fechaToKey(l.fecha) === addDays(day, -1)).length;
-      const nombreDe = (l) => '* ' + (l.nombre || '(sin nombre)') + '. ' + l.etapa;
-      out.push('☀️ Inicio de gestión | ' + asesor, '', 'Equipo *' + equipo + '*, comparto el plan de hoy ' + dmy(day), '',
-        '📊 Leads de campañas por gestionar', '');
-      COUNT_LABELS.forEach((x) => out.push('* ' + x[1] + ': ' + (stock[x[0]] || 0)));
-      out.push('', '🆕 Ingresaron ayer: ' + ayer, '📅 Seguimientos programados para hoy: ' + dueToday.length,
-        '⏰ Seguimientos vencidos: ' + overdue.length);
-      if (dueToday.length) out = out.concat(['', 'Seguimientos de hoy:', ''], topLines(dueToday, nombreDe, 15));
-      if (overdue.length) out = out.concat(['', 'Seguimientos vencidos:', ''],
-        topLines(overdue, (l) => nombreDe(l) + ' (' + dmy(l.proximo) + ')', 10));
-      return out.join('\n');
+      return ['☀️ *Inicio de gestión | ' + asesor + ' ' + dmy(day) + '*', '', '¡Buenos días, equipo ' + cliente + '!', '', 'Para hoy estaré trabajando en:', '',
+        '🚗 *Leads nuevos – Campañas de Meta*',
+        '- Activación y contacto de los nuevos prospectos que ingresan por las campañas.',
+        '- Seguimiento a interesados.',
+        '- Gestión y confirmación de citas para visitas al concesionario.', '',
+        '🔄 *Reactivación de leads*',
+        '- Contacto y seguimiento a prospectos de bases de datos anteriores.',
+        '- Recuperación de oportunidades comerciales.',
+        '- Identificación de interesados y posibles agendamientos.', '',
+        '📌 *Prioridades adicionales:*',
+        '- Actualización del reporte de gestión.',
+        '- Registro de resultados y próximos seguimientos.',
+        '- Coordinación de citas con el equipo comercial.', '',
+        'Al finalizar la jornada o durante el día les compartiré el resumen de las gestiones realizadas, los resultados obtenidos y los prospectos agendados.', '',
+        '¡Que tengan un excelente día!'].join('\n');
     }
 
-    // ----- cierre -----
+    // ----- cierre de gestión -----
+    await ensureLeads();
+    const leadById = cache;
     const all = await logsBetween(day, day);
-    const mine = opts.usuario === 'all' ? all : all.filter((x) => x.user === me());
-    const TOUCH = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1 };
-    const startStage = {};
-    all.forEach((x) => {
-      if (x.action === 'Cambio de etapa' && !(x.id in startStage)) startStage[x.id] = normStage(x.detail.split(' → ')[0]);
+    const dia = opts.usuario === 'all' ? all : all.filter((x) => x.user === me());
+    const TOUCH = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 };
+    const orden = [], tocados = {}, contactados = {}, agend = {}, agOrden = [], ventas = {}, intentos = {};
+    dia.forEach((x) => {
+      if (TOUCH[x.action] && !tocados[x.id]) { tocados[x.id] = 1; orden.push(x.id); }
+      if (TIPOS.indexOf(x.action) !== -1) { contactados[x.id] = 1; (intentos[x.id] = intentos[x.id] || []).push({ canal: x.action, res: x.detail }); }
+      if (x.action === 'Cambio de etapa' && /→ Confirmación de cita$/.test(x.detail) && !agend[x.id]) { agend[x.id] = 1; agOrden.push(x.id); }
+      if (x.action === 'Cambio de etapa' && /→ Ganado$/.test(x.detail)) ventas[x.id] = 1;
     });
-    const stageOf = (id) => startStage[id] || (leadById.get(id) ? leadById.get(id).etapa : CONFIG.STAGES[0]);
+    // si después se regresó el estatus (p. ej. una prueba), ya no cuenta como agendado ni como venta
+    const vivo = agOrden.filter((id) => leadById.get(id) && AGENDADAS.indexOf(leadById.get(id).etapa) !== -1);
+    Object.keys(ventas).forEach((id) => { if (!leadById.get(id) || leadById.get(id).etapa !== 'Ganado') delete ventas[id]; });
+    const exitoDe = (id) => (intentos[id] || []).some((a) => EFECTIVO.test(a.res));
+    const sinResp = Object.keys(contactados).filter((id) => !exitoDe(id)).length;
+    const etapaDe = (id) => (leadById.get(id) ? leadById.get(id).etapa : CONFIG.STAGES[0]);
+    const enSeg = orden.filter((id) => ['Por agendar', 'Por reagendar'].indexOf(etapaDe(id)) !== -1).length;
+    const reactiv = orden.filter((id) => leadById.get(id) && /^s[ií]/i.test(normName(leadById.get(id).reactivado))).length;
+    const nuevos = Array.from(leadById.values()).filter((l) => fechaToKey(l.fecha) === day).length;
 
-    const order = [], byLead = {};
-    mine.forEach((x) => {
-      if (!TOUCH[x.action]) return;
-      if (!byLead[x.id]) {
-        byLead[x.id] = { nombre: x.lead || (leadById.get(x.id) ? leadById.get(x.id).nombre : ''), parts: [] };
-        order.push(x.id);
-      }
-      const txt = x.detail.replace(/[.\s]+$/, '');
-      if (txt && byLead[x.id].parts.indexOf(txt) === -1) byLead[x.id].parts.push(txt);
-    });
-    let agend = 0;
-    mine.forEach((x) => {
-      if (x.action === 'Cambio de etapa' && /→ Confirmación de cita$/.test(x.detail)) {
-        agend++;
-        if (byLead[x.id] && byLead[x.id].parts.indexOf('Cita agendada') === -1) byLead[x.id].parts.push('Cita agendada');
-      }
-    });
-    const counts = {};
-    order.forEach((id) => { const s = stageOf(id); counts[s] = (counts[s] || 0) + 1; });
-    const nAct = (a) => mine.filter((x) => x.action === a).length;
-
-    out.push('🌙 Cierre de gestión | ' + asesor, '', 'Equipo *' + equipo + '*, comparto el resumen de hoy ' + dmy(day), '',
-      '📊 Gestión de Leads de campañas', '');
-    COUNT_LABELS.forEach((x) => out.push('* ' + x[1] + ': ' + (counts[x[0]] || 0)));
-    out.push('', '📞 Llamadas realizadas: ' + nAct('Llamada'), '💬 WhatsApp enviados: ' + nAct('WhatsApp'),
-      '📧 Emails enviados: ' + nAct('Email'), '📅 Agendamientos: ' + agend);
-
-    if (opts.ext) {
-      const intentos = nAct('Llamada') + nAct('WhatsApp') + nAct('Email');
-      const cont = {};
-      mine.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && EFECTIVO.test(x.detail)) cont[x.id] = 1; });
-      const nCont = Object.keys(cont).length;
-      const now = new Date();
-      const hora = now.getHours() + now.getMinutes() / 60;
-      const span = CONFIG.REPORT_END_HOUR - CONFIG.REPORT_START_HOUR;
-      const horas = day === dayKey(now) ? Math.min(Math.max(hora - CONFIG.REPORT_START_HOUR, 1), span) : span;
-      const meta = Number(opts.metaIntentos) || 0;
-      out.push('', '📈 Indicadores del día', '');
-      out.push('* Intentos de contacto: ' + intentos + (meta ? ' (meta ' + meta + ', ' + Math.round(intentos / meta * 100) + '%)' : ''));
-      out.push('* Leads gestionados: ' + order.length);
-      out.push('* Contactados (respondieron): ' + nCont + (order.length ? ' (' + Math.round(nCont / order.length * 100) + '%)' : ''));
-      out.push('* Promedio de intentos por lead: ' + (order.length ? (intentos / order.length).toFixed(1) : '0'));
-      if (nCont) out.push('* Agendamientos sobre contactados: ' + agend + ' de ' + nCont + ' (' + Math.round(agend / nCont * 100) + '%)');
-      out.push('* Ritmo: ' + (intentos / horas).toFixed(1) + ' intentos por hora');
+    const out = ['🌙 *CIERRE DE GESTIÓN | ' + asesor.toUpperCase() + '*', '*' + cliente + ' – ' + dmy(day) + '*', '',
+      'Buenas tardes, equipo. Comparto el resumen de la gestión realizada durante el día:', '',
+      '📊 *Gestión del día*',
+      '- Leads nuevos recibidos: ' + nuevos,
+      '- Leads contactados: ' + Object.keys(contactados).length,
+      '- Sin respuesta: ' + sinResp,
+      '- En seguimiento: ' + enSeg,
+      '- Leads reactivados: ' + reactiv, '',
+      '🚗 *AGENDAMIENTOS DEL DÍA*', ''];
+    if (!vivo.length) out.push('No se generaron agendamientos en el día de hoy.', '');
+    else {
+      vivo.forEach((id, i) => {
+        const l = leadById.get(id), tel = l.whatsapp || l.telefono || l.telefono2;
+        out.push((i + 1) + '. Nombre: ' + l.nombre, '   Teléfono: ' + (tel || VACIO), '   Vehículo de interés: ' + (l.vehiculo || VACIO),
+          '   Fecha y hora de la cita: ' + (l.citaFecha ? fmtCita(l.citaFecha) : VACIO),
+          '   Vendedor asignado: ' + (l.propietario && l.propietario !== 'Unassigned' ? l.propietario : 'Sin asignar'), '');
+      });
     }
-    out.push('');
-
-    const section = (title, stages, fmt) => {
-      const ids = order.filter((id) => stages.indexOf(stageOf(id)) !== -1);
-      if (!ids.length) return;
-      out.push(title, '');
-      ids.forEach((id) => out.push('* ' + fmt(byLead[id])));
-      out.push('');
-    };
-    const plain = (b) => b.nombre + (b.parts.length ? '. ' + b.parts.join('. ') : '');
-    const paren = (b) => b.nombre + (b.parts.length ? ' (' + b.parts.join('. ') + ')' : '');
-    section('Leads de seguimiento para agendar y reagendar:', SEC_AGENDAR, plain);
-    section('Gestión de Leads con citas:', SEC_CITAS, plain);
-    section('Gestión de Leads con reunión ejecutada y precualificados:', SEC_DOCS, paren);
-    out.push('Total de contactos: ' + order.length);
-    if (!order.length) out.push('', '_No hay gestiones registradas hoy en el CRM._');
-    return out.join('\n');
+    const pend = orden.filter((id) => {
+      const l = leadById.get(id);
+      if (!l || agend[id] || l.etapa === 'Ganado' || l.etapa === 'Perdido') return false;
+      return (intentos[id] && intentos[id].length) || l.proximo || l.proxAccion;
+    });
+    out.push('📌 *Seguimientos pendientes*');
+    if (!pend.length) out.push('- Sin seguimientos pendientes registrados.');
+    pend.slice(0, 25).forEach((id) => {
+      const l = leadById.get(id), arr = intentos[id] || [];
+      out.push('- Nombre del prospecto: ' + l.nombre);
+      if (arr.length) out.push('  Gestión de hoy: ' + detalleIntentos(arr), '  Resultado: ' + (exitoDe(id) ? 'Con éxito' : 'Sin éxito'));
+      out.push('  Próxima acción: ' + (l.proxAccion || VACIO), '  Fecha de seguimiento: ' + (l.proximo ? dmy(l.proximo) : VACIO), '');
+    });
+    if (pend.length > 25) out.push('… y ' + (pend.length - 25) + ' más', '');
+    out.push('', '📈 *Resultados*', '- Total de citas agendadas: ' + vivo.length, '- Ventas concretadas: ' + Object.keys(ventas).length, '',
+      'Total de contactos gestionados: ' + orden.length, '', 'Quedo atento a cualquier comentario. ¡Gracias por el apoyo!');
+    return out.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
   return api;

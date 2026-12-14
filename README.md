@@ -3,13 +3,13 @@
 Sitio estático en Vercel + login con Firebase (correo y contraseña) + datos en Firestore.
 No hay servidor, ni Apps Script, ni cuenta de servicio.
 
-- `public/index.html` interfaz (Resumen, Pipeline, Leads, Cola, Reporte)
+- `public/index.html` interfaz (Resumen, Pipeline, Leads, Cola del día, Reporte, Reporte Invicta)
 - `public/core.js` lógica: datos, métricas, cola y reportes de WhatsApp
 - `public/app.js` conexión con Firebase y login
 - `firestore.rules` reglas: solo los correos de la lista pueden leer y escribir
 - `public/sheet.js` envío de actualizaciones a la hoja de Invicta (cola, reintentos, estado)
 - `apps-script/Code.gs` script que vive en la hoja de Invicta y recibe lo que manda el CRM
-- `test/` pruebas (`node test/run.mjs`, `node test/sheet.mjs`, `python3 test/ui.py`)
+- `test/` pruebas (`node test/run.mjs`, `node test/sheet.mjs`, `node test/ui.mjs`)
 
 ## Puesta en marcha (una sola vez)
 1. Firebase → Build → **Firestore Database** → Crear base de datos (modo producción, región cercana).
@@ -31,3 +31,13 @@ El CRM manda a la hoja **todos los leads** (marca "SI ✅" en Agendamiento a los
 Cómo escribe: cada lead va a la primera fila en blanco de "Agendamientos <Mes>" (según la columna Prospecto) con las 8 columnas de Invicta;
 si ya existe (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila. **Asistencia y Cierre - Pago nunca se tocan.**
 El FDL solo escribe los días con actividad. Si cambias el script, vuelve a Implementar → Administrar implementaciones → editar → nueva versión.
+
+## Funciones del flujo de gestión
+- **Intentos de contacto:** en cada lead, «Llamé / Envié WhatsApp / Envié email» con su resultado (Contestó, Buzón de voz, Pidió agendar…). Meta: 3 por lead al día (2 llamadas + 1 WhatsApp).
+- **Cola del día:** por contactar, intentados sin éxito, con éxito y con 3 intentos. Sugiere el siguiente paso.
+- **Se agendó / No agendó:** un clic en el lead. Completa vehículo de interés y fecha de la cita para que salgan en el cierre.
+- **Pegar formulario** (nuevo lead): pega el formulario de Meta y detecta nombre, teléfono, correo, vehículo y notas.
+- **Reporte:** cierre de gestión (agendamientos del día, seguimientos pendientes, resultados) e inicio de gestión.
+- **Reporte Invicta:** tabla FDL del mes + agendados; «Publicar» la escribe en la hoja.
+- **Traer de Invicta:** incorpora al CRM las filas nuevas que agregue el dealer en «Agendamientos <Mes>» y trae Asistencia y Cierre - Pago. Las filas nuevas vuelven a la hoja con su CRM ID, sin duplicarse.
+Tras actualizar `apps-script/Code.gs` hay que volver a implementar (Administrar implementaciones → editar → nueva versión).

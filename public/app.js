@@ -30,7 +30,8 @@ window.kbSave = (k) => setDoc(doc(db, 'kb', 'guia'), { json: JSON.stringify(k), 
 
 // Bandeja: leads que manda la hoja (colección bandeja). Se cargan a leads solo los que escojas.
 const LEAD_FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
-  'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial'];
+  'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
+  'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre'];
 window.bandejaLoad = async () => {
   const [b, l] = await Promise.all([getDocs(collection(db, 'bandeja')), getDocs(collection(db, 'leads'))]);
   const ids = new Set(l.docs.map((d) => d.id));
@@ -53,24 +54,6 @@ window.bandejaCargar = async (items) => {
   }
   return nuevos.length;
 };
-
-// La interfaz llama a window.api.<función>(...) y recibe una promesa
-window.api = {};
-Object.keys(core).forEach((k) => {
-  window.api[k] = async (...args) => {
-    try {
-      const r = await core[k](...args);
-      if (MARCA[k]) sheet.mark(MARCA[k](r, args));
-      return r;
-    } catch (e) {
-      if (e && e.code === 'permission-denied') {
-        window.dispatchEvent(new CustomEvent('authfail', { detail: 'Tu correo no tiene acceso a este CRM' }));
-        throw new Error('Tu correo no tiene acceso a este CRM');
-      }
-      throw e;
-    }
-  };
-});
 
 // ---- Envío a la hoja de Invicta (Apps Script apps-script/Code.gs) ----
 // URL de la implementación (Implementar -> Administrar implementaciones -> URL de la aplicación web). Si se deja vacía,
@@ -100,9 +83,31 @@ window.sheetSync = async () => {
     if (r) alert('Hoja actualizada: ' + r.nuevos + ' nuevos, ' + r.actualizados + ' actualizados, ' + r.dias + ' días del FDL');
   } catch (e) { alert('No se pudo actualizar la hoja: ' + e.message); }
 };
+// La interfaz también llama a estas dos: traer filas de la hoja y publicar el Reporte FDL
+core.traerHoja = () => sheet.traer();
+core.publicarInvicta = (mes) => sheet.publicar(mes);
 // Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
-const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], createLead: (r) => [r.id],
+const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id],
   bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0] };
+
+// La interfaz llama a window.api.<función>(...) y recibe una promesa
+window.api = {};
+Object.keys(core).forEach((k) => {
+  window.api[k] = async (...args) => {
+    try {
+      const r = await core[k](...args);
+      if (MARCA[k]) sheet.mark(MARCA[k](r, args));
+      // la interfaz recibe copias: si modificara los objetos de la caché de core.js, updateLead no vería el cambio de estatus y no lo registraría
+      return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
+    } catch (e) {
+      if (e && e.code === 'permission-denied') {
+        window.dispatchEvent(new CustomEvent('authfail', { detail: 'Tu correo no tiene acceso a este CRM' }));
+        throw new Error('Tu correo no tiene acceso a este CRM');
+      }
+      throw e;
+    }
+  };
+});
 
 const $$ = (id) => document.getElementById(id);
 const msg = (t) => { $$('lgErr').textContent = t || ''; };
