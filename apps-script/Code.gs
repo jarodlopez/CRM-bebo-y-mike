@@ -3,7 +3,7 @@
  * Vive dentro del archivo de Invicta (Extensiones -> Apps Script). El CRM (Vercel + Firestore) le manda actualizaciones por POST.
  *
  * Qué hace:
- *  - action 'syncLeads': escribe/actualiza los leads agendados en la tabla "Agendamientos <Mes>" (mismo formato de Invicta).
+ *  - action 'syncLeads': escribe/actualiza TODOS los leads (en cualquier estatus) en la tabla "Agendamientos <Mes>" (mismo formato de Invicta).
  *    Si el lead ya está (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila; si no, lo agrega en la primera fila en blanco
  *    de la tabla (según la columna Prospecto), respetando el vendedor por defecto de la plantilla.
  *    Asistencia y Cierre - Pago NO se tocan (los llena el dealer).
@@ -17,7 +17,7 @@
 var INVICTA_ID = '164xdW2Wu3ms5U1CYMI8yTxhBWvnEdd3Ag8HsVC4SowU'; // archivo "Reporte Bebo & Mike - Invicta"
 var FIREBASE_API_KEY = 'AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw'; // clave web pública del proyecto crmbeboymike
 var ALLOWED_EMAILS = ['jlopez@invictabp.com'];                    // mismos correos de firestore.rules
-var AGENDADAS_ = ['Confirmación de cita', 'En proceso de documentos', 'Ganado']; // estatus que viven en "Agendamientos <Mes>"
+var AGENDADAS_ = ['Confirmación de cita', 'En proceso de documentos', 'Ganado']; // estatus que se marcan "SI ✅" en Agendamiento
 var DEFAULT_CANAL_ = 'Campañas Meta', DEFAULT_FUENTE_ = 'Form';
 var MESES_ = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -184,7 +184,7 @@ function mergeRow_(old, l, mes, op) {
 
 /**
  * req.leads = [{ id, nombre, canal, formulario, etapa, propietario->vendedor, telefono, correo, fecha, proximo, ultimo, notas }]
- * Un lead que no está en la hoja solo se agrega si está agendado; si ya está, se actualiza (aunque haya salido de "agendado").
+ * Todos los leads quedan en la hoja: el que no está se agrega en la primera fila libre; el que ya está se actualiza en su fila.
  */
 function syncLeads_(req) {
   var leads = req.leads || [], op = opciones_(), tabs = {}, byId = {}, byName = {};
@@ -208,7 +208,7 @@ function syncLeads_(req) {
       t.dirty[ref.i] = 1;
       byId[String(l.id)] = ref;
       res.actualizados++;
-    } else if (esAgendada_(l.etapa)) { // nuevo: va a la primera fila libre del mes actual
+    } else { // nuevo (en cualquier estatus): va a la primera fila libre del mes actual
       if (!cur) {
         var sh = leadTab_(mesIdx_());
         cur = tabs[sh.getName()] = tabs[sh.getName()] || { sh: sh, vals: readTab_(sh), mes: tabMes_(sh.getName()), dirty: {}, add: [] };
@@ -220,7 +220,7 @@ function syncLeads_(req) {
       cur.add.push(idx); cur.next++;
       byId[String(l.id)] = { tab: curName, i: idx };
       res.nuevos++;
-    } else res.omitidos++;
+    }
   });
   Object.keys(tabs).forEach(function (n) {
     var t = tabs[n], sh = t.sh;

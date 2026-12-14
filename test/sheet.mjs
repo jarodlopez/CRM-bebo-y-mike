@@ -87,14 +87,15 @@ await api.logActivity(luis.id, 'Llamada', 'Responde llamada', 'quiere cita', { e
 sync.mark([ana.id, luis.id]);
 assert.strictEqual(sync.pending(), 2);
 let r = await sync.flush(false);
-assert.deepStrictEqual([r.nuevos, r.actualizados, r.omitidos], [1, 0, 1]); // Luis no está agendado: no va a la hoja
+assert.deepStrictEqual([r.nuevos, r.actualizados, r.omitidos], [2, 0, 0]); // todos los leads van a la hoja, agendados o no
 assert.strictEqual(sync.pending(), 0);
 // Ana cae en la PRIMERA fila libre (fila 11: filas 9 y 10 ya tienen prospectos), con el formato de Invicta
 const fila = tab.g[10];
 assert.deepStrictEqual(fila.slice(1, 9), ['Ana Gómez', 'Facebook', 'Form', 'SI ✅', '', '', 'Noel Ramos', fila[8]]);
 assert.strictEqual(fila[9], 'Confirmación de cita'); assert.strictEqual(fila[10], '505111'); assert.strictEqual(fila[11], 'ana@x.com');
-assert.ok(fila[16].length > 0, 'CRM ID'); assert.strictEqual(tab.g[11][1], ''); // la siguiente sigue libre
-assert.strictEqual(tab.g[11][7], 'Bebo'); // y conserva su vendedor por defecto
+assert.ok(fila[16].length > 0, 'CRM ID');
+assert.deepStrictEqual([tab.g[11][1], tab.g[11][4], tab.g[11][9]], ['Luis Mora', '', 'Por agendar']); // Luis (no agendado) en la fila siguiente
+assert.strictEqual(tab.g[11][7], 'Bebo'); assert.strictEqual(tab.g[12][1], ''); assert.strictEqual(tab.g[12][7], 'Bebo'); // vendedor por defecto de las filas libres
 assert.strictEqual(tab.g[8][5], 'SI ✅'); assert.strictEqual(tab.g[8][6], 'SI ✅'); // lo del dealer no se toca
 console.log('envío de leads OK');
 
@@ -104,19 +105,19 @@ await api.updateLead(ana.id, { etapa: 'En proceso de documentos', propietario: '
 sync.mark([ana.id]); r = await sync.flush(false);
 assert.deepStrictEqual([r.nuevos, r.actualizados], [0, 1]);
 assert.strictEqual(tab.g[10][9], 'En proceso de documentos'); assert.strictEqual(tab.g[10][7], 'Mike');
-assert.strictEqual(tab.g[10][5], 'SI ✅'); assert.strictEqual(tab.g[10][6], 'En proceso'); assert.strictEqual(tab.g[11][1], '');
+assert.strictEqual(tab.g[10][5], 'SI ✅'); assert.strictEqual(tab.g[10][6], 'En proceso'); assert.strictEqual(tab.g[12][1], '');
 r = await sync.flush(true); // sincronización completa tampoco duplica
-assert.deepStrictEqual([r.nuevos, r.actualizados], [0, 1]);
-// Luis pasa a agendado: entra en la fila 12; la fila "Juan Pérez" sin ID se adopta sin duplicar
+assert.deepStrictEqual([r.nuevos, r.actualizados], [0, 2]);
+// Luis pasa a agendado: se actualiza su fila; la fila "Juan Pérez" sin ID se adopta sin duplicar
 const juan = await api.createLead({ nombre: 'juan perez', whatsapp: '505333' });
 await api.updateLead(juan.id, { etapa: 'Ganado' }); await api.updateLead(luis.id, { etapa: 'Confirmación de cita' });
 sync.mark([juan.id, luis.id]); r = await sync.flush(false);
-assert.deepStrictEqual([r.nuevos, r.actualizados], [1, 1]);
+assert.deepStrictEqual([r.nuevos, r.actualizados], [0, 2]);
 assert.strictEqual(tab.g[9][16], juan.id); assert.strictEqual(tab.g[9][9], 'Ganado'); assert.strictEqual(tab.g[9][4], 'SI ✅');
-assert.strictEqual(tab.g[11][1], 'Luis Mora'); assert.strictEqual(tab.g[12][1], '');
-// un lead no agendado que no está en la hoja no se agrega
+assert.strictEqual(tab.g[11][1], 'Luis Mora'); assert.strictEqual(tab.g[11][4], 'SI ✅'); assert.strictEqual(tab.g[12][1], '');
+// un lead nuevo sin agendar también se agrega, en la siguiente fila libre
 const carla = await api.createLead({ nombre: 'Carla' }); sync.mark([carla.id]); r = await sync.flush(false);
-assert.strictEqual(r.nuevos, 0); assert.strictEqual(tab.g[12][1], '');
+assert.strictEqual(r.nuevos, 1); assert.strictEqual(tab.g[12][1], 'Carla'); assert.strictEqual(tab.g[12][4], ''); assert.strictEqual(tab.g[13][1], '');
 console.log('actualizaciones y filas en blanco OK');
 
 // ---- Reporte FDL ----

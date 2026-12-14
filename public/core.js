@@ -20,7 +20,7 @@ export const CONFIG = {
   DIAS_HABILES: [1, 2, 3, 4, 5] // 0=dom ... 6=sáb
 };
 
-const AGENDADAS = ['Confirmación de cita', 'En proceso de documentos', 'Ganado']; // viven en "Agendamientos <Mes>" de la hoja
+const AGENDADAS = ['Confirmación de cita', 'En proceso de documentos', 'Ganado']; // los que cuentan como agendados
 const PROPUESTAS = ['Por agendar', 'Por reagendar', 'Confirmación de cita']; // pasar a estos estatus = "llamada propuesta" del FDL
 const TOUCH_FDL = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 }; // acciones que cuentan como "gestión" del día
 const EFECTIVO = /^(Responde llamada|Pidió que lo llamen|Respondió)/i; // resultados que cuentan como "contactado"
@@ -351,10 +351,10 @@ export function createApi({ fs, db, getEmail }) {
       return (ids || []).map((id) => cache.get(String(id))).filter(Boolean).map(sheetLead);
     },
 
-    /** Todos los leads que ya están agendados (para la sincronización completa). */
-    async sheetAgendadas() {
+    /** Todos los leads del CRM (para la sincronización completa). */
+    async sheetTodos() {
       await ensureLeads();
-      return Array.from(cache.values()).filter((l) => AGENDADAS.indexOf(l.etapa) !== -1).map(sheetLead);
+      return Array.from(cache.values()).map(sheetLead);
     },
 
     /**

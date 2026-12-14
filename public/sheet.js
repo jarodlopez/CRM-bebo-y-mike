@@ -21,7 +21,7 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
     return j.result;
   }
 
-  /** full = true: además de lo pendiente manda todos los leads agendados (sincronización completa). */
+  /** full = true: además de lo pendiente manda todos los leads (sincronización completa). */
   async function flush(full) {
     clearTimeout(timer); timer = null;
     const url = getUrl();
@@ -33,7 +33,7 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
     try {
       const byId = {};
       (await api.sheetLeads(sent)).forEach((l) => { byId[l.id] = l; });
-      if (full) (await api.sheetAgendadas()).forEach((l) => { byId[l.id] = l; });
+      if (full) (await api.sheetTodos()).forEach((l) => { byId[l.id] = l; });
       const leads = Object.keys(byId).map((k) => byId[k]);
       for (let i = 0; i < leads.length; i += chunk) {
         const r = await call(url, 'syncLeads', { leads: leads.slice(i, i + chunk) });
