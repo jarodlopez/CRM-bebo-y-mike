@@ -525,22 +525,48 @@ document.addEventListener('change',function(e){
 document.addEventListener('click',function(e){var g=e.target.dataset&&e.target.dataset.go;if(g){S.view=g;render()}});
 
 // ---------- cola del día ----------
+var SV={
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert:'<path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17.2v.1"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  wa:'<path d="M20 11.5a8 8 0 0 1-11.9 7L3 20l1.6-4.9A8 8 0 1 1 20 11.5z"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  car:'<path d="M5 16V11l2-5h10l2 5v5M3 16h18M7.5 16v2M16.5 16v2"/><circle cx="8" cy="12.5" r=".6"/><circle cx="16" cy="12.5" r=".6"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>'};
+function svg(n,c){return '<svg class="ic'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+SV[n]+'</svg>'}
+function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase()}
 function renderCola(){
   $('colaFilters').innerHTML='';
   $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
   return run('getCola').then(function(c){
     var m=S.maxInt;
-    var G=[['pendiente','⏳ Por contactar hoy','',c.cuenta.pendiente],['sinexito','🟡 Intentados hoy sin éxito','sx',c.cuenta.sinexito],['exito','✅ Con éxito hoy','ex',c.cuenta.exito],['completo','🔴 '+m+' intentos hoy sin éxito','cp',c.cuenta.completo]];
-    var h='<div class="user" style="margin-bottom:6px">Meta: '+m+' intentos por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta). Solo leads en Nuevo, Por agendar y Por reagendar. Toca un lead para registrar el intento.</div>';
+    var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente],['sinexito','Intentados hoy sin éxito','alert','sx',c.cuenta.sinexito],['exito','Con éxito hoy','check','ex',c.cuenta.exito],['completo',m+' intentos hoy sin éxito','ban','cp',c.cuenta.completo]];
+    var h='<div class="cq-kpis">';
+    G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
+    h+='</div><div class="cq-note">'+svg('flag')+'<span>Meta: '+m+' intentos por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta). Solo leads en Nuevo, Por agendar y Por reagendar. Abre un lead para registrar el intento.</span></div>';
     G.forEach(function(g){
       var its=c.items.filter(function(i){return i.grupo===g[0]});
-      h+='<h3 class="qh">'+g[1]+' · '+g[3]+'</h3>';
-      if(!its.length)h+='<div class="user">Ninguno</div>';
+      h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
+      if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
+      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Intentos</span><span>Siguiente paso</span><span></span></div>';
       its.slice(0,100).forEach(function(i){
-        h+='<div class="qr '+g[2]+'" data-id="'+esc(i.id)+'"><div><b>'+esc(i.nombre)+'</b>'+(i.vencido?' <span class="tag" style="color:var(--bad)">seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</span>':'')+
-          '<small>'+esc(i.etapa)+(i.propietario&&i.propietario!=='Unassigned'?' · '+esc(i.propietario):'')+(i.telefono?' · '+esc(i.telefono):'')+(i.detalle?' · '+esc(i.detalle):'')+(i.proxAccion?' · Próx.: '+esc(i.proxAccion):'')+'</small></div>'+
-          '<div class="tag">'+i.hoy+'/'+m+(i.sugerencia?' · '+i.sugerencia:'')+'</div></div>';
+        var dots='';for(var k=0;k<m;k++)dots+='<i class="'+(k<i.hoy?'on':'')+'"></i>';
+        var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
+        var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
+        h+='<div class="qr '+g[3]+'" data-id="'+esc(i.id)+'">'+
+          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+
+            (i.vencido?'<small class="due">'+svg('flag')+' Seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
+          '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
+          '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
+          '<div class="cq-t">'+(i.telefono?svg('phone')+esc(i.telefono):'<span class="dim">—</span>')+'</div>'+
+          '<div class="cq-a"><span class="dots" title="'+i.hoy+' de '+m+' intentos hoy">'+dots+'</span><small>'+i.hoy+'/'+m+'</small></div>'+
+          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
+          '<div class="cq-go">'+svg('chev')+'</div></div>';
       });
+      h+='</div></div>';
     });
     $('colaBody').innerHTML=h;
   });
