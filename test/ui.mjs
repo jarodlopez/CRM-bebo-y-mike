@@ -46,6 +46,7 @@ try {
   await pg.waitForSelector('#loading.hide', { state: 'attached', timeout: 8000 });
   await pg.setInputFiles('#impFile', [{ name: 'leads.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }]);
   await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
+  ok(/0\s*\/ 150 puntos del día/.test(await pg.innerText('#ctl')), 'KPI de puntos: 0 / 150 (30 llamadas × 5)');
   const SH = process.env.SHOTS; // SHOTS=carpeta → guarda capturas de las vistas
   const shot = async (n) => { if (SH) await pg.screenshot({ path: path.join(SH, n + '.png') }); };
   if (SH) { for (const [w, h, t] of [[1400, 860, 'pc'], [420, 900, 'movil']]) { await pg.setViewportSize({ width: w, height: h });
@@ -74,6 +75,7 @@ try {
   ok((await pg.inputValue('#n_nombre')) === 'Luz Cosme' && (await pg.inputValue('#n_telefono')) === '+1787555' && (await pg.inputValue('#n_vehiculo')) === 'Usado', 'pegar formulario detecta nombre, teléfono y vehículo');
   await pg.click('#createBtn'); await pg.waitForSelector('#toast.show'); await pg.click('#dClose');
 
+  await pg.click('nav [data-v=dash]'); await pg.waitForTimeout(1200); ok(/^35\s*\/ 150 puntos del día/.test(await pg.innerText('.pts')), '1 intento (5) + 1 agendamiento (30) = 35 puntos');
   await pg.click('nav [data-v=inv]'); await pg.click('#invGen'); await pg.waitForSelector('table.inv');
   ok((await pg.innerText('#invBody')).includes('Nuevos contactos'), 'Reporte Invicta muestra la tabla FDL');
   await pg.click('nav [data-v=rep]'); await pg.selectOption('#repType', 'cierre'); await pg.selectOption('#repWho', 'all'); await pg.click('#repGen');

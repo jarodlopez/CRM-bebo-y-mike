@@ -498,7 +498,8 @@ function saveLead(id,patch,keepOpen){
 
 // ---------- control del día ----------
 function setMeta(k,v){S['m_'+k]=+v||0;lsSet('meta_'+k,v)}
-function getMeta(k){var v=S['m_'+k]!==undefined?S['m_'+k]:+lsGet('meta_'+k);return v>0?v:(k==='int'?40:0)}
+var META_DEF={int:40,llam:30,pi:5,pa:30}; // llam = llamadas mínimas al día · pi = puntos por intento de contacto · pa = puntos por agendamiento
+function getMeta(k){var v=S['m_'+k]!==undefined?S['m_'+k]:+lsGet('meta_'+k);return v>0?v:(META_DEF[k]||0)}
 function pctOf(a,b){return b>0?Math.round(a/b*100):0}
 function loadCtl(force){
   if(!force&&S.ctlT&&Date.now()-S.ctlT<20000)return;
@@ -521,7 +522,15 @@ function paintCtl(){
   var ritmo=hoy.intentos/horas;
   var proy=c.esHoy&&c.hora<c.fin?Math.round(ritmo*dur):hoy.intentos;
   var runMes=c.transcurridos?Math.round(mes.agend/c.transcurridos*c.habiles):0;
-  h+='<div><b>'+hoy.intentos+'</b> / '+mi+' intentos de contacto ('+pctOf(hoy.intentos,mi)+'%)</div>'+
+  // Puntos: cada intento de contacto vale pi y cada agendamiento vale pa. Mínimo diario = llam llamadas (llam x pi puntos); los agendamientos suman al mínimo.
+  var pi=getMeta('pi'),pa=getMeta('pa'),ml=getMeta('llam'),metaPts=ml*pi;
+  var ptsInt=hoy.intentos*pi,ptsAg=hoy.agend*pa,pts=ptsInt+ptsAg,pPct=pctOf(pts,metaPts),eq=pi?Math.round(pts/pi*10)/10:0,falta=Math.max(0,metaPts-pts);
+  var ptsMes=mes.intentos*pi+mes.agend*pa,metaMes=metaPts*c.transcurridos;
+  h+='<div class="pts '+(pts>=metaPts?'ok':'')+'"><div class="pts-n"><span class="cq-ico">'+svg('flag')+'</span><div><b>'+pts+'</b><small> / '+metaPts+' puntos del día</small></div></div>'+
+     '<div class="pts-b"><div class="prog"><i style="width:'+Math.min(100,pPct)+'%"></i></div>'+
+     '<div class="user">'+(pts>=metaPts?'✅ Meta mínima cumplida':'Faltan <b>'+falta+'</b> puntos (≈ '+Math.ceil(falta/pi)+' llamadas o '+Math.ceil(falta/pa)+' agendamiento'+(Math.ceil(falta/pa)===1?'':'s')+')')+
+       ' · '+hoy.intentos+' intentos × '+pi+' = '+ptsInt+' + '+hoy.agend+' agendamientos × '+pa+' = '+ptsAg+' · equivale a '+eq+' de '+ml+' llamadas mínimas</div></div></div>'+
+     '<div><b>'+hoy.intentos+'</b> / '+mi+' intentos de contacto ('+pctOf(hoy.intentos,mi)+'%)</div>'+
      '<div class="prog"><i style="width:'+Math.min(100,pctOf(hoy.intentos,mi))+'%"></i></div>'+
      '<div class="user">Llamadas '+hoy.llamadas+' · WhatsApp '+hoy.whatsapp+' · Emails '+hoy.emails+'</div>'+
      '<div class="grid kpis" style="margin-top:12px">'+
@@ -534,7 +543,7 @@ function paintCtl(){
      '</div>'+
      '<h3 style="margin-top:6px">Acumulado del mes</h3>'+
      '<div class="grid kpis">'+
-       kpi(mes.intentos,'Intentos')+kpi(mes.leads,'Leads gestionados')+
+       kpi(ptsMes+(metaMes?' / '+metaMes:''),'Puntos del mes'+(metaMes?' ('+pctOf(ptsMes,metaMes)+'% del mínimo acumulado)':''))+kpi(mes.intentos,'Intentos')+kpi(mes.leads,'Leads gestionados')+
        kpi(mes.contactados+' ('+pctOf(mes.contactados,mes.leads)+'%)','Contactados')+
        kpi(mes.agend,'Agendamientos'+(ma?' · meta '+ma:''))+
        kpi(runMes,'Run rate agendamientos a fin de mes'+(ma?' ('+pctOf(runMes,ma)+'% de la meta)':''))+
@@ -549,12 +558,18 @@ function paintCtl(){
      '<div class="metas"><span class="user">Metas:</span>'+
        '<label class="user">Intentos/día <input type="number" min="1" id="metaInt" value="'+mi+'"></label>'+
        '<label class="user">Agendamientos/mes <input type="number" min="0" id="metaAgm" value="'+(ma||'')+'"></label>'+
+       '<label class="user">Llamadas mínimas/día <input type="number" min="1" id="metaLlam" value="'+ml+'"></label>'+
+       '<label class="user">Pts por intento <input type="number" min="1" id="metaPi" value="'+pi+'"></label>'+
+       '<label class="user">Pts por agendamiento <input type="number" min="1" id="metaPa" value="'+pa+'"></label>'+
        '<button class="btn p s" data-go="cola">Abrir cola de trabajo</button></div></div>';
   el.innerHTML=h;
 }
 document.addEventListener('change',function(e){
   if(e.target.id==='metaInt'){setMeta('int',e.target.value);setTimeout(paintCtl,0)}
   if(e.target.id==='metaAgm'){setMeta('agm',e.target.value);setTimeout(paintCtl,0)}
+  if(e.target.id==='metaLlam'){setMeta('llam',e.target.value);setTimeout(paintCtl,0)}
+  if(e.target.id==='metaPi'){setMeta('pi',e.target.value);setTimeout(paintCtl,0)}
+  if(e.target.id==='metaPa'){setMeta('pa',e.target.value);setTimeout(paintCtl,0)}
 });
 document.addEventListener('click',function(e){var g=e.target.dataset&&e.target.dataset.go;if(g){S.view=g;render()}});
 

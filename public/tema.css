@@ -82,6 +82,15 @@ select option{background:#111;color:var(--ink)}
 .metas{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .metas input{width:84px}
 
+/* ---------- puntos del día ---------- */
+.pts{display:grid;grid-template-columns:minmax(220px,auto) 1fr;gap:18px;align-items:center;padding:16px 18px;margin:4px 0 14px;border:1px solid rgba(199,253,28,.3);border-radius:var(--r2);background:linear-gradient(160deg,rgba(199,253,28,.09),rgba(199,253,28,.02))}
+.pts.ok{border-color:rgba(74,222,128,.55);background:linear-gradient(160deg,rgba(74,222,128,.12),rgba(74,222,128,.02))}
+.pts-n{display:flex;align-items:center;gap:14px}
+.pts-n b{font:600 40px/1 var(--display);letter-spacing:-.045em}
+.pts-n small{color:var(--mut);font-size:13px}
+.pts-b .prog{margin:0 0 8px;height:14px}
+@media(max-width:700px){.pts{grid-template-columns:1fr}}
+
 /* ---------- filtros y tablas ---------- */
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
 .filters input,.filters select{border-radius:999px;background:var(--card);padding:8px 14px}
