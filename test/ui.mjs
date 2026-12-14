@@ -86,6 +86,10 @@ try {
   ok((await pg.innerText('#toast')).includes('al día'), 'Traer de Invicta responde: ' + await pg.innerText('#toast'));
   await pg.waitForTimeout(5000);
   ok((await pg.innerText('#sheetBtn')).startsWith('Hoja: al día'), 'envío automático a la hoja: ' + await pg.innerText('#sheetBtn'));
+  await pg.click('nav [data-v=react]'); await pg.waitForSelector('#reactBody .cq-kpi');
+  ok((await pg.innerText('#reactBody')).includes('En cola de reactivación'), 'vista Reactivación');
+  await pg.click('nav [data-v=pipe]'); await pg.waitForSelector('.col');
+  ok(!(await pg.locator('.col h4').allInnerTexts()).some((t) => t.includes('Reactivación')), 'el pipeline no muestra la columna Reactivación');
   // pegar datos masivos y eliminar
   await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
   const nAntes = await pg.locator('tr.row').count();

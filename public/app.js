@@ -37,6 +37,7 @@ window.bandejaLoad = async () => {
   const ids = new Set(l.docs.map((d) => d.id));
   return b.docs.map((d) => ({ ...d.data(), id: d.id, cargado: ids.has(d.id) }));
 };
+const hoyKey = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
 window.bandejaCargar = async (items) => {
   const l = await getDocs(collection(db, 'leads'));
   const ids = new Set(l.docs.map((d) => d.id));
@@ -53,6 +54,7 @@ window.bandejaCargar = async (items) => {
       if (extra.length) d.historial = (d.historial ? d.historial + '\n' : '') + 'Datos de la hoja: ' + extra.join(' | ');
       if (!d.etapa || d.etapa === 'Registrado' || d.etapa === 'Lead nuevo') d.etapa = 'Nuevo';
       d.intentos = 0;
+      d.cargado = hoyKey(); // día de carga al CRM (la fecha del formulario puede ser mucho más vieja)
       wb.set(doc(db, 'leads', x.id), d);
     });
     await wb.commit();
@@ -63,7 +65,7 @@ window.bandejaCargar = async (items) => {
 // ---- Envío a la hoja de Invicta (Apps Script apps-script/Code.gs) ----
 // URL de la implementación (Implementar -> Administrar implementaciones -> URL de la aplicación web). Si se deja vacía,
 // el botón "Hoja" la pide una vez y la guarda en este navegador.
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwrrGlMhBaXpyFyG3P3a1m0Uz_w44YID4fQZJLRbfoEo_1zOu29E1B8NI8sY1Q7-j8UzA/exec';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxlWtCNldeWfCIj66ni9YTT1g6pwGGsuLOqcfZdnBais5A2v3Z5Dv9rJAOUxwclQKP4Fg/exec';
 const ls = { getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* bloqueado */ } } };
 const sheetUrl = () => SHEET_URL || ls.getItem('sheetUrl') || '';

@@ -3,7 +3,9 @@
 // para poder probar todo con una base en memoria.
 
 export const CONFIG = {
-  STAGES: ['Nuevo', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos', 'Ganado', 'Perdido'],
+  STAGES: ['Nuevo', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos', 'Ganado', 'Perdido', 'Reactivación'],
+  STAGE_REACT: 'Reactivación', // cola de reactivación: fuera del pipeline
+  DIAS_SIN_RESPUESTA: 7, // sin respuesta en este plazo (contado desde la carga al CRM) pasan a Reactivación
   STAGE_CITA: 'Confirmación de cita',
   TEAM_NAME: 'Stars Team',
   AGENT_NAME: 'Jarod',
@@ -39,7 +41,8 @@ const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 // campos que guarda cada lead
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
-  'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado'];
+  'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado',
+  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
 const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
 const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
@@ -207,15 +210,68 @@ export function createApi({ fs, db, getEmail }) {
     return (n ? res + '. ' + n : res).substring(0, 250);
   }
 
+  const diasEntre = (a, b) => {
+    const pa = a.split('-'), pb = b.split('-');
+    return Math.round((new Date(+pb[0], +pb[1] - 1, +pb[2]) - new Date(+pa[0], +pa[1] - 1, +pa[2])) / 86400000);
+  };
+  /**
+   * Los leads en Nuevo / Por agendar / Por reagendar que no responden en DIAS_SIN_RESPUESTA días pasan a la cola de Reactivación (salen del pipeline).
+   * El plazo cuenta desde el día en que se cargaron al CRM (campo «cargado», separado de la fecha del formulario), la última respuesta o el último reintegro.
+   * Los leads que no tienen «cargado» (anteriores a esta regla) lo reciben hoy: su plazo empieza hoy.
+   */
+  async function barridoReactivacion() {
+    const hoy = dayKey(new Date()), ops = [], movidos = [];
+    const activas = [CONFIG.STAGES[0], 'Por agendar', 'Por reagendar'];
+    const fecha = (v) => (/^\d{4}-\d{2}-\d{2}/.test(str(v)) ? str(v).substring(0, 10) : '');
+    Array.from(cache.values()).forEach((l) => {
+      if (!fecha(l.cargado)) {
+        ops.push(['update', doc(db, 'leads', l.id), { cargado: hoy }]);
+        cache.set(l.id, Object.assign({}, l, { cargado: hoy }));
+        return;
+      }
+      if (activas.indexOf(l.etapa) === -1) return;
+      const base = [l.cargado, l.ultRespuesta, l.reintegro].map(fecha).filter(Boolean).sort().pop();
+      if (diasEntre(base, hoy) < CONFIG.DIAS_SIN_RESPUESTA) return;
+      const line = '[' + stampDMY(new Date()) + '] sistema: Sin respuesta en ' + CONFIG.DIAS_SIN_RESPUESTA + ' días: pasa a Reactivación';
+      const p = { etapa: CONFIG.STAGE_REACT, reactivacionFecha: hoy, historial: prepend(l.historial, line) };
+      ops.push(['update', doc(db, 'leads', l.id), p],
+        ['set', doc(logCol()), { ts: nextTs(), day: hoy, user: 'sistema', id: String(l.id), lead: str(l.nombre), action: 'Reactivación', detail: l.etapa + ' → ' + CONFIG.STAGE_REACT }]);
+      cache.set(l.id, Object.assign({}, l, p));
+      movidos.push(l.id);
+    });
+    await commit(ops);
+    return movidos;
+  }
+
   const api = {
     async getBootstrap() {
       await loadLeads();
+      const movidos = await barridoReactivacion();
       return {
+        movidos,
         leads: Array.from(cache.values()),
         stages: CONFIG.STAGES, owners: CONFIG.OWNERS, priorities: CONFIG.PRIORITIES, presets: CONFIG.PRESETS,
         opciones: CONFIG.OPCIONES, resultados: CONFIG.RESULTADOS, resAgendar: CONFIG.RES_AGENDAR, maxIntentos: CONFIG.MAX_INTENTOS,
         user: String(getEmail() || '')
       };
+    },
+
+    /** Devuelve leads de la cola de reactivación al pipeline (estatus Nuevo, con el plazo de 7 días reiniciado). */
+    async reactivarLeads(ids) {
+      await ensureLeads();
+      const hoy = dayKey(new Date()), ops = [], hechos = [];
+      Array.from(new Set((ids || []).map(String))).forEach((id) => {
+        const before = cache.get(id);
+        if (!before || before.etapa !== CONFIG.STAGE_REACT) return;
+        const p = { etapa: CONFIG.STAGES[0], reintegro: hoy, reactivado: 'Sí', reactivacionFecha: '' };
+        const after = Object.assign({}, before, p);
+        ops.push(['update', doc(db, 'leads', id), p]);
+        changeOps(before, after, { etapa: p.etapa, reactivado: p.reactivado }).forEach((o) => ops.push(o));
+        hechos.push(after);
+      });
+      await commit(ops);
+      hechos.forEach((a) => cache.set(a.id, a));
+      return { reactivados: hechos.length, ids: hechos.map((a) => a.id) };
     },
 
     async updateLead(id, patch) {
@@ -278,6 +334,7 @@ export function createApi({ fs, db, getEmail }) {
       const hoy = (before.ultIntento === hoyKey ? before.intentosDia : 0) + 1;
       const cnt = { ultIntento: hoyKey, intentosDia: hoy, ultResultado: tipo + ': ' + texto };
       const upd = Object.assign({}, p, { historial: prepend(before.historial, line), ultimoContacto: hoyKey, ultIntento: hoyKey, ultResultado: cnt.ultResultado });
+      if (EFECTIVO.test(texto)) upd.ultRespuesta = hoyKey; // el lead respondió: reinicia el plazo de 7 días
       const after = Object.assign({}, before, upd, { intentosDia: hoy, intentos: before.intentos + 1, [ck]: before[ck] + 1 });
       const ops = [['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })],
         logOp(before.id, before.nombre, tipo, texto)];
@@ -316,6 +373,7 @@ export function createApi({ fs, db, getEmail }) {
           const line = '[' + stamp + '] ' + user() + ': ' + tipo + ': ' + texto;
           const ck = CONTADOR[tipo], hoy = (before.ultIntento === today ? before.intentosDia : 0) + 1;
           const upd = { historial: prepend(before.historial, line), ultimoContacto: today, ultIntento: today, ultResultado: tipo + ': ' + texto };
+          if (EFECTIVO.test(texto)) upd.ultRespuesta = today;
           ops.push(['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })]);
           ops.push(logOp(before.id, before.nombre, tipo, texto));
           done.push(Object.assign({}, before, upd, { intentosDia: hoy, intentos: before.intentos + 1, [ck]: before[ck] + 1 }));
@@ -336,7 +394,7 @@ export function createApi({ fs, db, getEmail }) {
         origen: str(data.origen) || 'Orgánica', canal: str(data.canal), formulario: str(data.formulario), etapa: CONFIG.STAGES[0],
         propietario: str(data.propietario) || 'Unassigned', telefono: str(data.telefono).trim(),
         whatsapp: str(data.whatsapp).trim(), prioridad: str(data.prioridad), vehiculo: str(data.vehiculo).trim(),
-        historial: notas ? '[' + stampDMY(new Date()) + '] ' + user() + ': ' + notas : '', intentos: 0
+        historial: notas ? '[' + stampDMY(new Date()) + '] ' + user() + ': ' + notas : '', intentos: 0, cargado: dayKey(new Date())
       });
       const body = Object.assign({}, lead); delete body.id;
       await commit([['set', ref, body], logOp(lead.id, lead.nombre, 'Lead creado', lead.canal || '')]);
@@ -379,7 +437,7 @@ export function createApi({ fs, db, getEmail }) {
           proxAccion: str(r.proxAccion), reactivado: str(r.reactivado), asistencia: str(r.asistencia), cierre: str(r.cierre),
           llamadas: r.llamadas, whatsapps: r.whatsapps, emails: r.emails, ultIntento: str(r.ultIntento), intentosDia: r.intentosDia, ultResultado: str(r.ultResultado),
           intentos: (Number(r.llamadas) || 0) + (Number(r.whatsapps) || 0) + (Number(r.emails) || 0),
-          historial: notas ? '[' + stampDMY(new Date()) + '] Hoja: ' + notas : ''
+          historial: notas ? '[' + stampDMY(new Date()) + '] Hoja: ' + notas : '', cargado: dayKey(new Date())
         });
         const body = Object.assign({}, lead); delete body.id;
         ops.push(['set', ref, body], logOp(lead.id, nombre, 'Lead creado', 'Desde la hoja'));
@@ -439,6 +497,7 @@ export function createApi({ fs, db, getEmail }) {
         const d = {};
         FIELDS.forEach((k) => { d[k] = g(k); });
         d.etapa = normStage(d.etapa);
+        d.cargado = dayKey(new Date()); // día en que se carga, aunque el lead sea de hace semanas
         d.intentos = (d.historial.match(/\] [^:\n]+: (Llamada|WhatsApp|Email): /g) || []).length;
         ops.push(['set', doc(db, 'leads', id), d]);
         const nuevo = toLead(id, d); cache.set(id, nuevo); indexar(nuevo);
@@ -567,7 +626,7 @@ export function createApi({ fs, db, getEmail }) {
 
   // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
   let chain = Promise.resolve();
-  ['updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'reactivarLeads', 'updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });

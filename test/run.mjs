@@ -133,6 +133,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.deepStrictEqual([c.fecha, c.correo, c.origen, c.formulario, c.canal, c.etapa, c.telefono], ['12/14/2026 7:54am', 'cgp@gmail.com', 'Pagada', 'Formulario Octubre IBP opt', 'Correo electrónico', 'Nuevo', '17874754444']);
   assert.deepStrictEqual([ly.canal, ly.etiquetas, ly.fecha], ['Messenger', 'Intake,ad_id.52656507662877,messenger_ads', '10/10/2026 4:47pm']);
   assert.strictEqual(jm.etapa, 'Nuevo'); // «Registrado » con espacio al final
+  assert.deepStrictEqual([c.cargado, ly.cargado], [dayKey(new Date()), dayKey(new Date())]); // día de carga, aparte de la fecha del formulario (c.fecha)
   // volver a pegar lo mismo no duplica nada
   r = await api.importCsv(T); assert.deepStrictEqual([r.importados, r.actualizados], [0, 0]);
   // un lead que ya existe (mismo teléfono) recibe la fecha real y lo que le falta
@@ -147,4 +148,40 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const desp = (await api.getBootstrap()).leads;
   assert.ok(!desp.find((x) => x.id === c.id) && !desp.find((x) => x.id === ly.id) && desp.find((x) => x.id === jm.id));
   console.log('carga masiva y eliminar OK');
+}
+
+// --- reactivación: sin respuesta en 7 días (desde la carga, no desde la fecha del formulario) → sale del pipeline
+{
+  const hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d); };
+  const mk = async (nombre, fechaForm) => { const l = await api.createLead({ nombre }); fs.store.data.leads[l.id].fecha = fechaForm; return l; };
+  const viejoForm = await mk('React Form Vieja', '11/20/2026 9:00am'); // formulario de hace semanas pero cargado hoy: NO debe pasar
+  const sinResp = await mk('React Sin Respuesta', '12/10/2026 9:00am');
+  const conResp = await mk('React Con Respuesta', '12/10/2026 9:00am');
+  const agendado = await mk('React Agendado', '12/10/2026 9:00am');
+  const legado = await mk('React Legado', '12/10/2026 9:00am');
+  await api.updateLead(agendado.id, { etapa: 'Confirmación de cita' });
+  const L = fs.store.data.leads;
+  [sinResp, conResp, agendado].forEach((x) => { L[x.id].cargado = hace(8); });
+  L[conResp.id].ultRespuesta = hace(2); // respondió hace 2 días: reinicia el plazo
+  L[viejoForm.id].cargado = hace(3);
+  delete L[legado.id].cargado; // lead anterior a la regla: su plazo empieza hoy
+  const b = await api.getBootstrap();
+  const et = (id) => b.leads.find((x) => x.id === id).etapa;
+  assert.strictEqual(et(sinResp.id), 'Reactivación');
+  assert.deepStrictEqual([et(conResp.id), et(agendado.id), et(viejoForm.id), et(legado.id)], ['Nuevo', 'Confirmación de cita', 'Nuevo', 'Nuevo']);
+  assert.ok(b.movidos.includes(sinResp.id) && b.movidos.length >= 1);
+  assert.strictEqual(L[legado.id].cargado, dayKey(new Date()));
+  assert.match(L[sinResp.id].historial, /Sin respuesta en 7 días/);
+  assert.strictEqual(L[sinResp.id].reactivacionFecha, dayKey(new Date()));
+  // una respuesta por intento con resultado exitoso reinicia el plazo
+  await api.registrarIntento(conResp.id, 'Llamada', 'Contestó');
+  assert.strictEqual(L[conResp.id].ultRespuesta, dayKey(new Date()));
+  // el barrido no vuelve a mover a los que ya están ni repite
+  assert.strictEqual((await api.getBootstrap()).movidos.length, 0);
+  // reactivar: vuelve a Nuevo, queda marcado como reactivado y el plazo reinicia
+  const rr = await api.reactivarLeads([sinResp.id, viejoForm.id]); // el segundo no está en reactivación: se ignora
+  assert.deepStrictEqual([rr.reactivados, rr.ids[0]], [1, sinResp.id]);
+  assert.deepStrictEqual([L[sinResp.id].etapa, L[sinResp.id].reactivado, L[sinResp.id].reintegro, L[sinResp.id].reactivacionFecha], ['Nuevo', 'Sí', dayKey(new Date()), '']);
+  assert.strictEqual((await api.getBootstrap()).movidos.length, 0);
+  console.log('reactivación OK');
 }

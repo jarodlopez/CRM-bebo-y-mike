@@ -34,6 +34,7 @@
       <button data-v="pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>Pipeline</span></button>
       <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
       <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
+      <button data-v="react"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span></button>
     </div>
     <div class="grp">
       <button data-v="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
@@ -88,6 +89,8 @@
     <textarea id="repTxt" rows="26" placeholder="Pulsa «Generar» para crear el reporte…" style="width:100%;max-width:760px;padding:12px;border:1px solid var(--line);border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:13px"></textarea>
     <div class="user" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
   </section>
+
+  <section id="v-react" class="hide"><div id="reactBody"></div></section>
 
   <section id="v-inv" class="hide">
     <div class="filters">
@@ -164,17 +167,18 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 var LOADED=0;
 function load(){
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
-  ['guia','bandeja','dash','pipe','list','cola','rep','inv'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
     $('user').textContent=d.user;
     LOADED=Date.now();
     $('loading').classList.add('hide');
-    buildFilters();render();marcaCarga();badgeBandeja();
+    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=load});
 }
 function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
+function badgeReact(){var n=S.leads.filter(function(l){return l.etapa==='Reactivación'}).length,sp=document.querySelector('nav [data-v=react] span');if(sp)sp.textContent='Reactivación'+(n?' ('+n+')':'')}
 function badgeBandeja(){
   if(!window.bandejaLoad)return;
   window.bandejaLoad().then(function(b){
@@ -250,9 +254,9 @@ function filtered(ignoreStage){
 
 // ---------- vistas ----------
 function render(){
-  ['guia','bandeja','dash','pipe','list','cola','rep','inv'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
-  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else renderList();
+  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else renderList();
 }
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
 
@@ -296,7 +300,7 @@ function renderPipe(){
   S.stages.forEach(function(s){by[s]=[]});
   rows.forEach(function(l){(by[l.etapa]||(by[l.etapa]=[])).push(l)});
   var t=today();
-  $('kanban').innerHTML=S.stages.map(function(s){
+  $('kanban').innerHTML=S.stages.filter(function(s){return s!==REACT}).map(function(s){
     var arr=by[s].sort(function(a,b){return b._t-a._t}),show=arr.slice(0,40);
     return '<div class="col" data-stage="'+esc(s)+'"><h4><span>'+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
       show.map(function(l){return '<div class="k" draggable="true" data-id="'+l.id+'"><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+
@@ -315,7 +319,7 @@ $('kanban').addEventListener('drop',function(e){
 });
 $('kanban').addEventListener('click',function(e){var k=e.target.closest('.k');if(k)openLead(k.dataset.id)});
 
-var COLS=[['nombre','Nombre'],['fecha','Creado'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['vehiculo','Vehículo'],['asistencia','Asistencia'],['cierre','Cierre - Pago'],['proximo','Seguimiento']];
+var COLS=[['nombre','Nombre'],['fecha','Creado'],['cargado','Cargado'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['vehiculo','Vehículo'],['asistencia','Asistencia'],['cierre','Cierre - Pago'],['proximo','Seguimiento']];
 function renderList(){
   var rows=filtered(false),k=S.sort.k,d=S.sort.d;
   rows.sort(function(a,b){
@@ -326,7 +330,7 @@ function renderList(){
   var pages=Math.max(1,Math.ceil(rows.length/S.perPage));if(S.page>=pages)S.page=pages-1;
   var slice=rows.slice(S.page*S.perPage,(S.page+1)*S.perPage),t=today();
   $('tbl').innerHTML='<thead><tr><th><input type="checkbox" id="selAll"></th>'+COLS.map(function(c){return '<th data-sort="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.d>0?' ▲':' ▼'):'')+'</th>'}).join('')+'</tr></thead><tbody>'+
-   slice.map(function(l){return '<tr class="row" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(l.fecha)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
+   slice.map(function(l){return '<tr class="row" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
   $('pager').innerHTML='<span>'+rows.length+' leads</span><button class="btn s" id="pp"'+(S.page===0?' disabled':'')+'>←</button><span>Pág. '+(S.page+1)+' / '+pages+'</span><button class="btn s" id="pn"'+(S.page>=pages-1?' disabled':'')+'>→</button>';
   updBulk();
 }
@@ -392,7 +396,7 @@ function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
-  $('dSub').textContent=l.fecha+' · '+l.origen+' · '+l.canal;
+  $('dSub').textContent=l.fecha+' · '+l.origen+' · '+l.canal+(l.cargado?' · cargado '+l.cargado:'')+(l.ultRespuesta?' · respondió '+l.ultRespuesta:'');
   var tpl=lsGet('wa_tpl')||'Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
   var ph=digits(phone(l));
   var msg=encodeURIComponent(tpl.replace('{nombre}',(l.nombre||'').split(' ')[0]));
@@ -506,11 +510,47 @@ function loadCtl(force){
   S.ctlT=Date.now();
   run('getControl','','me').then(function(c){S.ctl=c;paintCtl()});
 }
+var REACT='Reactivación',DIAS_REACT=7;
+function diasDesde(k){if(!k)return '';var p=k.split('-'),t=today().split('-');return Math.round((new Date(+t[0],+t[1]-1,+t[2])-new Date(+p[0],+p[1]-1,+p[2]))/86400000)}
+function renderReact(){
+  var rows=S.leads.filter(function(l){return l.etapa===REACT}).sort(function(a,b){return String(b.reactivacionFecha).localeCompare(String(a.reactivacionFecha))});
+  var enRiesgo=S.leads.filter(function(l){
+    if(ACT.indexOf(l.etapa)<0)return false;
+    var b=[l.cargado,l.ultRespuesta,l.reintegro].filter(Boolean).sort().pop();return b&&diasDesde(b)>=DIAS_REACT-2;
+  }).length;
+  var h='<div class="cq-kpis"><div class="cq-kpi"><span class="cq-ico">'+svg('clock')+'</span><div><b>'+rows.length+'</b><span>En cola de reactivación</span></div></div>'+
+    '<div class="cq-kpi sx"><span class="cq-ico">'+svg('alert')+'</span><div><b>'+enRiesgo+'</b><span>Pasarán en 2 días o menos</span></div></div></div>'+
+    '<div class="cq-note">'+svg('flag')+'<span>Los leads en Nuevo, Por agendar o Por reagendar que no responden en '+DIAS_REACT+' días pasan aquí y salen del pipeline. El plazo cuenta desde el día en que se cargaron al CRM («Cargado»), no desde la fecha del formulario. Al reactivar un lead vuelve a Nuevo y el plazo empieza de nuevo.</span></div>'+
+    '<div class="filters"><button class="btn p" id="reactSel">Reactivar seleccionados</button><button class="btn" id="reactAll">Seleccionar todos</button><button class="btn" id="reactNone">Quitar selección</button></div>';
+  if(!rows.length){$('reactBody').innerHTML=h+'<div class="cq-empty">No hay leads en reactivación.</div>';return}
+  h+='<div class="tw"><table><thead><tr><th></th><th>Nombre</th><th>Teléfono</th><th>Formulario</th><th>Cargado</th><th>Pasó a reactivación</th><th>Intentos</th><th>Último resultado</th><th>Propietario</th><th></th></tr></thead><tbody>'+
+    rows.slice(0,300).map(function(l){return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(phone(l))+'</td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td>'+esc(l.reactivacionFecha)+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(l.ultResultado)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
+    (rows.length>300?'<div class="user">Se muestran 300 de '+rows.length+'.</div>':'');
+  $('reactBody').innerHTML=h;
+}
+S.rsel={};
+function reactivar(ids){
+  if(!ids.length){toast('Selecciona leads');return}
+  return run('reactivarLeads',ids).then(function(r){
+    var set={};r.ids.forEach(function(i){set[i]=1});
+    S.leads.forEach(function(l){if(set[l.id]){l.etapa=S.stages[0];l.reintegro=today();l.reactivado='Sí';l.reactivacionFecha=''}});
+    S.rsel={};S.ctlT=0;toast(r.reactivados+' lead'+(r.reactivados===1?'':'s')+' vuelve'+(r.reactivados===1?'':'n')+' al pipeline');render();
+  });
+}
+$('v-react').addEventListener('click',function(e){
+  var b=e.target.closest('button');
+  if(b&&b.dataset.reac){reactivar([b.dataset.reac]);return}
+  if(b&&b.id==='reactSel'){reactivar(Object.keys(S.rsel));return}
+  if(b&&b.id==='reactAll'){S.leads.forEach(function(l){if(l.etapa===REACT)S.rsel[l.id]=1});renderReact();return}
+  if(b&&b.id==='reactNone'){S.rsel={};renderReact();return}
+  if(e.target.classList.contains('rcb')){var id=e.target.closest('tr').dataset.id;if(e.target.checked)S.rsel[id]=1;else delete S.rsel[id];return}
+  var tr=e.target.closest('tr.row');if(tr&&!e.target.closest('button,input'))openLead(tr.dataset.id);
+});
 var ACT=['Nuevo','Por agendar','Por reagendar'];
 function paintCtl(){
   var el=$('ctl');if(!el)return;
   var c=S.ctl,mi=getMeta('int'),ma=getMeta('agm'),t=today(),mk=t.substring(0,7);
-  var open=S.leads.filter(function(l){return l.etapa!=='Ganado'&&l.etapa!=='Perdido'});
+  var open=S.leads.filter(function(l){return l.etapa!=='Ganado'&&l.etapa!=='Perdido'&&l.etapa!==REACT});
   var sinTocar=open.filter(function(l){return !(l.intentos>0)&&l.etapa===S.stages[0]});
   var sinTocarMes=sinTocar.filter(function(l){return ymd(new Date(l._t)).substring(0,7)===mk}).length;
   var pocos=open.filter(function(l){return l.intentos>0&&l.intentos<3&&ACT.indexOf(l.etapa)>-1}).length;
