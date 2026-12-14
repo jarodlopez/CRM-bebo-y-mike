@@ -351,24 +351,38 @@ export function createApi({ fs, db, getEmail }) {
      */
     async importDesdeHoja(rows) {
       await loadLeads();
-      const names = new Set(Array.from(cache.values()).map((l) => normName(l.nombre)));
+      const names = new Map(), visto = new Set(), STAGES_OK = new Set(CONFIG.STAGES);
+      cache.forEach((l) => { const k = normName(l.nombre); if (!names.has(k)) names.set(k, l); });
       const ops = [], ids = [];
       let importados = 0, actualizados = 0;
+      // MAPA: campo del lead <- columna de la hoja. En leads que ya existen solo se completa lo que el CRM tiene vacío.
+      const MAPA = { correo: 'correo', canal: 'canal', formulario: 'fuente', telefono: 'telefono', vehiculo: 'vehiculo', citaFecha: 'citaFecha',
+        proxAccion: 'proxAccion', reactivado: 'reactivado', proximo: 'proximo', ultimoContacto: 'ultimo', ultIntento: 'ultIntento', ultResultado: 'ultResultado', fecha: 'fecha' };
       (rows || []).forEach((r) => {
         const nombre = str(r.nombre).trim();
         if (!nombre) return;
-        const cur = r.id ? cache.get(String(r.id)) : null;
+        const cur = (r.id && cache.get(String(r.id))) || names.get(normName(nombre));
         if (cur) {
           const p = {};
-          ['asistencia', 'cierre'].forEach((k) => { const v = str(r[k]).trim(); if (v && v !== cur[k]) p[k] = v; });
+          ['asistencia', 'cierre'].forEach((k) => { const v = str(r[k]).trim(); if (v && v !== cur[k]) p[k] = v; }); // los llena el dealer en la hoja
+          Object.keys(MAPA).forEach((k) => { const v = str(r[MAPA[k]]).trim(); if (v && !str(cur[k]).trim()) p[k] = v; });
+          const vend = str(r.vendedor).trim();
+          if (vend && (!cur.propietario || cur.propietario === 'Unassigned')) p.propietario = vend;
+          const et = normStage(str(r.etapa));
+          if (et && et !== cur.etapa && (cur.etapa === 'Nuevo' || !cur.etapa) && STAGES_OK.has(et)) p.etapa = et;
+          ['llamadas', 'whatsapps', 'emails', 'intentosDia'].forEach((k) => { const v = Number(r[k]) || 0; if (v > (cur[k] || 0)) p[k] = v; });
+          const tot = (Number(r.llamadas) || 0) + (Number(r.whatsapps) || 0) + (Number(r.emails) || 0);
+          if (tot > (cur.intentos || 0)) p.intentos = tot;
+          const notas = str(r.notas).trim().replace(/\n/g, ' ');
+          if (notas && !str(cur.historial).includes(notas.substring(0, 60))) p.historial = (str(cur.historial) ? str(cur.historial) + '\n' : '') + '[' + stampDMY(new Date()) + '] Hoja: ' + notas;
           if (Object.keys(p).length) {
             ops.push(['update', doc(db, 'leads', cur.id), p]);
             cache.set(cur.id, Object.assign({}, cur, p)); actualizados++;
           }
           return;
         }
-        if (names.has(normName(nombre))) return; // ya existe en el CRM (con otro ID): la sincronización lo empareja por nombre
-        names.add(normName(nombre));
+        if (visto.has(normName(nombre))) return; // repetida dentro de la misma hoja
+        visto.add(normName(nombre));
         const ref = r.id ? doc(db, 'leads', String(r.id)) : doc(leadsCol());
         const notas = str(r.notas).trim().replace(/\n/g, ' ');
         const lead = toLead(ref.id, {

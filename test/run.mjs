@@ -97,6 +97,17 @@ assert.strictEqual(post.length, antes + 2);
 const d1 = post.find((x) => x.id === 'h1');
 assert.deepStrictEqual([d1.vehiculo, d1.asistencia, d1.cierre, d1.propietario, d1.etapa], ['RAV4', 'SI ✅', 'En proceso', 'Mike', 'Confirmación de cita']);
 assert.strictEqual(post.find((x) => x.id === a).cierre, 'SI ✅');
+// un lead que ya está en el CRM con solo nombre y teléfono recibe los detalles de la hoja (solo en lo que tiene vacío)
+const carla = post.find((x) => x.nombre.toLowerCase() === 'carla');
+const det = await api.importDesdeHoja([{ id: '', nombre: 'Carla', correo: 'carla@x.com', vehiculo: 'Corolla 2024', citaFecha: '2026-12-22T10:00', proxAccion: 'Confirmar cita', reactivado: 'Sí',
+  vendedor: 'Ricardo', etapa: 'Por agendar', llamadas: 2, whatsapps: 1, emails: 0, ultResultado: 'Llamada: Contestó', notas: 'Quiere SUV usada' }]);
+assert.strictEqual(det.actualizados, 1); assert.strictEqual(det.importados, 0);
+const c2 = (await api.getBootstrap()).leads.find((x) => x.id === carla.id);
+assert.deepStrictEqual([c2.correo, c2.vehiculo, c2.citaFecha, c2.proxAccion, c2.reactivado, c2.propietario, c2.etapa, c2.llamadas, c2.whatsapps, c2.intentos, c2.ultResultado],
+  ['c@x.com', 'Corolla 2024', '2026-12-22T10:00', 'Confirmar cita', 'Sí', 'Mike', 'Por agendar', 2, 1, 3, 'Llamada: Buzón de voz'] /* correo, dueño y último resultado ya existían: no se pisan */);
+assert.match(c2.historial, /Quiere SUV usada/);
+const det2 = await api.importDesdeHoja([{ id: '', nombre: 'Carla', correo: 'otro@x.com', vehiculo: 'Otro', notas: 'Quiere SUV usada' }]);
+assert.strictEqual(det2.actualizados, 0); // lo que el CRM ya tiene no se pisa
 console.log('traer de la hoja OK');
 
 // --- tabla FDL / Reporte Invicta
