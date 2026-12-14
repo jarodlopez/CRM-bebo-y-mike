@@ -88,6 +88,19 @@ try {
   ok((await pg.innerText('#sheetBtn')).startsWith('Hoja: al día'), 'envío automático a la hoja: ' + await pg.innerText('#sheetBtn'));
   await pg.click('nav [data-v=react]'); await pg.waitForSelector('#reactBody .cq-kpi');
   ok((await pg.innerText('#reactBody')).includes('En cola de reactivación'), 'vista Reactivación');
+  await pg.evaluate(() => { // leads de ejemplo en la cola de reactivación (solo en pantalla)
+    const base = { etapa: 'Reactivación', fecha: '12/01/2026 9:00am', cargado: '2026-12-02', reactivacionFecha: '2026-12-10', intentos: 2, propietario: 'Mike', _t: 0 };
+    S.leads.push(Object.assign({ id: 'rx1', nombre: 'Rx Cita', reactivacionMotivo: 'Cita', citaFecha: '2026-12-05T10:00', ultResultado: 'Llamada: Contestó', ultIntento: '2026-12-04' }, base),
+      Object.assign({ id: 'rx2', nombre: 'Rx Nada', reactivacionMotivo: 'No contacto', ultResultado: 'Llamada: Buzón de voz' }, base));
+    S.rf = { m: '', q: '' }; render();
+  });
+  await pg.click('nav [data-v=react]'); await pg.waitForSelector('#reactBody tr.row');
+  ok((await pg.locator('#reactBody tr.row').count()) === 2, 'cola de reactivación lista los leads con su leyenda');
+  await pg.selectOption('#rfM', 'Cita');
+  ok((await pg.locator('#reactBody tr.row').count()) === 1 && (await pg.innerText('#reactBody tr.row')).includes('Cita'), 'filtro por leyenda Cita');
+  await pg.fill('#rfQ', 'buz'); ok((await pg.locator('#reactBody tr.row').count()) === 0, 'búsqueda por última gestión');
+  await pg.fill('#rfQ', ''); await pg.selectOption('#rfM', '');
+  await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^rx/.test(l.id)); render(); });
   await pg.click('nav [data-v=pipe]'); await pg.waitForSelector('.col');
   ok(!(await pg.locator('.col h4').allInnerTexts()).some((t) => t.includes('Reactivación')), 'el pipeline no muestra la columna Reactivación');
   // pegar datos masivos y eliminar

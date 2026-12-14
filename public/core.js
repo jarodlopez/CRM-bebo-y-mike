@@ -42,7 +42,7 @@ const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado',
-  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
+  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
 const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
 const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
@@ -219,6 +219,13 @@ export function createApi({ fs, db, getEmail }) {
    * El plazo cuenta desde el día en que se cargaron al CRM (campo «cargado», separado de la fecha del formulario), la última respuesta o el último reintegro.
    * Los leads que no tienen «cargado» (anteriores a esta regla) lo reciben hoy: su plazo empieza hoy.
    */
+  /** Leyenda de la cola de reactivación: «Cita» (tuvo o tiene cita: fecha de cita, asistencia o por reagendar), «Contactado» (respondió alguna vez, sin avance) o «No contacto» (nunca respondió). */
+  function motivoReactivacion(l) {
+    if (str(l.citaFecha).trim() || str(l.asistencia).trim() || l.etapa === 'Por reagendar') return 'Cita';
+    const respondio = str(l.ultRespuesta).trim() || /^(Llamada|WhatsApp|Email): (Responde llamada|Pidió que lo llamen|Respondió|Contestó|Pidió agendar)/i.test(str(l.ultResultado)) ||
+      /: (Llamada|WhatsApp|Email): (Responde llamada|Pidió que lo llamen|Respondió|Contestó|Pidió agendar)/i.test(str(l.historial));
+    return respondio ? 'Contactado' : 'No contacto';
+  }
   async function barridoReactivacion() {
     const hoy = dayKey(new Date()), ops = [], movidos = [];
     const activas = [CONFIG.STAGES[0], 'Por agendar', 'Por reagendar'];
@@ -233,9 +240,10 @@ export function createApi({ fs, db, getEmail }) {
       const base = [l.cargado, l.ultRespuesta, l.reintegro].map(fecha).filter(Boolean).sort().pop();
       if (diasEntre(base, hoy) < CONFIG.DIAS_SIN_RESPUESTA) return;
       const line = '[' + stampDMY(new Date()) + '] sistema: Sin respuesta en ' + CONFIG.DIAS_SIN_RESPUESTA + ' días: pasa a Reactivación';
-      const p = { etapa: CONFIG.STAGE_REACT, reactivacionFecha: hoy, historial: prepend(l.historial, line) };
+      const motivo = motivoReactivacion(l);
+      const p = { etapa: CONFIG.STAGE_REACT, reactivacionFecha: hoy, reactivacionMotivo: motivo, historial: prepend(l.historial, line.replace('pasa a Reactivación', 'pasa a Reactivación (' + motivo + ')')) };
       ops.push(['update', doc(db, 'leads', l.id), p],
-        ['set', doc(logCol()), { ts: nextTs(), day: hoy, user: 'sistema', id: String(l.id), lead: str(l.nombre), action: 'Reactivación', detail: l.etapa + ' → ' + CONFIG.STAGE_REACT }]);
+        ['set', doc(logCol()), { ts: nextTs(), day: hoy, user: 'sistema', id: String(l.id), lead: str(l.nombre), action: 'Reactivación', detail: l.etapa + ' → ' + CONFIG.STAGE_REACT + ' (' + motivo + ')' }]);
       cache.set(l.id, Object.assign({}, l, p));
       movidos.push(l.id);
     });
@@ -263,7 +271,7 @@ export function createApi({ fs, db, getEmail }) {
       Array.from(new Set((ids || []).map(String))).forEach((id) => {
         const before = cache.get(id);
         if (!before || before.etapa !== CONFIG.STAGE_REACT) return;
-        const p = { etapa: CONFIG.STAGES[0], reintegro: hoy, reactivado: 'Sí', reactivacionFecha: '' };
+        const p = { etapa: CONFIG.STAGES[0], reintegro: hoy, reactivado: 'Sí', reactivacionFecha: '', reactivacionMotivo: '' };
         const after = Object.assign({}, before, p);
         ops.push(['update', doc(db, 'leads', id), p]);
         changeOps(before, after, { etapa: p.etapa, reactivado: p.reactivado }).forEach((o) => ops.push(o));

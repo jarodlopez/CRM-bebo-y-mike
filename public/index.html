@@ -512,19 +512,32 @@ function loadCtl(force){
 }
 var REACT='Reactivación',DIAS_REACT=7;
 function diasDesde(k){if(!k)return '';var p=k.split('-'),t=today().split('-');return Math.round((new Date(+t[0],+t[1]-1,+t[2])-new Date(+p[0],+p[1]-1,+p[2]))/86400000)}
+function motivoDe(l){
+  if(l.reactivacionMotivo)return l.reactivacionMotivo;
+  if(l.citaFecha||l.asistencia)return 'Cita';
+  return (l.ultRespuesta||/(Responde llamada|Respondió|Contestó|Pidió agendar|Pidió que lo llamen)/i.test(String(l.ultResultado)))?'Contactado':'No contacto';
+}
+var MOT_CLS={'Cita':'st3','Contactado':'st1','No contacto':'st6'};
 function renderReact(){
-  var rows=S.leads.filter(function(l){return l.etapa===REACT}).sort(function(a,b){return String(b.reactivacionFecha).localeCompare(String(a.reactivacionFecha))});
+  var todos=S.leads.filter(function(l){return l.etapa===REACT}),cnt={'Cita':0,'Contactado':0,'No contacto':0};
+  todos.forEach(function(l){cnt[motivoDe(l)]++});
+  var f=S.rf=S.rf||{m:'',q:''},q=f.q.toLowerCase();
+  var rows=todos.filter(function(l){return (!f.m||motivoDe(l)===f.m)&&(!q||[l.nombre,l.telefono,l.whatsapp,l.correo,l.ultResultado].join(' ').toLowerCase().indexOf(q)>=0)})
+    .sort(function(a,b){return String(b.reactivacionFecha).localeCompare(String(a.reactivacionFecha))});
   var enRiesgo=S.leads.filter(function(l){
     if(ACT.indexOf(l.etapa)<0)return false;
     var b=[l.cargado,l.ultRespuesta,l.reintegro].filter(Boolean).sort().pop();return b&&diasDesde(b)>=DIAS_REACT-2;
   }).length;
-  var h='<div class="cq-kpis"><div class="cq-kpi"><span class="cq-ico">'+svg('clock')+'</span><div><b>'+rows.length+'</b><span>En cola de reactivación</span></div></div>'+
+  var kp=function(ico,n,t,cls,m){return '<div class="cq-kpi '+(cls||'')+'" data-m="'+esc(m||'')+'" style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+t+'</span></div></div>'};
+  var h='<div class="cq-kpis">'+kp('clock',todos.length,'En cola de reactivación','','')+kp('flag',cnt['Cita'],'Tuvieron cita','ex','Cita')+kp('ban',cnt['No contacto'],'No contacto','cp','No contacto')+kp('phone',cnt['Contactado'],'Contactados sin avance','sx','Contactado')+
     '<div class="cq-kpi sx"><span class="cq-ico">'+svg('alert')+'</span><div><b>'+enRiesgo+'</b><span>Pasarán en 2 días o menos</span></div></div></div>'+
-    '<div class="cq-note">'+svg('flag')+'<span>Los leads en Nuevo, Por agendar o Por reagendar que no responden en '+DIAS_REACT+' días pasan aquí y salen del pipeline. El plazo cuenta desde el día en que se cargaron al CRM («Cargado»), no desde la fecha del formulario. Al reactivar un lead vuelve a Nuevo y el plazo empieza de nuevo.</span></div>'+
-    '<div class="filters"><button class="btn p" id="reactSel">Reactivar seleccionados</button><button class="btn" id="reactAll">Seleccionar todos</button><button class="btn" id="reactNone">Quitar selección</button></div>';
-  if(!rows.length){$('reactBody').innerHTML=h+'<div class="cq-empty">No hay leads en reactivación.</div>';return}
-  h+='<div class="tw"><table><thead><tr><th></th><th>Nombre</th><th>Teléfono</th><th>Formulario</th><th>Cargado</th><th>Pasó a reactivación</th><th>Intentos</th><th>Último resultado</th><th>Propietario</th><th></th></tr></thead><tbody>'+
-    rows.slice(0,300).map(function(l){return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(phone(l))+'</td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td>'+esc(l.reactivacionFecha)+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(l.ultResultado)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
+    '<div class="cq-note">'+svg('flag')+'<span>Los leads en Nuevo, Por agendar o Por reagendar que no responden en '+DIAS_REACT+' días pasan aquí y salen del pipeline. El plazo cuenta desde el día en que se cargaron al CRM («Cargado»), no desde la fecha del formulario. Cada lead lleva su leyenda: <b>Cita</b> (tuvo cita), <b>Contactado</b> (respondió pero no avanzó) o <b>No contacto</b> (nunca respondió). Al reactivar un lead vuelve a Nuevo y el plazo empieza de nuevo.</span></div>'+
+    '<div class="filters"><input type="search" id="rfQ" placeholder="Buscar nombre, teléfono, última gestión…" value="'+esc(f.q)+'">'+
+    '<select id="rfM"><option value="">Leyenda: todas</option>'+['Cita','No contacto','Contactado'].map(function(m){return '<option'+(f.m===m?' selected':'')+' value="'+m+'">'+m+' ('+cnt[m]+')</option>'}).join('')+'</select>'+
+    '<button class="btn p" id="reactSel">Reactivar seleccionados</button><button class="btn" id="reactAll">Seleccionar los de la lista</button><button class="btn" id="reactNone">Quitar selección</button></div>';
+  if(!rows.length){$('reactBody').innerHTML=h+'<div class="cq-empty">No hay leads en reactivación con ese filtro.</div>';return}
+  h+='<div class="tw"><table><thead><tr><th></th><th>Nombre</th><th>Leyenda</th><th>Última gestión</th><th>Teléfono</th><th>Formulario</th><th>Cargado</th><th>Pasó a reactivación</th><th>Intentos</th><th>Propietario</th><th></th></tr></thead><tbody>'+
+    rows.slice(0,300).map(function(l){var m=motivoDe(l);return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td><span class="chip '+MOT_CLS[m]+'">'+m+'</span></td><td>'+esc(l.ultResultado||'Sin gestión')+(l.ultIntento?'<br><small class="user">'+esc(l.ultIntento)+'</small>':'')+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td>'+esc(l.reactivacionFecha)+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
     (rows.length>300?'<div class="user">Se muestran 300 de '+rows.length+'.</div>':'');
   $('reactBody').innerHTML=h;
 }
@@ -537,11 +550,14 @@ function reactivar(ids){
     S.rsel={};S.ctlT=0;toast(r.reactivados+' lead'+(r.reactivados===1?'':'s')+' vuelve'+(r.reactivados===1?'':'n')+' al pipeline');render();
   });
 }
+$('v-react').addEventListener('change',function(e){if(e.target.id==='rfM'){S.rf.m=e.target.value;renderReact()}});
+$('v-react').addEventListener('input',function(e){if(e.target.id==='rfQ'){S.rf.q=e.target.value;var p=e.target.selectionStart;renderReact();var n=$('rfQ');n.focus();n.setSelectionRange(p,p)}});
 $('v-react').addEventListener('click',function(e){
   var b=e.target.closest('button');
   if(b&&b.dataset.reac){reactivar([b.dataset.reac]);return}
   if(b&&b.id==='reactSel'){reactivar(Object.keys(S.rsel));return}
-  if(b&&b.id==='reactAll'){S.leads.forEach(function(l){if(l.etapa===REACT)S.rsel[l.id]=1});renderReact();return}
+  if(b&&b.id==='reactAll'){document.querySelectorAll('#reactBody tr.row').forEach(function(r){S.rsel[r.dataset.id]=1});renderReact();return}
+  var kk=e.target.closest('.cq-kpi[data-m]');if(kk){S.rf=S.rf||{m:'',q:''};S.rf.m=kk.dataset.m;renderReact();return}
   if(b&&b.id==='reactNone'){S.rsel={};renderReact();return}
   if(e.target.classList.contains('rcb')){var id=e.target.closest('tr').dataset.id;if(e.target.checked)S.rsel[id]=1;else delete S.rsel[id];return}
   var tr=e.target.closest('tr.row');if(tr&&!e.target.closest('button,input'))openLead(tr.dataset.id);

@@ -185,3 +185,20 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.strictEqual((await api.getBootstrap()).movidos.length, 0);
   console.log('reactivación OK');
 }
+
+// --- leyenda de la cola de reactivación: Cita / Contactado / No contacto
+{
+  const hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d); };
+  const mk = async (nombre, campos) => { const l = await api.createLead({ nombre }); Object.assign(fs.store.data.leads[l.id], { cargado: hace(9) }, campos); return l; };
+  const conCita = await mk('Leyenda Cita', { citaFecha: '2026-12-02T10:00' });
+  const reag = await mk('Leyenda Por Reagendar', { etapa: 'Por reagendar' });
+  const resp = await mk('Leyenda Contactado', { ultRespuesta: hace(8), ultResultado: 'Llamada: Contestó' });
+  const nada = await mk('Leyenda No Contacto', { ultResultado: 'Llamada: Buzón de voz' });
+  await api.getBootstrap();
+  const L = fs.store.data.leads;
+  assert.deepStrictEqual([conCita, reag, resp, nada].map((x) => [L[x.id].etapa, L[x.id].reactivacionMotivo]),
+    [['Reactivación', 'Cita'], ['Reactivación', 'Cita'], ['Reactivación', 'Contactado'], ['Reactivación', 'No contacto']]);
+  assert.match(L[nada.id].historial, /\(No contacto\)/);
+  await api.reactivarLeads([nada.id]); assert.strictEqual(L[nada.id].reactivacionMotivo, '');
+  console.log('leyenda de reactivación OK');
+}
