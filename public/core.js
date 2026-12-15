@@ -896,10 +896,10 @@ export function createApi({ fs, db, getEmail }) {
       'Buenas tardes, equipo. Comparto el resumen de la gestión realizada durante el día:', '',
       '📊 *Gestión del día*',
       '- Leads nuevos recibidos: ' + nuevos,
-      '- Leads contactados: ' + Object.keys(contactados).length + ' (nuevos del mes: ' + Object.keys(contactados).filter(esNuevoMes).length + ' · reactivación: ' + Object.keys(contactados).filter((id) => !esNuevoMes(id)).length + ')',
-      '- Sin respuesta: ' + sinResp,
-      '- En seguimiento: ' + enSeg,
-      '- Leads reactivados: ' + reactiv, '',
+      '- Leads trabajados: ' + Object.keys(contactados).length + ' (nuevos del mes: ' + Object.keys(contactados).filter(esNuevoMes).length + ' · reactivación: ' + Object.keys(contactados).filter((id) => !esNuevoMes(id)).length + ')',
+      '- Respondieron: ' + (Object.keys(contactados).length - sinResp) + ' · Sin respuesta: ' + sinResp,
+      '- Gestiones: ' + Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'Llamada').length, 0) + ' llamadas · ' +
+        Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'WhatsApp').length, 0) + ' WhatsApp', '',
       '🚗 *AGENDAMIENTOS DEL DÍA*', ''];
     if (!vivo.length) out.push('No se generaron agendamientos en el día de hoy.', '');
     else {
@@ -937,29 +937,29 @@ export function createApi({ fs, db, getEmail }) {
       citasMan.forEach((l) => out.push('- ' + hAmPm(l) + ' – ' + l.nombre + ' · ' + vend(l) + ' · ' + (exitoDe(l.id) ? 'Confirmó hoy ✔' : (intentos[l.id] || []).length ? 'Se intentó confirmar, sin respuesta' : 'Pendiente de confirmar')));
       out.push('');
     }
-    // leads que todavía no se logran contactar (activos, sin ninguna respuesta)
-    if (day === dayKey(new Date())) {
-      const cola = (await api.getCola()).items.filter((i) => ['Nuevo', 'Por agendar'].indexOf(i.etapa) !== -1 && !(leadById.get(i.id) || {}).ultRespuesta && i.grupo !== 'exito');
-      const sinIntento = cola.filter((i) => !i.hoy), intentados = cola.filter((i) => i.hoy);
-      out.push('📵 *LEADS NO CONTACTADOS*', '', '- Sin ningún intento hoy: ' + sinIntento.length, '- Intentados hoy, sin respuesta: ' + intentados.length, '');
-      const fila = (i) => '- ' + i.nombre + ' · día ' + i.dia + (i.atraso > 0 ? ' · ⚠️ atrasado ' + i.atraso + (i.atraso === 1 ? ' día' : ' días') : '') + (i.detalle ? ' · hoy: ' + i.detalle : '') + ' · ' + (i.paso || 'Sin tarea');
-      if (sinIntento.length) { out.push('Por contactar mañana primero:'); sinIntento.sort((a, b) => b.atraso - a.atraso || b.dia - a.dia).slice(0, 15).forEach((i) => out.push(fila(i))); if (sinIntento.length > 15) out.push('… y ' + (sinIntento.length - 15) + ' más'); out.push(''); }
-      if (intentados.length) { out.push('Siguen sin responder:'); intentados.slice(0, 15).forEach((i) => out.push(fila(i))); if (intentados.length > 15) out.push('… y ' + (intentados.length - 15) + ' más'); out.push(''); }
-    }
-    const pend = orden.filter((id) => {
-      const l = leadById.get(id);
-      if (!l || agend[id] || l.etapa === 'Ganado' || l.etapa === 'Perdido') return false;
-      return (intentos[id] && intentos[id].length) || l.proximo || l.proxAccion;
+    // leads trabajados hoy: quién respondió y por qué canal; los que no, agrupados por canal
+    const canalDe = (id) => {
+      const c = {}; (intentos[id] || []).forEach((a) => { c[a.canal] = 1; });
+      const t = []; if (c.Llamada) t.push('llamada'); if (c.WhatsApp) t.push('WhatsApp'); if (c.Email) t.push('email');
+      return t.join(' + ');
+    };
+    const marca = (id) => (esNuevoMes(id) ? '' : ' (reactivación)');
+    const trab = Object.keys(contactados).filter((id) => !agend[id] || !leadById.get(id));
+    const conExito = trab.filter(exitoDe), sinExito = trab.filter((id) => !exitoDe(id));
+    out.push('✅ *LEADS QUE RESPONDIERON* (' + conExito.length + ')', '');
+    if (!conExito.length) out.push('Ninguno hoy.');
+    conExito.forEach((id) => {
+      const l = leadById.get(id), ex = (intentos[id] || []).filter((a) => EFECTIVO.test(a.res)).map((a) => a.canal.toLowerCase().replace('whatsapp', 'WhatsApp'));
+      out.push('- ' + (l ? l.nombre : id) + marca(id) + ' · ' + canalDe(id) + (ex.length ? ' · respondió por ' + ex.filter((v, i) => ex.indexOf(v) === i).join(' y ') : '') +
+        (l && l.proxAccion ? ' · próximo: ' + l.proxAccion + (l.proximo ? ' (' + dmy(l.proximo) + ')' : '') : l && l.proximo ? ' · seguimiento: ' + dmy(l.proximo) : ''));
     });
-    out.push('📌 *Seguimientos pendientes*');
-    if (!pend.length) out.push('- Sin seguimientos pendientes registrados.');
-    pend.slice(0, 25).forEach((id) => {
-      const l = leadById.get(id), arr = intentos[id] || [];
-      out.push('- Nombre del prospecto: ' + l.nombre);
-      if (arr.length) out.push('  Gestión de hoy: ' + detalleIntentos(arr), '  Resultado: ' + (exitoDe(id) ? 'Con éxito' : 'Sin éxito'));
-      out.push('  Próxima acción: ' + (l.proxAccion || VACIO), '  Fecha de seguimiento: ' + (l.proximo ? dmy(l.proximo) : VACIO), '');
-    });
-    if (pend.length > 25) out.push('… y ' + (pend.length - 25) + ' más', '');
+    out.push('');
+    out.push('📵 *SIN RESPUESTA* (' + sinExito.length + ')', '');
+    const grupos = {};
+    sinExito.forEach((id) => { const k = canalDe(id) || 'otro'; (grupos[k] = grupos[k] || []).push((leadById.get(id) ? leadById.get(id).nombre : id) + (esNuevoMes(id) ? '' : ' (R)')); });
+    Object.keys(grupos).forEach((k) => out.push('- ' + k.charAt(0).toUpperCase() + k.slice(1) + ' (' + grupos[k].length + '): ' + grupos[k].join(', ')));
+    if (!sinExito.length) out.push('Ninguno.');
+    out.push('');
     out.push('', '📈 *Resultados*', '- Total de citas agendadas: ' + vivo.length, '- Ventas concretadas: ' + Object.keys(ventas).length, '',
       'Total de contactos gestionados: ' + orden.length, '', 'Quedo atento a cualquier comentario. ¡Gracias por el apoyo!');
     return out.join('\n').replace(/\n{3,}/g, '\n\n');

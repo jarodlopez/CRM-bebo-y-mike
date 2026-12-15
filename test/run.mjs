@@ -53,11 +53,10 @@ assert.strictEqual(ctl.hoy.intentos, 3); assert.strictEqual(ctl.hoy.contactados,
 ctl = await api.getControl('', 'all');
 assert.strictEqual(ctl.hoy.intentos, 4); assert.strictEqual(ctl.hoy.contactados, 2); assert.strictEqual(ctl.hoy.leads, 3);
 const rep = await api.getReport('cierre', undefined, { usuario: 'all' });
-assert.ok(rep.includes('CIERRE DE GESTIÓN | JAROD') && rep.includes('Leads contactados: 3') && rep.includes('Sin respuesta: 1'), rep);
+assert.ok(rep.includes('CIERRE DE GESTIÓN | JAROD') && rep.includes('Leads trabajados: 3') && rep.includes('Sin respuesta: 1'), rep);
 assert.ok(rep.includes('AGENDAMIENTOS DEL DÍA') && rep.includes('Nombre: Ana "La Jefa" Pérez') && rep.includes('Total de citas agendadas: 1'), rep);
 assert.ok(rep.includes('Total de contactos gestionados: 3') && rep.includes('Ventas concretadas: 0'), rep);
-assert.ok(rep.includes('Nombre del prospecto: Carla') && rep.includes('Fecha de seguimiento: 01-01-2099'), rep); // Carla quedó con seguimiento
-assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('LEADS NO CONTACTADOS') && rep.includes('Sin ningún intento hoy:'), rep);
+assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RESPUESTA') && rep.includes('LEADS QUE RESPONDIERON'), rep);
 {
   const h = dayKey(new Date()), m = new Date(); m.setDate(m.getDate() + 1);
   const c1 = await api.createLead({ nombre: 'Cita Hoy Uno', whatsapp: '505111' }), c2 = await api.createLead({ nombre: 'Cita Mañana Dos', whatsapp: '505222' });
