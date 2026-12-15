@@ -416,8 +416,8 @@ function showRes(tipo){
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
-var WA_DEF='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
-var WA_D3='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días te escribí por la información que solicitaste y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
+var WA_DEF='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información sobre nuestras guaguas Mitsubishi. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
+var WA_D3='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días te escribí por la información de nuestras guaguas Mitsubishi y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
 var WA_E={
  'Por agendar':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
  'Por reagendar':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
@@ -425,7 +425,7 @@ var WA_E={
  'En proceso de documentos':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
  'Ganado':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
  'Perdido':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
- 'Reactivación':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días dejaste tus datos para recibir información y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
+ 'Reactivación':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días dejaste tus datos para recibir información sobre nuestras guaguas Mitsubishi y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
 };
 var CALL_E={
  'Nuevo':'Hola, ¿hablo con {nombre}? Soy {asesor} de {cliente}. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
