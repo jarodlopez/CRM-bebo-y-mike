@@ -56,6 +56,12 @@ try {
     await pg.setViewportSize({ width: 420, height: 900 }); }
 
   await pg.click('[data-go=cola]'); await pg.waitForSelector('.qr');
+  ok((await pg.locator('#colaFilters [data-ct]').count()) === 3, 'cola: filtros Todos / Leads nuevos del mes / Reactivación');
+  const totQ = await pg.locator('.qr').count();
+  await pg.click('#colaFilters [data-ct=reactivacion]'); await pg.waitForTimeout(400);
+  const reQ = await pg.locator('.qr').count(); await pg.click('#colaFilters [data-ct=nuevo]'); await pg.waitForTimeout(400);
+  const nuQ = await pg.locator('.qr').count(); await pg.click('#colaFilters [data-ct=""]'); await pg.waitForSelector('.qr');
+  ok(reQ + nuQ === totQ && (await pg.locator('.qr').count()) === totQ, 'cola: nuevos (' + nuQ + ') + reactivación (' + reQ + ') = ' + totQ);
   ok((await pg.locator('.qr b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
   ok((await pg.locator('.qr b').first().innerText()) === 'Ana Pérez', 'la cola va por fecha de creación (la más reciente primero)');
   ok((await pg.locator('.qr .cq-c').first().innerText()).includes('12/08/2026'), 'la cola muestra la fecha de creación');
@@ -155,7 +161,7 @@ try {
   ok(true, 'eliminar desde el panel del lead');
   await pg.click('nav [data-v=cli]'); await pg.waitForSelector('.cl-k');
   ok((await pg.locator('.cl-k').count()) === 6, 'vista clienta: 6 indicadores');
-  const cb = await pg.textContent('#cliBody'); ok(cb.includes('Del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');
+  const cb = await pg.textContent('#cliBody'); ok(cb.includes('del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');
   await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
   await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
   if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 420, height: 900 }); }

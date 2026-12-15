@@ -258,10 +258,20 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   // los 3 leads se crearon en 2020 pero se cargaron hoy: cuentan como recibidos hoy (no como del 2020)
   const old = await a3.getResumenCliente('2020-01-05', '2020-01-05'); assert.strictEqual(old.embudo[0].n, 0);
   const rc = await a3.getResumenCliente(hoy, hoy);
-  assert.deepStrictEqual(rc.embudo.map((x) => x.n), [3, 1, 1, 1, 1]); // contactados 1 (respondió por WhatsApp)
-  assert.deepStrictEqual(rc.recibidos, { total: 3, creados: 0, anteriores: 3 });
-  assert.strictEqual(rc.canales[0].canal, 'Facebook'); assert.strictEqual(rc.canales[0].leads, 2);
-  assert.strictEqual(rc.dias.length, 1); assert.strictEqual(rc.dias[0].leads, 3);
+  // creados en 2020 y cargados hoy: no son leads nuevos del mes, se trabajan como Reactivación
+  assert.deepStrictEqual(rc.embudo.map((x) => x.n), [0, 0, 0, 0, 0]);
+  assert.deepStrictEqual(rc.reactivacion.embudo.map((x) => x.n), [3, 1, 1, 1, 1]); // contactados 1 (respondió por WhatsApp)
+  assert.deepStrictEqual(rc.recibidos, { total: 3, nuevos: 0, reactivacion: 3 });
+  assert.strictEqual(rc.dias.length, 1); assert.deepStrictEqual([rc.dias[0].leads, rc.dias[0].react], [0, 3]);
+  // un lead creado hoy sí es nuevo del mes: va al embudo principal y a los canales
+  const nuevoHoy = await a3.createLead({ nombre: 'Rita Nueva', whatsapp: '5059', canal: 'Facebook' });
+  const rc2 = await a3.getResumenCliente(hoy, hoy);
+  assert.deepStrictEqual(rc2.embudo.map((x) => x.n).slice(0, 2), [1, 0]); assert.deepStrictEqual(rc2.recibidos, { total: 4, nuevos: 1, reactivacion: 3 });
+  assert.strictEqual(rc2.canales[0].canal, 'Facebook'); assert.strictEqual(rc2.canales[0].leads, 1); assert.deepStrictEqual([rc2.dias[0].leads, rc2.dias[0].react], [1, 3]);
+  // en la cola, el nuevo del mes va antes que los de meses anteriores
+  const colaT = await a3.getCola(); assert.strictEqual(colaT.items[0].id, nuevoHoy.id); assert.strictEqual(colaT.items[0].tipo, 'nuevo'); assert.strictEqual(colaT.items[1].tipo, 'reactivacion');
+  assert.deepStrictEqual(colaT.tipos, { nuevo: 1, reactivacion: 2 }); // Rita A ya está en cita: no entra a la cola
+  await a3.deleteLeads([nuevoHoy.id]);
   assert.ok(rc.actividad.whatsapp >= 1);
   assert.ok(rc.comentarios.some((c) => /Hilux/.test(c.texto)) && rc.comentarios.some((c) => /cuota/.test(c.texto)), JSON.stringify(rc.comentarios));
   assert.ok(rc.citas.some((c) => c.lead === 'Rita A'));

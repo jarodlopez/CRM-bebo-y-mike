@@ -662,6 +662,7 @@ export function createApi({ fs, db, getEmail }) {
           });
           pasos.push({ dia: m.dia, hecho });
         });
+        const fk = fechaToKey(l.fecha), nuevoMes = !fk || fk.substring(0, 7) === hoy.substring(0, 7); // registrado este mes = nuevo; antes = reactivación del mes
         const vencido = !!l.proximo && l.proximo <= hoy, futuro = !!l.proximo && l.proximo > hoy;
         let toca = !!sig && sig.desdeDia <= hoy && !futuro;
         const atraso = toca ? diasEntre(sig.desdeDia, hoy) : 0;
@@ -670,14 +671,14 @@ export function createApi({ fs, db, getEmail }) {
         if (!toca) paso = futuro ? 'Contacto programado para ' + l.proximo : sig ? 'Próximo: día ' + sig.m.dia + ' (' + sig.desdeDia + ')' : 'Cadencia completa';
         const grupo = exito ? 'exito' : toca ? (delHoy.length ? 'sinexito' : 'pendiente') : delHoy.length ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-          proximo: l.proximo, proxAccion: l.proxAccion, vencido, hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
+          proximo: l.proximo, proxAccion: l.proxAccion, vencido, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
           sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy) };
       });
-      // primero seguimientos vencidos, luego lo atrasado de días anteriores, luego por fecha de creación (la más reciente arriba), no por la de carga
-      items.sort((a, b) => (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || (a.atraso > 0 ? 0 : 1) - (b.atraso > 0 ? 0 : 1) || b.atraso - a.atraso || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
-      const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0, aldia: 0 };
-      items.forEach((i) => { cuenta[i.grupo]++; });
-      return { fecha: hoy, cuenta, items, cadencia: CONFIG.CADENCIA };
+      // primero seguimientos vencidos, luego los leads NUEVOS del mes (prioridad), después lo atrasado de días anteriores y por fecha de creación (la más reciente arriba)
+      items.sort((a, b) => (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || (a.tipo === 'nuevo' ? 0 : 1) - (b.tipo === 'nuevo' ? 0 : 1) || (a.atraso > 0 ? 0 : 1) - (b.atraso > 0 ? 0 : 1) || b.atraso - a.atraso || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
+      const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0, aldia: 0 }, tipos = { nuevo: 0, reactivacion: 0 };
+      items.forEach((i) => { cuenta[i.grupo]++; if (i.grupo === 'pendiente' || i.grupo === 'sinexito') tipos[i.tipo]++; });
+      return { fecha: hoy, cuenta, tipos, items, cadencia: CONFIG.CADENCIA };
     },
 
     /**
@@ -693,27 +694,31 @@ export function createApi({ fs, db, getEmail }) {
       // «Recibido» = el día en que el lead entró al CRM (se lo entregaron al equipo), aunque se haya creado semanas antes; sin ese dato se usa la fecha de creación
       const entrada = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
       const cohorte = leadsAll.filter((l) => { const k = entrada(l); return k && k >= desde && k <= hasta; });
-      const creadosEnPeriodo = cohorte.filter((l) => { const k = fechaToKey(l.fecha); return k && k >= desde && k <= hasta; }).length;
+      // «Nuevo» = registrado el mismo mes en que entró al equipo; si se registró en un mes anterior se trabaja como Reactivación (igual que en la hoja)
+      const esNuevo = (l) => { const f = fechaToKey(l.fecha), e = entrada(l); return !f || !e || f.substring(0, 7) === e.substring(0, 7); };
+      const cohN = cohorte.filter(esNuevo), cohR = cohorte.filter((l) => !esNuevo(l));
       const si = (v) => /^s[ií]/i.test(str(v).trim());
       const contactado = (l) => !!l.ultRespuesta || /(Responde llamada|Contestó|Respondió|Pidió agendar)/i.test(l.historial);
       const conCita = (l) => AGENDADAS.indexOf(l.etapa) !== -1 || !!str(l.citaFecha).trim() || !!str(l.asistencia).trim();
-      const embudo = [
-        { k: 'leads', label: 'Leads recibidos', n: cohorte.length },
-        { k: 'contactados', label: 'Contactados', n: cohorte.filter(contactado).length },
-        { k: 'citas', label: 'Con cita agendada', n: cohorte.filter(conCita).length },
-        { k: 'asistieron', label: 'Asistieron a la cita', n: cohorte.filter((l) => si(l.asistencia)).length },
-        { k: 'cierres', label: 'Cierres', n: cohorte.filter((l) => si(l.cierre)).length }
+      const mkEmbudo = (arr, label) => [
+        { k: 'leads', label: label, n: arr.length },
+        { k: 'contactados', label: 'Contactados', n: arr.filter(contactado).length },
+        { k: 'citas', label: 'Con cita agendada', n: arr.filter(conCita).length },
+        { k: 'asistieron', label: 'Asistieron a la cita', n: arr.filter((l) => si(l.asistencia)).length },
+        { k: 'cierres', label: 'Cierres', n: arr.filter((l) => si(l.cierre)).length }
       ];
+      const embudo = mkEmbudo(cohN, 'Leads nuevos'), embudoReact = mkEmbudo(cohR, 'Leads en reactivación');
       const agg = newAgg(); logs.forEach((x) => addAgg(agg, x));
       const act = finAgg(agg);
       // por día
       const dias = [], idx = {};
-      for (let k = desde, n = 0; k <= hasta && n < 62; k = addDays(k, 1), n++) { idx[k] = { day: k, leads: 0, gestiones: 0 }; dias.push(idx[k]); }
-      cohorte.forEach((l) => { const d = idx[entrada(l)]; if (d) d.leads++; });
+      for (let k = desde, n = 0; k <= hasta && n < 62; k = addDays(k, 1), n++) { idx[k] = { day: k, leads: 0, react: 0, gestiones: 0 }; dias.push(idx[k]); }
+      cohN.forEach((l) => { const d = idx[entrada(l)]; if (d) d.leads++; });
+      cohR.forEach((l) => { const d = idx[entrada(l)]; if (d) d.react++; });
       logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && idx[x.day]) idx[x.day].gestiones++; });
       // por canal
       const can = {};
-      cohorte.forEach((l) => { const c = str(l.canal).trim() || 'Sin canal'; const o = can[c] = can[c] || { canal: c, leads: 0, citas: 0 }; o.leads++; if (conCita(l)) o.citas++; });
+      cohN.forEach((l) => { const c = str(l.canal).trim() || 'Sin canal'; const o = can[c] = can[c] || { canal: c, leads: 0, citas: 0 }; o.leads++; if (conCita(l)) o.citas++; });
       const canales = Object.keys(can).map((c) => can[c]).sort((a, b) => b.leads - a.leads);
       // pipeline actual
       const etapas = CONFIG.STAGES.map((e) => ({ etapa: e, n: leadsAll.filter((l) => l.etapa === e).length }));
@@ -729,7 +734,7 @@ export function createApi({ fs, db, getEmail }) {
       const corto = (n) => { const p = str(n).trim().split(/\s+/); return (p[0] || '—') + (p[1] ? ' ' + p[1][0].toUpperCase() + '.' : ''); }; // en la vista pública solo nombre e inicial
       const pub = opts && opts.publico;
       const fin = (arr) => arr.map((c) => (pub ? Object.assign({}, c, { lead: corto(c.lead), user: undefined }) : c));
-      return { desde, hasta, embudo, recibidos: { total: cohorte.length, creados: creadosEnPeriodo, anteriores: cohorte.length - creadosEnPeriodo }, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
+      return { desde, hasta, embudo, reactivacion: { embudo: embudoReact }, recibidos: { total: cohorte.length, nuevos: cohN.length, reactivacion: cohR.length }, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
     },
 
     /** Enlace público de la vista de lectura: la clave va en el enlace (no hay que iniciar sesión). */
@@ -756,7 +761,8 @@ export function createApi({ fs, db, getEmail }) {
         return m ? { d: m[1], u: m[2].trim(), x: m[3].substring(0, 200) } : { d: '', u: '', x: x.substring(0, 200) };
       });
       const leads = Array.from(cache.values()).sort((a, b) => (ent(b) < ent(a) ? -1 : ent(b) > ent(a) ? 1 : 0)).slice(0, 3000)
-        .map((l) => ({ n: str(l.nombre), t: str(l.whatsapp || l.telefono || l.telefono2), c: str(l.canal), e: str(l.etapa), d: ent(l), h: hist(l.historial) }));
+        .map((l) => { const f = fechaToKey(l.fecha), e = ent(l);
+          return { n: str(l.nombre), t: str(l.whatsapp || l.telefono || l.telefono2), c: str(l.canal), e: str(l.etapa), d: e, k: !f || !e || f.substring(0, 7) === e.substring(0, 7) ? 'n' : 'r', h: hist(l.historial) }; });
       const publicado = new Date().toISOString(), CH = 150, prefijo = token + '_l'; // los leads van en trozos para no pasar el límite de tamaño de un documento
       const trozos = []; for (let i = 0; i < leads.length; i += CH) trozos.push(leads.slice(i, i + CH));
       const ops = trozos.map((c, i) => ['set', doc(db, 'publico', prefijo + i), { json: JSON.stringify(c), publicado }]);
@@ -884,12 +890,13 @@ export function createApi({ fs, db, getEmail }) {
     const enSeg = orden.filter((id) => ['Por agendar', 'Por reagendar'].indexOf(etapaDe(id)) !== -1).length;
     const reactiv = orden.filter((id) => leadById.get(id) && /^s[ií]/i.test(normName(leadById.get(id).reactivado))).length;
     const nuevos = Array.from(leadById.values()).filter((l) => fechaToKey(l.fecha) === day).length;
+    const esNuevoMes = (id) => { const l = leadById.get(id), f = l && fechaToKey(l.fecha); return !f || f.substring(0, 7) === day.substring(0, 7); };
 
     const out = ['🌙 *CIERRE DE GESTIÓN | ' + asesor.toUpperCase() + '*', '*' + cliente + ' – ' + dmy(day) + '*', '',
       'Buenas tardes, equipo. Comparto el resumen de la gestión realizada durante el día:', '',
       '📊 *Gestión del día*',
       '- Leads nuevos recibidos: ' + nuevos,
-      '- Leads contactados: ' + Object.keys(contactados).length,
+      '- Leads contactados: ' + Object.keys(contactados).length + ' (nuevos del mes: ' + Object.keys(contactados).filter(esNuevoMes).length + ' · reactivación: ' + Object.keys(contactados).filter((id) => !esNuevoMes(id)).length + ')',
       '- Sin respuesta: ' + sinResp,
       '- En seguimiento: ' + enSeg,
       '- Leads reactivados: ' + reactiv, '',

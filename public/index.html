@@ -202,6 +202,7 @@ function filtersHtml(id,withStage){
   o+=sel('canal','Canal',uniq('canal'));
   o+=sel('origen','Origen',uniq('origen'));
   o+=sel('ad','Anuncio',uniq(null,adId));
+  o+='<select data-f="tipo"><option value="">Tipo: todos</option><option value="nuevo"'+(S.fl.tipo==='nuevo'?' selected':'')+'>Leads nuevos del mes</option><option value="reactivacion"'+(S.fl.tipo==='reactivacion'?' selected':'')+'>Reactivación (meses anteriores)</option></select>';
   o+='<select data-f="due"><option value="">Seguimiento: todos</option><option value="hoy"'+(S.fl.due==='hoy'?' selected':'')+'>Vence hoy o antes</option><option value="sin"'+(S.fl.due==='sin'?' selected':'')+'>Sin seguimiento</option></select>';
   o+=dateHtml();
   o+='<button class="btn s" data-clear>Limpiar</button>';
@@ -239,8 +240,10 @@ function buildFilters(){
 document.addEventListener('input',function(e){var f=e.target.dataset&&e.target.dataset.f;if(!f)return;S.fl[f]=e.target.value;S.page=0;
   if(f==='q'){clearTimeout(window._q);window._q=setTimeout(render,200)}else{buildFiltersKeep();render()}});
 function buildFiltersKeep(){$('listFilters').innerHTML=filtersHtml('list',true);$('pipeFilters').innerHTML=filtersHtml('pipe',false);$('dashFilters').innerHTML=dateHtml()+'<button class="btn s" data-clear>Limpiar</button>'}
-document.addEventListener('click',function(e){if(e.target.dataset&&e.target.dataset.clear!==undefined){S.fl={q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',from:'',to:''};S.page=0;buildFilters();render()}});
+document.addEventListener('click',function(e){if(e.target.dataset&&e.target.dataset.clear!==undefined){S.fl={q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',tipo:'',from:'',to:''};S.page=0;buildFilters();render()}});
 
+// «nuevo» = registrado este mes; antes de este mes se trabaja como Reactivación (igual que en la hoja y en la cola)
+function esNuevoMes(l){var d=new Date(),m=new Date(d.getFullYear(),d.getMonth(),1).getTime();return !l._t||l._t>=m}
 function filtered(ignoreStage){
   var f=S.fl,q=f.q.toLowerCase(),t=today();
   return S.leads.filter(function(l){
@@ -251,6 +254,7 @@ function filtered(ignoreStage){
     if(f.origen&&l.origen!==f.origen)return false;
     if(f.owner&&owner(l)!==f.owner)return false;
     if(f.ad&&adId(l)!==f.ad)return false;
+    if(f.tipo&&(f.tipo==='nuevo')!==esNuevoMes(l))return false;
     if(f.due==='hoy'&&!(l.proximo&&l.proximo<=t))return false;
     if(f.due==='sin'&&l.proximo)return false;
     return true;
@@ -719,12 +723,14 @@ function renderCola(){
   return run('getCola').then(function(c){
     var m=S.maxInt;
     var G=[['pendiente','Toca contactar hoy','clock','',c.cuenta.pendiente],['sinexito','Intentados hoy, falta otra acción','alert','sx',c.cuenta.sinexito],['exito','Con éxito hoy','check','ex',c.cuenta.exito],['completo','Lo de hoy, hecho (sin éxito)','ban','cp',c.cuenta.completo],['aldia','Al día: hoy no toca','clock','',c.cuenta.aldia]];
-    S.colaItems=c.items;
+    S.colaItems=c.items;S.colaTipos=c.tipos||{};
+    var tf=S.colaTipo||'',its0=c.items;
+    $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button></div>';
     var h=cqBanner(c)+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
-    h+='</div><div class="cq-note">'+svg('flag')+'<span>Cadencia: día 0 llamada (si no contesta, WhatsApp y email si dejó correo) · día 1 llamada en otro horario · día 3 WhatsApp · día 5 llamada · día 7 WhatsApp o email de cierre. Lo que no se hizo en su día queda <b>atrasado</b> y sube arriba; luego van por fecha de creación (la más reciente primero). Solo Nuevo, Por agendar y Por reagendar. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
+    h+='</div><div class="cq-note">'+svg('flag')+'<span>Cadencia: día 0 llamada (si no contesta, WhatsApp y email si dejó correo) · día 1 llamada en otro horario · día 3 WhatsApp · día 5 llamada · día 7 WhatsApp o email de cierre. Los <b>leads nuevos del mes</b> van primero (después de los seguimientos vencidos) y los de meses anteriores se trabajan como <b>Reactivación</b>. Dentro de cada grupo, lo que no se hizo en su día queda <b>atrasado</b> y sube; luego por fecha de creación (la más reciente primero). Solo Nuevo, Por agendar y Por reagendar. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
     G.forEach(function(g){
-      var its=c.items.filter(function(i){return i.grupo===g[0]});
+      var its=c.items.filter(function(i){return i.grupo===g[0]&&(!tf||i.tipo===tf)});
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
       if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
       h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Cadencia</span><span>Siguiente paso</span><span></span></div>';
@@ -733,7 +739,7 @@ function renderCola(){
         var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
         var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
         h+='<div class="qr '+g[3]+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
-          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+
+          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+
             (i.vencido?'<small class="due">'+svg('flag')+' Seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
           '<div class="cq-c">'+esc(String(i.fecha||'').replace(/\s.*$/,''))+(i.fecha&&/\s/.test(i.fecha)?'<small>'+esc(i.fecha.replace(/^\S+\s/,''))+'</small>':'')+'</div>'+
           '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
@@ -748,9 +754,10 @@ function renderCola(){
     $('colaBody').innerHTML=h;
   });
 }
+$('colaFilters').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;S.colaTipo=b.dataset.ct;renderCola()});
 $('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0)S.cq.i=k;openLead(q.dataset.id)}});
 // ---------- cola como tareas (estilo HubSpot): se entra y van pasando al finalizar ----------
-function cqPendientes(){return (S.colaItems||[]).filter(function(i){return i.grupo==='pendiente'||i.grupo==='sinexito'}).map(function(i){return i.id})}
+function cqPendientes(){return (S.colaItems||[]).filter(function(i){return (i.grupo==='pendiente'||i.grupo==='sinexito')&&(!S.colaTipo||i.tipo===S.colaTipo)}).map(function(i){return i.id})}
 function cqBanner(c){
   var n=cqPendientes().length;
   if(S.cq){var d=Object.keys(S.cq.done).length;

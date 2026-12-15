@@ -12,7 +12,7 @@ const db = getFirestore(initializeApp({
 }));
 const el = document.getElementById('pubBody');
 const key = new URLSearchParams(location.search).get('k') || location.hash.replace(/^#k=/, '');
-let snap = null, cur = 'mes', tab = 'res', lf = { q: '', e: '', n: 50, open: {} }, lista = [];
+let snap = null, cur = 'mes', tab = 'res', lf = { q: '', e: '', k: '', n: 50, open: {} }, lista = [];
 
 function pinta() {
   const f = new Date(snap.publicado);
@@ -46,6 +46,7 @@ el.addEventListener('input', (e) => { if (e.target.id === 'lfQ') { lf.q = e.targ
 el.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) { tab = b.dataset.tab; pinta(); }
+  else if (b.dataset.k !== undefined) { lf.k = b.dataset.k; lf.n = 50; lf.foco = false; pinta(); }
   else if (b.dataset.e !== undefined) { lf.e = b.dataset.e; lf.n = 50; lf.foco = false; pinta(); }
   else if (b.dataset.h !== undefined) { lf.open[b.dataset.h] = !lf.open[b.dataset.h]; lf.foco = false; pinta(); }
   else if (b.dataset.cp !== undefined) copia(window.Vista.filaTexto(lista[+b.dataset.cp]));
