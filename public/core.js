@@ -707,9 +707,14 @@ export function createApi({ fs, db, getEmail }) {
         { k: 'asistieron', label: 'Asistieron a la cita', n: arr.filter((l) => si(l.asistencia)).length },
         { k: 'cierres', label: 'Cierres', n: arr.filter((l) => si(l.cierre)).length }
       ];
-      const embudo = mkEmbudo(cohN, 'Leads nuevos'), embudoReact = mkEmbudo(cohR, 'Leads en reactivación');
-      const agg = newAgg(); logs.forEach((x) => addAgg(agg, x));
-      const act = finAgg(agg);
+      // Reactivación = leads de meses anteriores que entraron en el periodo o que se trabajaron en él (con gestión registrada)
+      const lid = {}; leadsAll.forEach((l) => { lid[l.id] = l; });
+      const tocados = {}; logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && lid[x.id] && !esNuevo(lid[x.id])) tocados[x.id] = lid[x.id]; });
+      const reactSet = {}; cohR.forEach((l) => { reactSet[l.id] = l; }); Object.keys(tocados).forEach((id) => { reactSet[id] = tocados[id]; });
+      const embudo = mkEmbudo(cohN, 'Leads nuevos'), embudoReact = mkEmbudo(Object.keys(reactSet).map((id) => reactSet[id]), 'Leads en reactivación');
+      const agg = newAgg(), aggN = newAgg(), aggR = newAgg();
+      logs.forEach((x) => { addAgg(agg, x); const l = lid[x.id]; if (l) addAgg(esNuevo(l) ? aggN : aggR, x); });
+      const act = finAgg(agg), actN = finAgg(aggN), actR = finAgg(aggR);
       // por día
       const dias = [], idx = {};
       for (let k = desde, n = 0; k <= hasta && n < 62; k = addDays(k, 1), n++) { idx[k] = { day: k, leads: 0, react: 0, gestiones: 0 }; dias.push(idx[k]); }
@@ -734,7 +739,7 @@ export function createApi({ fs, db, getEmail }) {
       const corto = (n) => { const p = str(n).trim().split(/\s+/); return (p[0] || '—') + (p[1] ? ' ' + p[1][0].toUpperCase() + '.' : ''); }; // en la vista pública solo nombre e inicial
       const pub = opts && opts.publico;
       const fin = (arr) => arr.map((c) => (pub ? Object.assign({}, c, { lead: corto(c.lead), user: undefined }) : c));
-      return { desde, hasta, embudo, reactivacion: { embudo: embudoReact }, recibidos: { total: cohorte.length, nuevos: cohN.length, reactivacion: cohR.length }, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
+      return { desde, hasta, embudo, reactivacion: { embudo: embudoReact, actividad: actR, recibidos: cohR.length }, actividadNuevos: actN, recibidos: { total: cohorte.length, nuevos: cohN.length, reactivacion: cohR.length }, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
     },
 
     /** Enlace público de la vista de lectura: la clave va en el enlace (no hay que iniciar sesión). */

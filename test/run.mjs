@@ -260,6 +260,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   // creados en 2020 y cargados hoy: no son leads nuevos del mes, se trabajan como Reactivación
   assert.deepStrictEqual(rc.embudo.map((x) => x.n), [0, 0, 0, 0, 0]);
   assert.deepStrictEqual(rc.reactivacion.embudo.map((x) => x.n), [3, 1, 1, 1, 1]); // contactados 1 (respondió por WhatsApp)
+  assert.ok(rc.reactivacion.actividad.whatsapp >= 1 && rc.actividad.whatsapp === rc.actividadNuevos.whatsapp + rc.reactivacion.actividad.whatsapp, 'gestiones separadas: nuevos + reactivación = total');
   assert.deepStrictEqual(rc.recibidos, { total: 3, nuevos: 0, reactivacion: 3 });
   assert.strictEqual(rc.dias.length, 1); assert.deepStrictEqual([rc.dias[0].leads, rc.dias[0].react], [0, 3]);
   // un lead creado hoy sí es nuevo del mes: va al embudo principal y a los canales

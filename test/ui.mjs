@@ -160,7 +160,7 @@ try {
   await pg.click('#delBtn'); await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n - 1, nAntes, { timeout: 8000 });
   ok(true, 'eliminar desde el panel del lead');
   await pg.click('nav [data-v=cli]'); await pg.waitForSelector('.cl-k');
-  ok((await pg.locator('.cl-k').count()) === 6, 'vista clienta: 6 indicadores');
+  ok((await pg.locator('.cl-k').count()) === 7, 'vista clienta: 7 indicadores (con llamadas y WhatsApp aparte)');
   const cb = await pg.textContent('#cliBody'); ok(cb.includes('del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');
   await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
   await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
@@ -179,7 +179,7 @@ try {
   for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-firestore.js', FS + '\nstore.data.publico = ' + JSON.stringify(pubData) + ';\n']]) await pub.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
   await pub.goto('http://127.0.0.1:3113/operacion.html?k=' + key, { waitUntil: 'commit' });
   await pub.waitForSelector('.cl-k', { timeout: 8000 });
-  ok((await pub.locator('.cl-k').count()) === 6 && (await pub.textContent('#pubBody')).includes('Lo que dicen los clientes'), 'página pública: se ve sin iniciar sesión');
+  ok((await pub.locator('.cl-k').count()) === 7 && (await pub.textContent('#pubBody')).includes('Lo que dicen los clientes'), 'página pública: se ve sin iniciar sesión');
   await pub.click('[data-tab=leads]'); await pub.waitForSelector('.cl-t tbody tr');
   const filas = await pub.locator('.cl-t tbody tr').count(); ok(filas >= 1, 'página pública: lista de leads (' + filas + ')');
   ok((await pub.textContent('.cl-t')).includes('Teléfono') && !(await pub.textContent('.cl-t')).includes('@'), 'página pública: nombre, teléfono, canal y estatus, sin correo');

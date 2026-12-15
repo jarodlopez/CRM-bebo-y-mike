@@ -23,6 +23,12 @@
       '</div><span class="sp"></span><span class="user">' + esc(nota || '') + '</span>' + (botonActualizar ? '<button class="btn s" id="cliRef">' + ic('refresh') + 'Actualizar</button>' : '') + '</div>';
   }
 
+  /** «X de leads nuevos · Y de reactivación» (los resúmenes publicados antes de este cambio no traen el desglose). */
+  function split(r, k) {
+    var n = r.actividadNuevos, ra = r.reactivacion && r.reactivacion.actividad;
+    return n && ra ? n[k] + ' de leads nuevos · ' + ra[k] + ' de reactivación' : '';
+  }
+
   /** r = resultado de getResumenCliente (o un periodo del resumen público). */
   function html(r) {
     var e = r.embudo, a = r.actividad, L = e[0].n, rec = r.recibidos || {}, re = r.reactivacion && r.reactivacion.embudo;
@@ -31,7 +37,8 @@
       ['Citas agendadas', e[2].n, pct(e[2].n, L) + '% de los leads nuevos', 'clock'],
       ['Asistieron', e[3].n, pct(e[3].n, e[2].n) + '% de las citas', 'check'],
       ['Cierres', e[4].n, pct(e[4].n, L) + '% de los leads nuevos', 'flag'],
-      ['Gestiones del equipo', a.intentos, a.llamadas + ' llamadas · ' + a.whatsapp + ' WhatsApp · ' + a.emails + ' emails', 'wa']];
+      ['Llamadas realizadas', a.llamadas, split(r, 'llamadas') || ('en total · ' + a.intentos + ' gestiones con WhatsApp y emails'), 'phone'],
+      ['WhatsApp enviados', a.whatsapp, split(r, 'whatsapp') || (a.emails + ' emails enviados'), 'wa']];
     var h = '<div class="cl-kpis">' + cards.map(function (c) { return '<div class="cl-k"><span class="cq-ico">' + ic(c[3]) + '</span><div><b>' + c[1] + '</b><span>' + c[0] + '</span><small>' + c[2] + '</small></div></div>'; }).join('') + '</div>';
     h += '<div class="cl-grid"><div class="card"><h3>Leads nuevos: del lead a la venta</h3>' + e.map(function (x, i) {
       var w = L ? Math.max(x.n ? 3 : 0, Math.round(x.n / L * 100)) : 0;
@@ -41,10 +48,10 @@
       return '<div class="cl-f"><span class="l">' + esc(c.canal) + '</span><span class="t"><i style="width:' + Math.max(3, Math.round(c.leads / Math.max(1, r.canales[0].leads) * 100)) + '%"></i></span><b>' + c.leads + '</b><small>' + c.citas + ' con cita (' + pct(c.citas, c.leads) + '%)</small></div>';
     }).join('') : '<div class="user">Sin leads nuevos en este periodo.</div>') + '</div></div>';
     if (re) {
-      var R = re[0].n;
+      var R = re[0].n, ra = r.reactivacion.actividad, rr = r.reactivacion.recibidos || 0;
       h += '<div class="card"><h3>Reactivación · leads de meses anteriores que se trabajaron</h3>' + (R ? '<div class="cl-rx">' + re.map(function (x, i) {
         return '<div><b>' + x.n + '</b><span>' + esc(i ? x.label : 'Trabajados') + '</span><small>' + (i ? pct(x.n, R) + '%' : 'registrados antes de este mes') + '</small></div>';
-      }).join('') + '</div>' : '<div class="user">Sin leads de reactivación en este periodo.</div>') + '</div>';
+      }).join('') + '</div>' + (ra ? '<div class="user" style="margin-top:10px">Gestiones en reactivación: <b>' + ra.llamadas + '</b> llamadas · <b>' + ra.whatsapp + '</b> WhatsApp · <b>' + ra.emails + '</b> emails' + (rr ? ' · ' + rr + ' leads nuevos en la base de reactivación' : '') + '</div>' : '') : '<div class="user">Sin leads de reactivación en este periodo.</div>') + '</div>';
     }
     var mx = 1; r.dias.forEach(function (d) { mx = Math.max(mx, d.leads, d.react || 0, d.gestiones); });
     h += '<div class="card"><h3>Actividad por día</h3><div class="cl-leg"><span><i class="a"></i>Leads nuevos</span><span><i class="c"></i>Reactivación</span><span><i class="b"></i>Gestiones del equipo (llamadas, WhatsApp, emails)</span></div><div class="cl-chart">' + r.dias.map(function (d, i) {
