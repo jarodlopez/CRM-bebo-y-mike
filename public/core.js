@@ -944,7 +944,7 @@ export function createApi({ fs, db, getEmail }) {
       return t.join(' + ');
     };
     const marca = (id) => (esNuevoMes(id) ? '' : ' (reactivación)');
-    const trab = Object.keys(contactados).filter((id) => !agend[id] || !leadById.get(id));
+    const trab = Object.keys(contactados);
     const conExito = trab.filter(exitoDe), sinExito = trab.filter((id) => !exitoDe(id));
     out.push('✅ *LEADS QUE RESPONDIERON* (' + conExito.length + ')', '');
     if (!conExito.length) out.push('Ninguno hoy.');
