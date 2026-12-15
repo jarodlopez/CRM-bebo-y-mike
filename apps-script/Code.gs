@@ -15,6 +15,7 @@
  */
 
 // ====== CONFIGURACIÓN ======
+var VERSION = '2026-12-15-validaciones'; // si abres la URL del script en el navegador debe mostrar esta versión
 var INVICTA_ID = '164xdW2Wu3ms5U1CYMI8yTxhBWvnEdd3Ag8HsVC4SowU'; // archivo "Reporte Bebo & Mike - Invicta"
 var FIREBASE_API_KEY = 'AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw'; // clave web pública del proyecto crmbeboymike
 var ALLOWED_EMAILS = ['jlopez@invictabp.com'];                    // mismos correos de firestore.rules
@@ -34,7 +35,7 @@ var COL_ = {};
 COLS_.forEach(function (c, i) { COL_[c[0]] = i; });
 
 // ====== PUNTO DE ENTRADA ======
-function doGet() { return json_({ ok: true, info: 'API de la hoja activa. El CRM la llama con POST.' }); }
+function doGet() { return json_({ ok: true, version: VERSION, info: 'API de la hoja activa. El CRM la llama con POST.' }); }
 function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
 function AuthError_(msg) { this.message = msg; this.isAuth = true; }
 
@@ -71,7 +72,7 @@ function doPost(e) {
     return json_({ ok: false, error: (err && err.message) || String(err), auth: !!(err && err.isAuth) });
   }
 }
-function ping_() { return { archivo: ss_().getName() }; }
+function ping_() { return { archivo: ss_().getName(), version: VERSION }; }
 
 // ====== UTILIDADES ======
 function ss_() { return SpreadsheetApp.openById(INVICTA_ID); }
@@ -300,7 +301,7 @@ function borrarLeads_(req) {
       if (!String(r[COL_.id]) || !ids[String(r[COL_.id])]) return;
       var blank = COLS_.map(function () { return ''; });
       blank[COL_.vendedor] = r[COL_.vendedor]; // el de la plantilla
-      sh.getRange(FIRST_ROW_ + i, START_COL_, 1, COLS_.length).setValues([blank]);
+      put_(sh, FIRST_ROW_ + i, START_COL_, 1, COLS_.length, [blank]);
       n++;
     });
   });
