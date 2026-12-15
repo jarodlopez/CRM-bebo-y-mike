@@ -406,11 +406,15 @@ var IC={wa:'<path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5z"/><
 function svgi(n){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+IC[n]+'</svg>'}
 function sec(t,ico,body,cls){return '<section class="sec'+(cls?' '+cls:'')+'"><h3>'+svgi(ico)+t+'</h3>'+body+'</section>'}
 function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?')[0]+((p[1]||'')[0]||'')).toUpperCase()}
-function attHtml(l){var h=hoyDe(l),ci=(S.colaItems||[]).filter(function(i){return i.id===l.id})[0];
-  var toca=ci&&ci.paso?(ci.atraso>0?'Atrasado '+ci.atraso+'d · ':'')+ci.paso:'';
+function tocaTxt(l){var ci=(S.colaItems||[]).filter(function(i){return i.id===l.id})[0];
+  if(!ci)return '';
+  if(ci.grupo==='exito')return 'Contacto logrado hoy ✔';
+  if(ci.grupo==='aldia'||ci.grupo==='completo')return ci.grupo==='completo'?'Lo de hoy ya está hecho':'Hoy no toca contactarlo';
+  return '<b>Hoy toca:</b> '+esc(String(ci.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||ci.paso)+(ci.atraso>0?' <span class="due">· atrasado '+ci.atraso+(ci.atraso===1?' día':' días')+'</span>':'')}
+function attHtml(l){var h=hoyDe(l),t=tocaTxt(l);
   return '<div class="att" id="att"><div class="att-h"><b>Contacto hoy</b><span class="att-n">'+h+(h===1?' intento':' intentos')+'</span></div>'+
-  (toca?'<div class="user att-s"><b>Toca:</b> '+esc(toca)+'</div>':'')+
-  '<div class="user att-s">Cadencia: día 0 llamada (+ WhatsApp/email) · 1 llamada · 3 WhatsApp · 5 llamada · 7 cierre · Acumulado: '+(l.llamadas||0)+' llamadas · '+(l.whatsapps||0)+' WhatsApp · '+(l.emails||0)+' emails'+(l.ultResultado?' · Último: '+esc(l.ultResultado):'')+'</div>'+
+  '<div class="user att-s" id="attToca"'+(t?'':' style="display:none"')+'>'+t+'</div>'+
+  (l.ultResultado?'<div class="user att-s">Último: '+esc(l.ultResultado)+'</div>':'')+
   '<div class="row2"><button class="btn ch" data-att="Llamada">'+svgi('phone')+'Llamé</button><button class="btn ch" data-att="WhatsApp">'+svgi('wa')+'Envié WhatsApp</button><button class="btn ch" data-att="Email">'+svgi('mail')+'Envié email</button></div><div class="res" id="attRes"></div></div>';
 }
 function showRes(tipo){
@@ -464,7 +468,7 @@ function openLead(id){
   $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+esc(l.fecha)+' · '+esc(l.origen)+' · '+esc(l.canal)+(l.cargado?' · cargado '+esc(l.cargado):'')+(l.ultRespuesta?' · respondió '+esc(l.ultRespuesta):'');
     var ph=digits(phone(l));
   var msg=encodeURIComponent(waTexto(waActual(l),l));
-  if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var a=$('waLink'),x=byId(S.cur);if(a&&x)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(x),x)))}).catch(function(){})}
+  if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var tq=$('attToca'),xx=byId(S.cur);if(tq&&xx){var tt=tocaTxt(xx);tq.innerHTML=tt;tq.style.display=tt?'':'none'}var a=$('waLink'),x=byId(S.cur);if(a&&x)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(x),x)))}).catch(function(){})}
   var ownerOpts=['Unassigned'].concat(S.owners);
   function F(lbl,inner,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><label>'+lbl+'</label>'+inner+'</div>'}
   $('dBody').innerHTML=
@@ -722,20 +726,19 @@ function renderCola(){
   $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
   return run('getCola').then(function(c){
     var m=S.maxInt;
-    var G=[['pendiente','Toca contactar hoy','clock','',c.cuenta.pendiente],['sinexito','Intentados hoy, falta otra acción','alert','sx',c.cuenta.sinexito],['exito','Con éxito hoy','check','ex',c.cuenta.exito],['completo','Lo de hoy, hecho (sin éxito)','ban','cp',c.cuenta.completo],['aldia','Al día: hoy no toca','clock','',c.cuenta.aldia]];
+    var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente+c.cuenta.sinexito,['pendiente','sinexito']],['exito','Con éxito hoy','check','ex',c.cuenta.exito,['exito']],['completo','Sin respuesta hoy','ban','cp',c.cuenta.completo,['completo']],['aldia','Sin tarea hoy','clock','',c.cuenta.aldia,['aldia']]];
     S.colaItems=c.items;S.colaTipos=c.tipos||{};
     var tf=S.colaTipo||'',its0=c.items;
     $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button></div>';
     var h=cqBanner(c)+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
-    h+='</div><div class="cq-note">'+svg('flag')+'<span>Cadencia: día 0 llamada (si no contesta, WhatsApp y email si dejó correo) · día 1 llamada en otro horario · día 3 WhatsApp · día 5 llamada · día 7 WhatsApp o email de cierre. Los <b>leads nuevos del mes</b> van primero (después de los seguimientos vencidos) y los de meses anteriores se trabajan como <b>Reactivación</b>. Dentro de cada grupo, lo que no se hizo en su día queda <b>atrasado</b> y sube; luego por fecha de creación (la más reciente primero). Solo Nuevo, Por agendar y Por reagendar. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
+    h+='</div><div class="cq-note">'+svg('flag')+'<span>Primero los <b>leads nuevos del mes</b>; los de meses anteriores van como <b>Reactivación</b>. Cada lead muestra solo lo que le toca hoy; lo atrasado sube. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
     G.forEach(function(g){
-      var its=c.items.filter(function(i){return i.grupo===g[0]&&(!tf||i.tipo===tf)});
+      var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&(!tf||i.tipo===tf)});
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
       if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
-      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Cadencia</span><span>Siguiente paso</span><span></span></div>';
+      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
       its.slice(0,100).forEach(function(i){
-        var dots='';(i.pasos||[]).forEach(function(p){dots+='<i class="'+(p.hecho?'on':'')+'" title="Día '+p.dia+(p.hecho?' ✓':'')+'"></i>'});
         var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
         var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
         h+='<div class="qr '+g[3]+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
@@ -745,8 +748,8 @@ function renderCola(){
           '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
           '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
           '<div class="cq-t">'+(i.telefono?svg('phone')+esc(i.telefono):'<span class="dim">—</span>')+'</div>'+
-          '<div class="cq-a"><span class="dots" title="Pasos de la cadencia (días 0, 1, 3, 5, 7)">'+dots+'</span><small>Día '+i.dia+(i.hoy?' · hoy '+i.hoy:'')+'</small></div>'+
-          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(i.paso?'<small'+(i.atraso>0?' class="due"':'')+'>'+(i.atraso>0?'Atrasado '+i.atraso+(i.atraso===1?' día':' días')+' · ':'')+esc(i.paso)+'</small>':'')+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
+          '<div class="cq-a"><b>'+i.dia+'</b></div>'+
+          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
           '<div class="cq-go">'+svg('chev')+'</div></div>';
       });
       h+='</div></div>';

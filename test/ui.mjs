@@ -62,7 +62,7 @@ try {
   const reQ = await pg.locator('.qr').count(); await pg.click('#colaFilters [data-ct=nuevo]'); await pg.waitForTimeout(400);
   const nuQ = await pg.locator('.qr').count(); await pg.click('#colaFilters [data-ct=""]'); await pg.waitForSelector('.qr');
   ok(reQ + nuQ === totQ && (await pg.locator('.qr').count()) === totQ, 'cola: nuevos (' + nuQ + ') + reactivación (' + reQ + ') = ' + totQ);
-  ok((await pg.locator('.qr b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
+  ok((await pg.locator('.qr .cq-n b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
   ok((await pg.locator('.qr b').first().innerText()) === 'Ana Pérez', 'la cola va por fecha de creación (la más reciente primero)');
   ok((await pg.locator('.qr .cq-c').first().innerText()).includes('12/08/2026'), 'la cola muestra la fecha de creación');
   await pg.click('#cqStart'); await pg.waitForSelector('#dTask:not(.hide)');
@@ -77,7 +77,7 @@ try {
   ok(true, 'el botón lleva al siguiente lead de la cola');
   await pg.click('#cqStop').catch(() => {}); await pg.click('#cqExit'); await pg.evaluate(() => { S.cq = null; renderCola(); }); await pg.waitForSelector('.qr');
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
-  ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Toca:'), 'contacto hoy: 0 intentos y muestra qué toca');
+  ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Hoy toca:'), 'contacto hoy: 0 intentos y muestra solo lo que toca hoy');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
   ok(/^Hola \w+, ¿cómo estás\? Espero que estés bien\. Soy Jarod de Bebo & Mike Mitsubishi\. Te escribo/.test(wa) && !/Stars|\(/.test(wa) && /otro horario/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
   const area = await pg.inputValue('#tplTxt');
