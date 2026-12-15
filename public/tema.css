@@ -23,8 +23,8 @@ a{color:var(--accent)}
 .app{position:relative;z-index:1;display:grid;grid-template-columns:248px 1fr;min-height:100vh}
 .side{position:sticky;top:0;height:100vh;padding:18px 14px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line2);background:var(--side);overflow:auto}
 .brand{padding:4px 8px 6px}
-.brand img{display:block;height:28px;width:auto}
-.brand small{display:block;margin-top:8px;color:var(--dim);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.brand b{display:block;font:700 22px/1.1 var(--display);letter-spacing:-.03em}
+.brand small{display:block;margin-top:6px;color:var(--dim);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
 nav{display:flex;flex-direction:column;gap:12px}
 .grp{display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2)}
 nav button{display:flex;align-items:center;gap:11px;border:0;background:none;padding:10px 12px;border-radius:12px;cursor:pointer;color:var(--mut);font-weight:500;text-align:left;transition:background .15s,color .15s}
@@ -275,7 +275,6 @@ h3.mes{margin:22px 0 10px;font-size:16px}
   }
 .login.hide{display:none}
 .login form{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:30px 28px;width:min(390px,100%);box-shadow:0 30px 80px rgba(15,23,42,.15)}
-.login img{height:32px;display:block;margin-bottom:18px}
 .login h2{margin:0 0 4px;font-size:20px;letter-spacing:-.03em}
 .login label{display:block;font-size:12px;color:var(--mut);margin:14px 0 5px}
 .login input{width:100%;padding:11px 14px;font-size:15px}
@@ -355,3 +354,9 @@ h3.mes{margin:22px 0 10px;font-size:16px}
 .cl-link input{flex:2 1 280px;background:#16202c;border:1px solid #2a3340;color:#fff;border-radius:8px;padding:8px 11px;font-size:12.5px}
 .cl-link .btn{background:transparent;border-color:#3a414b;color:#fff}.cl-link .btn.p{background:var(--brand);border-color:var(--brand);color:var(--brandink)}.cl-link .btn.bad{color:#ff9a9a;border-color:#6b3a3a}
 body.pub .pub-h{position:static;padding:16px 28px;gap:16px}body.pub .pub-h h1{margin:0;font-size:20px}body.pub main{padding-top:20px}
+/* «Powered by kodialabs» pequeño en el pie */
+.pw{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-size:10.5px;letter-spacing:.03em;margin-top:6px}
+.pw img{height:11px;width:auto;opacity:.75}
+.login .pw{margin-top:22px}
+.pub-f{padding:26px 0 30px}
+@media(max-width:980px){.sfoot .pw{display:none}}
