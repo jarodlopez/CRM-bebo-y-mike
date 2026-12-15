@@ -78,6 +78,12 @@ try {
   ok(/^Hola \w+, soy Jarod de Bebo & Mike\./.test(area) && !/[{}]/.test(area) && !/Hilux|Stars/.test(area), 'la plantilla de la tarjeta ya sale con el nombre del lead y Bebo & Mike');
   const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
   ok(/Hace unos días te escribí/.test(t3) && /otro|horario|prefieres/.test(t3) && !/[{}]/.test(t3), 'el lead en día 3 usa el mensaje de seguimiento del día 3');
+  const porEtapa = await pg.evaluate(() => { const l = byId(S.cur), e0 = l.etapa, c0 = l.citaFecha; const r = {};
+    [['Confirmación de cita', '2026-12-20T15:00'], ['Por reagendar', ''], ['Reactivación', '']].forEach((x) => { l.etapa = x[0]; l.citaFecha = x[1]; openLead(S.cur); r[x[0]] = [document.querySelector('#tplTxt').value, document.querySelector('#callTxt').value, decodeURIComponent(document.querySelector('#waLink').href.split('text=')[1])]; });
+    l.etapa = e0; l.citaFecha = c0; openLead(S.cur); return r; });
+  const ce = porEtapa['Confirmación de cita'];
+  ok(/confirmar tu cita del 20\/12 a las 3:00 pm/.test(ce[0]) && /confirmar tu cita del 20\/12/.test(ce[1]) && ce[2] === ce[0] && !/[{}]/.test(ce[0] + ce[1]), 'plantilla y guion de «Confirmación de cita» (WhatsApp y llamada) con la fecha de la cita');
+  ok(/reagendar/.test(porEtapa['Por reagendar'][0]) && /Sigues interesado|¿Sigues interesado/.test(porEtapa['Reactivación'][0]), 'cada estatus tiene su propio mensaje');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
   await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 intento')");
   ok(true, 'intento registrado → 1 intento');

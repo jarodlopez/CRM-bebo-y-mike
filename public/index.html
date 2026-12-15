@@ -417,21 +417,47 @@ function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(
 var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
 var WA_DEF='Hola {nombre}, soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
 var WA_D3='Hola {nombre}, soy {asesor} de {cliente}. Hace unos días te escribí por la información que solicitaste y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
+var WA_E={
+ 'Por agendar':'Hola {nombre}, soy {asesor} de {cliente}. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
+ 'Por reagendar':'Hola {nombre}, soy {asesor} de {cliente}. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
+ 'Confirmación de cita':'Hola {nombre}, soy {asesor} de {cliente}. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
+ 'En proceso de documentos':'Hola {nombre}, soy {asesor} de {cliente}. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
+ 'Ganado':'Hola {nombre}, soy {asesor} de {cliente}. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
+ 'Perdido':'Hola {nombre}, soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
+ 'Reactivación':'Hola {nombre}, soy {asesor} de {cliente}. Hace unos días dejaste tus datos para recibir información y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
+};
+var CALL_E={
+ 'Nuevo':'Hola, ¿hablo con {nombre}? Soy {asesor} de {cliente}. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
+ 'Por agendar':'Hola {nombre}, soy {asesor} de {cliente}. Quedamos en coordinar tu cita: ¿qué día y hora te queda mejor? Objetivo: dejar la cita agendada y confirmarla.',
+ 'Por reagendar':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo porque no pudimos concretar tu cita. ¿Qué pasó y cuándo te acomoda reagendar? Objetivo: nueva fecha y hora.',
+ 'Confirmación de cita':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo para confirmar tu cita{cita}. ¿Todo en orden para asistir? Recuérdale dirección, hora y qué documentos llevar. Si no puede, reagenda en la misma llamada.',
+ 'En proceso de documentos':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo para dar seguimiento a tus documentos. ¿Cuáles ya tienes y cuáles te faltan? Objetivo: fecha para recibir los que faltan.',
+ 'Ganado':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo para agradecerte y saber cómo va todo. ¿Algo en lo que te podamos ayudar?',
+ 'Perdido':'Hola {nombre}, soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Objetivo: entender por qué no avanzó y ver si se puede retomar.',
+ 'Reactivación':'Hola {nombre}, soy {asesor} de {cliente}. Hace unos días dejaste tus datos y no logramos hablar. ¿Sigues interesado? Objetivo: reabrir la conversación y agendar.'
+};
 function waTpl(){var t=lsGet('wa_tpl');return !t||t===WA_OLD?WA_DEF:t}
 function waTpl3(){return lsGet('wa_tpl3')||WA_D3}
 function esDia3(id){var c=(S.colaItems||[]).filter(function(i){return i.id===id})[0];return !!(c&&/^Día 3:/.test(c.paso||''))}
-function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
-  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');return v.split('Bebo & Mike').join('{cliente}')}
-function waActual(l){return esDia3(l.id)?waTpl3():waTpl()}
+// clave de la plantilla de WhatsApp según el estatus (Nuevo usa la cadencia: primer contacto o día 3)
+function waKey(l){return l.etapa==='Nuevo'||!WA_E[l.etapa]?(esDia3(l.id)?'wa_tpl3':'wa_tpl'):'wa_e_'+l.etapa}
+function waDef(k){return k==='wa_tpl'?WA_DEF:k==='wa_tpl3'?WA_D3:WA_E[k.substring(5)]}
+function waGet(k){var t=lsGet(k);if(k==='wa_tpl'&&t===WA_OLD)t='';return t||waDef(k)}
+function waActual(l){return waGet(waKey(l))}
+function callKey(l){return 'call_'+l.etapa}
+function callGet(l){return lsGet(callKey(l))||CALL_E[l.etapa]||CALL_E['Nuevo']}
+function citaTxt(l){var v=String(l.citaFecha||'');var m=v.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);if(!m)return v?' del '+v:'';
+  var h=m[4]?' a las '+(((+m[4])%12)||12)+':'+m[5]+(+m[4]<12?' am':' pm'):'';return ' del '+m[3]+'/'+m[2]+h}
 function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
-  return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike').replace(/\{cliente\}/g,'Bebo & Mike').replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
+  return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike').replace(/\{cliente\}/g,'Bebo & Mike').replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
+function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
+  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');return v.split('Bebo & Mike').join('{cliente}')}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
   $('dAv').textContent=iniciales(l.nombre);$('dAv').style.display='';
   $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+esc(l.fecha)+' · '+esc(l.origen)+' · '+esc(l.canal)+(l.cargado?' · cargado '+esc(l.cargado):'')+(l.ultRespuesta?' · respondió '+esc(l.ultRespuesta):'');
-  var tpl=waTpl();
-  var ph=digits(phone(l));
+    var ph=digits(phone(l));
   var msg=encodeURIComponent(waTexto(waActual(l),l));
   if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var a=$('waLink'),x=byId(S.cur);if(a&&x)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(x),x)))}).catch(function(){})}
   var ownerOpts=['Unassigned'].concat(S.owners);
@@ -472,7 +498,7 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
-  sec('Plantillas de WhatsApp','wa','<label>Primer contacto (día 0 y demás)</label><textarea id="tplTxt" rows="5">'+esc(waTexto(tpl,l))+'</textarea><label style="margin-top:8px">Seguimiento del día 3'+(esDia3(l.id)?' · se usa hoy en este lead':'')+'</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="user" style="margin-top:4px">Variables: El texto ya sale con el nombre del lead y «Bebo & Mike»; puedes editarlo aquí y se aplica a todos los leads. Se guarda en este navegador.</div>');
+  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp'+(l.etapa==='Nuevo'?(esDia3(l.id)?' · seguimiento del día 3 (el que toca hoy)':' · primer contacto'):'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
   pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
@@ -507,7 +533,9 @@ $('dBody').addEventListener('click',function(e){
     run('addNote',S.cur,t).then(function(n){replaceLead(n);toast('Nota guardada');openLead(n.id);refreshView()}).catch(function(){e.target.disabled=false});
   }
 });
-$('dBody').addEventListener('input',function(e){if(e.target.id==='tplTxt'||e.target.id==='tplTxt3'){var l=byId(S.cur);lsSet(e.target.id==='tplTxt'?'wa_tpl':'wa_tpl3',waPlantilla(e.target.value,l));var a=$('waLink');if(a&&l)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(l),l)))}});
+$('dBody').addEventListener('input',function(e){var id=e.target.id,l=byId(S.cur);if(!l||(id!=='tplTxt'&&id!=='tplTxt3'&&id!=='callTxt'))return;
+  var k=id==='callTxt'?callKey(l):id==='tplTxt3'?(e.target.dataset.k||'wa_tpl3'):waKey(l);
+  lsSet(k,waPlantilla(e.target.value,l));var a=$('waLink');if(a)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(l),l)))});
 
 // desplegables -> botones: el <select> queda oculto (guarda el valor) y se muestran opciones en botones
 function pillify(root){
