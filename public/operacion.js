@@ -12,7 +12,7 @@ const db = getFirestore(initializeApp({
 }));
 const el = document.getElementById('pubBody');
 const key = new URLSearchParams(location.search).get('k') || location.hash.replace(/^#k=/, '');
-let snap = null, cur = 'mes', tab = 'res', lf = { q: '', e: '', n: 50 }, lista = [];
+let snap = null, cur = 'mes', tab = 'res', lf = { q: '', e: '', n: 50, open: {} }, lista = [];
 
 function pinta() {
   const f = new Date(snap.publicado);
@@ -34,7 +34,10 @@ async function carga() {
   try {
     const d = await getDoc(doc(db, 'publico', key));
     if (!d.exists()) { el.innerHTML = '<div class="load">Este enlace no es válido o todavía no se ha publicado.</div>'; return; }
-    snap = JSON.parse(d.data().json);
+    snap = JSON.parse(d.data().json); snap.leads = [];
+    const partes = await Promise.all(Array.from({ length: snap.trozos || 0 }, (_, i) => getDoc(doc(db, 'publico', key + '_l' + i))));
+    partes.forEach((p) => { if (p.exists()) snap.leads = snap.leads.concat(JSON.parse(p.data().json)); });
+    snap.leads.forEach((l, i) => { l._i = i; });
     document.getElementById('pubT').textContent = 'Operación · ' + (snap.cliente || '');
     pinta();
   } catch (e) { el.innerHTML = '<div class="load">No se pudo cargar. Intenta de nuevo en un momento.</div>'; }
@@ -44,6 +47,7 @@ el.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) { tab = b.dataset.tab; pinta(); }
   else if (b.dataset.e !== undefined) { lf.e = b.dataset.e; lf.n = 50; lf.foco = false; pinta(); }
+  else if (b.dataset.h !== undefined) { lf.open[b.dataset.h] = !lf.open[b.dataset.h]; lf.foco = false; pinta(); }
   else if (b.dataset.cp !== undefined) copia(window.Vista.filaTexto(lista[+b.dataset.cp]));
   else if (b.id === 'lfCopyAll') copia(lista.map(window.Vista.filaTexto).join('\n'));
   else if (b.id === 'lfMore') { lf.n += 100; pinta(); }

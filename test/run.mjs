@@ -243,13 +243,14 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.strictEqual((await a4.vistaPublicaToken()).token, t1); // estable
   const pubd = await a4.publicarVistaPublica(); assert.strictEqual(pubd.token, t1);
   const raw = fs.store.data.publico[t1]; assert.ok(raw && raw.json);
-  const snap = JSON.parse(raw.json); assert.deepStrictEqual(Object.keys(snap.periodos).sort(), ['30', '7', 'hoy', 'mes']);
+  const snap = JSON.parse(raw.json); snap.leads = []; for (let i = 0; i < snap.trozos; i++) snap.leads = snap.leads.concat(JSON.parse(fs.store.data.publico[t1 + '_l' + i].json)); assert.deepStrictEqual(Object.keys(snap.periodos).sort(), ['30', '7', 'hoy', 'mes']);
   assert.ok(snap.periodos.hoy.comentarios.every((c) => !/Rita A\b(?!\.)/.test(c.lead) && c.user === undefined), 'nombres abreviados y sin usuario');
   assert.ok(snap.periodos.hoy.comentarios.some((c) => c.lead === 'Rita B.' || c.lead === 'Rita A.'), JSON.stringify(snap.periodos.hoy.comentarios));
-  assert.ok(!raw.json.includes('@x.com'), 'el público no incluye correos');
+  assert.ok(!raw.json.includes('@x.com') && !JSON.stringify(snap.leads).includes('@x.com'), 'el público no incluye correos');
+  const rb2 = snap.leads.find((l) => l.n === 'Rita B'); assert.ok(rb2.h.some((x) => /cuota/.test(x.x) && x.u && x.d), 'el historial de notas va en el lead: ' + JSON.stringify(rb2.h));
   const ra = snap.leads.find((l) => l.n === 'Rita A'); assert.deepStrictEqual([ra.t, ra.c, ra.e], ['5051', 'Facebook', 'Por agendar'].map((x, i) => i === 2 ? ra.e : x)); assert.ok(!('correo' in ra) && !('historial' in ra));
   assert.ok(!JSON.stringify(snap.periodos).includes('5051'), 'los teléfonos solo van en la lista de leads, no en los periodos');
   const t2 = (await a4.regenerarVistaPublica()).token; assert.notStrictEqual(t2, t1);
-  assert.ok(!fs.store.data.publico[t1] && fs.store.data.publico[t2], 'al regenerar el enlace viejo deja de funcionar');
+  assert.ok(!fs.store.data.publico[t1] && !fs.store.data.publico[t1 + '_l0'] && fs.store.data.publico[t2] && fs.store.data.publico[t2 + '_l0'], 'al regenerar el enlace viejo (y sus trozos) deja de funcionar');
   console.log('enlace público OK');
 }

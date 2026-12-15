@@ -163,6 +163,11 @@ try {
   await pub.click('[data-tab=leads]'); await pub.waitForSelector('.cl-t tbody tr');
   const filas = await pub.locator('.cl-t tbody tr').count(); ok(filas >= 1, 'página pública: lista de leads (' + filas + ')');
   ok((await pub.textContent('.cl-t')).includes('Teléfono') && !(await pub.textContent('.cl-t')).includes('@'), 'página pública: nombre, teléfono, canal y estatus, sin correo');
+  await pub.fill('#lfQ', 'luis'); await pub.waitForFunction(() => document.querySelectorAll('.cl-t tbody tr').length === 1);
+  await pub.click('[data-h]'); await pub.waitForSelector('.cl-hr .cl-ev');
+  ok((await pub.textContent('.cl-hr')).includes('Llamada') && (await pub.textContent('.cl-hr')).includes('Buzón de voz'), 'página pública: historial del lead como línea de tiempo');
+  if (SH) await pub.screenshot({ path: path.join(SH, 'publica-historial.png') });
+  await pub.click('[data-h]'); await pub.waitForFunction(() => !document.querySelector('.cl-hr'));
   await pub.fill('#lfQ', 'ana'); await pub.waitForFunction(() => document.querySelectorAll('.cl-t tbody tr').length === 1);
   ok((await pub.inputValue('#lfQ')) === 'ana', 'página pública: la búsqueda conserva el cursor');
   await pub.click('[data-cp="0"]'); await pub.waitForSelector('.toast'); ok(true, 'página pública: copiar un lead');

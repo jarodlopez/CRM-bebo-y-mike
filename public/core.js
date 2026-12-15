@@ -705,7 +705,7 @@ export function createApi({ fs, db, getEmail }) {
     async regenerarVistaPublica() {
       const viejo = await tokenVista(false), nuevo = nuevoToken();
       const ops = [['set', doc(db, 'config', 'vista'), { token: nuevo }]];
-      if (viejo) ops.push(['delete', doc(db, 'publico', viejo)]);
+      if (viejo) (await getDocs(query(collection(db, 'publico')))).docs.forEach((d) => { if (d.id === viejo || d.id.indexOf(viejo + '_l') === 0) ops.push(['delete', doc(db, 'publico', d.id)]); });
       await commit(ops);
       return { token: nuevo, publicado: (await api.publicarVistaPublica()).publicado };
     },
@@ -718,10 +718,19 @@ export function createApi({ fs, db, getEmail }) {
       for (const k of Object.keys(rangos)) periodos[k] = await api.getResumenCliente(rangos[k], hoy, { publico: true });
       // lista de solo lectura para la dueña: nombre, teléfono, canal y estatus (sin correo ni historial), lo más reciente primero
       const ent = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
+      // historial de notas y gestiones (lo más reciente primero, máx. 10 líneas de 200 caracteres por lead)
+      const hist = (txt) => str(txt).split('\n').filter((x) => x.trim()).slice(0, 10).map((x) => {
+        const m = /^\[([^\]]+)\]\s*([^:]+):\s*([\s\S]*)$/.exec(x);
+        return m ? { d: m[1], u: m[2].trim(), x: m[3].substring(0, 200) } : { d: '', u: '', x: x.substring(0, 200) };
+      });
       const leads = Array.from(cache.values()).sort((a, b) => (ent(b) < ent(a) ? -1 : ent(b) > ent(a) ? 1 : 0)).slice(0, 3000)
-        .map((l) => ({ n: str(l.nombre), t: str(l.whatsapp || l.telefono || l.telefono2), c: str(l.canal), e: str(l.etapa), d: ent(l) }));
-      const publicado = new Date().toISOString();
-      await commit([['set', doc(db, 'publico', token), { json: JSON.stringify({ publicado, cliente: CONFIG.CLIENT_NAME, periodos, leads }), publicado }]]);
+        .map((l) => ({ n: str(l.nombre), t: str(l.whatsapp || l.telefono || l.telefono2), c: str(l.canal), e: str(l.etapa), d: ent(l), h: hist(l.historial) }));
+      const publicado = new Date().toISOString(), CH = 150, prefijo = token + '_l'; // los leads van en trozos para no pasar el límite de tamaño de un documento
+      const trozos = []; for (let i = 0; i < leads.length; i += CH) trozos.push(leads.slice(i, i + CH));
+      const ops = trozos.map((c, i) => ['set', doc(db, 'publico', prefijo + i), { json: JSON.stringify(c), publicado }]);
+      (await getDocs(query(collection(db, 'publico')))).docs.forEach((d) => { if (d.id.indexOf(prefijo) === 0 && +d.id.slice(prefijo.length) >= trozos.length) ops.push(['delete', doc(db, 'publico', d.id)]); });
+      ops.push(['set', doc(db, 'publico', token), { json: JSON.stringify({ publicado, cliente: CONFIG.CLIENT_NAME, periodos, trozos: trozos.length, totalLeads: leads.length }), publicado }]);
+      await commit(ops);
       return { token, publicado };
     },
 

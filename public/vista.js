@@ -6,6 +6,8 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
     wa: '<path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    note: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
     refresh: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>'
   };
   function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
@@ -51,6 +53,15 @@
       '<div class="card" style="margin-top:16px"><h3>Citas agendadas recientes</h3>' + (r.citas.length ? '<div class="cl-list">' + r.citas.map(function (c) { return '<div><b>' + esc(c.lead) + '</b><small>' + dmy(c.day) + '</small></div>'; }).join('') + '</div>' : '<div class="user">Sin citas nuevas en este periodo.</div>') + '</div></div></div>';
     return h;
   }
+  /** Línea de tiempo del lead (como la actividad de HubSpot): notas y gestiones, lo más reciente arriba. */
+  function timeline(h) {
+    if (!h || !h.length) return '<div class="user">Sin notas ni gestiones todavía.</div>';
+    return '<div class="cl-tl">' + h.map(function (x) {
+      var m = /^(Llamada|WhatsApp|Email):\s*([\s\S]*)$/.exec(x.x), tipo = m ? m[1] : 'Nota', txt = m ? m[2] : x.x, icono = tipo === 'Llamada' ? 'phone' : tipo === 'WhatsApp' ? 'wa' : tipo === 'Email' ? 'mail' : 'note';
+      return '<div class="cl-ev"><span class="cl-ei">' + ic(icono) + '</span><div><div class="cl-eh"><b>' + tipo + '</b><small>' + esc([x.u, x.d].filter(Boolean).join(' · ')) + '</small></div><p>' + esc(txt) + '</p></div></div>';
+    }).join('') + '</div>';
+  }
+
   /** Lista de solo lectura (nombre, teléfono, canal, estatus) con filtro por estatus, búsqueda y botones para copiar. */
   function leadsHtml(leads, f) {
     var q = String(f.q || '').toLowerCase().trim(), est = f.e || '';
@@ -62,7 +73,8 @@
     var n = f.n || 50;
     h += '<div class="tw"><table class="cl-t"><thead><tr><th>Nombre</th><th>Teléfono</th><th>Canal</th><th>Estatus</th><th>Recibido</th><th></th></tr></thead><tbody>' +
       lista.slice(0, n).map(function (l, i) {
-        return '<tr><td><b>' + esc(l.n || '(sin nombre)') + '</b></td><td>' + esc(l.t || '—') + '</td><td>' + esc(l.c || '—') + '</td><td><span class="chip">' + esc(l.e) + '</span></td><td>' + dmy(l.d) + '</td><td><button class="btn s" data-cp="' + i + '">Copiar</button></td></tr>';
+        return '<tr><td><b>' + esc(l.n || '(sin nombre)') + '</b></td><td>' + esc(l.t || '—') + '</td><td>' + esc(l.c || '—') + '</td><td><span class="chip">' + esc(l.e) + '</span></td><td>' + dmy(l.d) + '</td><td class="cl-ac"><button class="btn s" data-h="' + l._i + '">' + (f.open && f.open[l._i] ? 'Ocultar' : 'Historial' + (l.h && l.h.length ? ' (' + l.h.length + ')' : '')) + '</button> <button class="btn s" data-cp="' + i + '">Copiar</button></td></tr>' +
+          (f.open && f.open[l._i] ? '<tr class="cl-hr"><td colspan="6">' + timeline(l.h) + '</td></tr>' : '');
       }).join('') + '</tbody></table></div>' +
       (lista.length > n ? '<div style="margin-top:10px"><button class="btn s" id="lfMore">Mostrar más (' + (lista.length - n) + ' restantes)</button></div>' : '') + '</div>';
     return { html: h, lista: lista };
