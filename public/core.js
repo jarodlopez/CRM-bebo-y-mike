@@ -908,7 +908,8 @@ export function createApi({ fs, db, getEmail }) {
       '- Leads trabajados: ' + Object.keys(contactados).length + ' (nuevos del mes: ' + Object.keys(contactados).filter(esNuevoMes).length + ' · reactivación: ' + Object.keys(contactados).filter((id) => !esNuevoMes(id)).length + ')',
       '- Respondieron: ' + Object.keys(contactados).filter((id) => exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Sin respuesta: ' + Object.keys(contactados).filter((id) => !exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Negocios perdidos: ' + perdidosIds().length,
       '- Gestiones: ' + Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'Llamada').length, 0) + ' llamadas · ' +
-        Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'WhatsApp').length, 0) + ' WhatsApp', '',
+        Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'WhatsApp').length, 0) + ' WhatsApp · ' +
+        Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'Email').length, 0) + ' emails', '',
       '🚗 *AGENDAMIENTOS DEL DÍA*', ''];
     if (!vivo.length) out.push('No se generaron agendamientos en el día de hoy.', '');
     else {
@@ -982,6 +983,17 @@ export function createApi({ fs, db, getEmail }) {
     if (!sinExito.length) out.push('Ninguno.');
     sinExito.forEach((id) => out.push(lineaLead(id, false)));
     out.push('');
+    // acumulado del mes (hasta el día del reporte): todos los leads gestionados, con la parte de reactivación aparte
+    {
+      const mesLogs = (await logsBetween(day.substring(0, 8) + '01', day)).filter((x) => TIPOS.indexOf(x.action) !== -1 && (opts.usuario === 'all' || x.user === me()));
+      const tot = { leads: {}, Llamada: 0, WhatsApp: 0, Email: 0 }, rea = { leads: {}, Llamada: 0, WhatsApp: 0, Email: 0 };
+      mesLogs.forEach((x) => {
+        const l = leadById.get(x.id), f = l && fechaToKey(l.fecha), esR = !!(f && f.substring(0, 7) !== day.substring(0, 7));
+        [tot].concat(esR ? [rea] : []).forEach((t) => { t.leads[x.id] = 1; t[x.action]++; });
+      });
+      out.push('', '📆 *Acumulado del mes*', '- Leads gestionados: ' + Object.keys(tot.leads).length + ' · Llamadas: ' + tot.Llamada + ' · WhatsApp: ' + tot.WhatsApp + ' · Emails: ' + tot.Email,
+        '- Reactivación: ' + Object.keys(rea.leads).length + ' leads trabajados · ' + rea.Llamada + ' llamadas · ' + rea.WhatsApp + ' WhatsApp' + (rea.Email ? ' · ' + rea.Email + ' emails' : ''));
+    }
     out.push('', '📈 *Resultados*', '- Total de citas agendadas: ' + vivo.length, '- Ventas concretadas: ' + Object.keys(ventas).length, '',
       'Total de contactos gestionados: ' + orden.length, '', 'Quedo atento a cualquier comentario. ¡Gracias por el apoyo!');
     return out.join('\n').replace(/\n{3,}/g, '\n\n');

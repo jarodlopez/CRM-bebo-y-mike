@@ -55,6 +55,7 @@ assert.strictEqual(ctl.hoy.intentos, 4); assert.strictEqual(ctl.hoy.contactados,
 const rep = await api.getReport('cierre', undefined, { usuario: 'all' });
 assert.ok(rep.includes('CIERRE DE GESTIÓN | JAROD') && rep.includes('Leads trabajados: 3') && rep.includes('Sin respuesta: 1'), rep);
 assert.ok(rep.includes('AGENDAMIENTOS DEL DÍA') && rep.includes('Nombre: Ana "La Jefa" Pérez') && rep.includes('Total de citas agendadas: 1'), rep);
+assert.ok(rep.includes('Acumulado del mes') && /Leads gestionados: 3 · Llamadas: 3 · WhatsApp: 1 · Emails: 0/.test(rep) && /Reactivación: 0 leads trabajados/.test(rep), rep);
 assert.ok(rep.includes('Total de contactos gestionados: 3') && rep.includes('Ventas concretadas: 0'), rep);
 assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RESPUESTA') && rep.includes('LEADS QUE RESPONDIERON'), rep);
 {
