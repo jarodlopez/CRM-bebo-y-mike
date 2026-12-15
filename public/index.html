@@ -607,6 +607,9 @@ function paintCtl(){
      '<div class="pts-b"><div class="prog"><i style="width:'+Math.min(100,pPct)+'%"></i></div>'+
      '<div class="user">'+(pts>=metaPts?'✅ Meta mínima cumplida':'Faltan <b>'+falta+'</b> puntos (≈ '+Math.ceil(falta/pi)+' llamadas o '+Math.ceil(falta/pa)+' agendamiento'+(Math.ceil(falta/pa)===1?'':'s')+')')+
        ' · '+hoy.intentos+' intentos × '+pi+' = '+ptsInt+' + '+hoy.agend+' agendamientos × '+pa+' = '+ptsAg+' · equivale a '+eq+' de '+ml+' llamadas mínimas</div></div></div>'+
+     '<div class="pts '+(hoy.llamadas>=ml?'ok':'')+'" id="kpiLlam"><div class="pts-n"><span class="cq-ico">'+svg('phone')+'</span><div><b>'+hoy.llamadas+'</b><small> / '+ml+' llamadas del día</small></div></div>'+
+     '<div class="pts-b"><div class="prog"><i style="width:'+Math.min(100,pctOf(hoy.llamadas,ml))+'%"></i></div>'+
+     '<div class="user">'+(hoy.llamadas>=ml?'Meta de llamadas cumplida':'Faltan <b>'+(ml-hoy.llamadas)+'</b> llamadas')+(hoy.agend?' · con '+hoy.agend+' agendamiento'+(hoy.agend===1?'':'s')+' (cada uno equivale a '+Math.round(pa/pi)+' llamadas) llevas '+(hoy.llamadas+Math.round(hoy.agend*pa/pi))+' de '+ml:'')+'</div></div></div>'+
      '<div><b>'+hoy.intentos+'</b> / '+mi+' intentos de contacto ('+pctOf(hoy.intentos,mi)+'%)</div>'+
      '<div class="prog"><i style="width:'+Math.min(100,pctOf(hoy.intentos,mi))+'%"></i></div>'+
      '<div class="user">Llamadas '+hoy.llamadas+' · WhatsApp '+hoy.whatsapp+' · Emails '+hoy.emails+'</div>'+
@@ -620,7 +623,7 @@ function paintCtl(){
      '</div>'+
      '<h3 style="margin-top:6px">Acumulado del mes</h3>'+
      '<div class="grid kpis">'+
-       kpi(ptsMes+(metaMes?' / '+metaMes:''),'Puntos del mes'+(metaMes?' ('+pctOf(ptsMes,metaMes)+'% del mínimo acumulado)':''))+kpi(mes.intentos,'Intentos')+kpi(mes.leads,'Leads gestionados')+
+       kpi(ptsMes+(metaMes?' / '+metaMes:''),'Puntos del mes'+(metaMes?' ('+pctOf(ptsMes,metaMes)+'% del mínimo acumulado)':''))+kpi(mes.llamadas+' / '+(ml*c.transcurridos),'Llamadas del mes (meta '+ml+'/día hábil)')+kpi(mes.intentos,'Intentos')+kpi(mes.leads,'Leads gestionados')+
        kpi(mes.contactados+' ('+pctOf(mes.contactados,mes.leads)+'%)','Contactados')+
        kpi(mes.agend,'Agendamientos'+(ma?' · meta '+ma:''))+
        kpi(runMes,'Run rate agendamientos a fin de mes'+(ma?' ('+pctOf(runMes,ma)+'% de la meta)':''))+
