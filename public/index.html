@@ -416,16 +416,16 @@ function showRes(tipo){
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
-var WA_DEF='Hola {nombre}, soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
-var WA_D3='Hola {nombre}, soy {asesor} de {cliente}. Hace unos días te escribí por la información que solicitaste y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
+var WA_DEF='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
+var WA_D3='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días te escribí por la información que solicitaste y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
 var WA_E={
- 'Por agendar':'Hola {nombre}, soy {asesor} de {cliente}. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
- 'Por reagendar':'Hola {nombre}, soy {asesor} de {cliente}. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
- 'Confirmación de cita':'Hola {nombre}, soy {asesor} de {cliente}. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
- 'En proceso de documentos':'Hola {nombre}, soy {asesor} de {cliente}. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
- 'Ganado':'Hola {nombre}, soy {asesor} de {cliente}. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
- 'Perdido':'Hola {nombre}, soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
- 'Reactivación':'Hola {nombre}, soy {asesor} de {cliente}. Hace unos días dejaste tus datos para recibir información y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
+ 'Por agendar':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
+ 'Por reagendar':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
+ 'Confirmación de cita':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
+ 'En proceso de documentos':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
+ 'Ganado':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
+ 'Perdido':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
+ 'Reactivación':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días dejaste tus datos para recibir información y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
 };
 var CALL_E={
  'Nuevo':'Hola, ¿hablo con {nombre}? Soy {asesor} de {cliente}. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
@@ -450,9 +450,9 @@ function callGet(l){return lsGet(callKey(l))||CALL_E[l.etapa]||CALL_E['Nuevo']}
 function citaTxt(l){var v=String(l.citaFecha||'');var m=v.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);if(!m)return v?' del '+v:'';
   var h=m[4]?' a las '+(((+m[4])%12)||12)+':'+m[5]+(+m[4]<12?' am':' pm'):'';return ' del '+m[3]+'/'+m[2]+h}
 function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
-  return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike').replace(/\{cliente\}/g,'Bebo & Mike').replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
+  return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike Mitsubishi').replace(/\{cliente\}/g,'Bebo & Mike Mitsubishi').replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
 function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
-  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');return v.split('Bebo & Mike').join('{cliente}')}
+  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');return v.split('Bebo & Mike Mitsubishi').join('{cliente}').split('Bebo & Mike').join('{cliente}')}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
