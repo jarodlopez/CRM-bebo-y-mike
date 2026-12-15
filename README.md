@@ -48,7 +48,7 @@ La pantalla **Operación** (números del periodo, embudo, canales, actividad por
 
 - En el CRM: menú **Vista clienta** → «Copiar enlace». «Cambiar enlace» crea uno nuevo y el anterior deja de funcionar.
 - El enlace es `…/operacion.html?k=<clave>`. La clave es larga y aleatoria: quien tenga el enlace ve la pantalla; nadie puede listar ni leer los leads.
-- Lo publicado **no** incluye teléfonos ni correos; los nombres van abreviados («Rita A.»).
+- Pestaña **Leads** (solo lectura): nombre, teléfono, canal, estatus y fecha de recibido, con búsqueda, filtro por estatus y botones para copiar. No incluye correos ni historial, y no se puede editar ni asignar nada desde ahí. Los comentarios de la pestaña Resultados llevan nombres abreviados («Rita A.»).
 - Los números se actualizan cada vez que tú abres el CRM (y cada 10 minutos mientras está abierto). Si el CRM no se abre, la página pública muestra la hora de la última actualización.
 - Hay que publicar `firestore.rules` (Firestore → Reglas) una vez: agrega la lectura pública del documento `publico/<clave>`.
 - «Lo que dicen los clientes» sale de las **notas** del lead (Notas e historial) y de las respuestas registradas con comentario.

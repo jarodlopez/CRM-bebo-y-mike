@@ -160,7 +160,14 @@ try {
   await pub.goto('http://127.0.0.1:3113/operacion.html?k=' + key, { waitUntil: 'commit' });
   await pub.waitForSelector('.cl-k', { timeout: 8000 });
   ok((await pub.locator('.cl-k').count()) === 6 && (await pub.textContent('#pubBody')).includes('Lo que dicen los clientes'), 'página pública: se ve sin iniciar sesión');
-  ok(!(await pub.textContent('body')).includes('505111'), 'página pública: sin teléfonos');
+  await pub.click('[data-tab=leads]'); await pub.waitForSelector('.cl-t tbody tr');
+  const filas = await pub.locator('.cl-t tbody tr').count(); ok(filas >= 1, 'página pública: lista de leads (' + filas + ')');
+  ok((await pub.textContent('.cl-t')).includes('Teléfono') && !(await pub.textContent('.cl-t')).includes('@'), 'página pública: nombre, teléfono, canal y estatus, sin correo');
+  await pub.fill('#lfQ', 'ana'); await pub.waitForFunction(() => document.querySelectorAll('.cl-t tbody tr').length === 1);
+  ok((await pub.inputValue('#lfQ')) === 'ana', 'página pública: la búsqueda conserva el cursor');
+  await pub.click('[data-cp="0"]'); await pub.waitForSelector('.toast'); ok(true, 'página pública: copiar un lead');
+  ok((await pub.locator('input,select,textarea').count()) === 1 && (await pub.locator('[data-e]').count()) >= 2, 'página pública: solo lectura (solo el campo de búsqueda)');
+
   if (SH) { await pub.waitForTimeout(300); await pub.screenshot({ path: path.join(SH, 'publica.png') }); }
   await pub.close(); await pg.bringToFront();
   await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');

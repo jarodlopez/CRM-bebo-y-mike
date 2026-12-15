@@ -716,8 +716,12 @@ export function createApi({ fs, db, getEmail }) {
       const rangos = { hoy: hoy, '7': addDays(hoy, -6), '30': addDays(hoy, -29), mes: hoy.substring(0, 8) + '01' };
       const periodos = {};
       for (const k of Object.keys(rangos)) periodos[k] = await api.getResumenCliente(rangos[k], hoy, { publico: true });
+      // lista de solo lectura para la dueña: nombre, teléfono, canal y estatus (sin correo ni historial), lo más reciente primero
+      const ent = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
+      const leads = Array.from(cache.values()).sort((a, b) => (ent(b) < ent(a) ? -1 : ent(b) > ent(a) ? 1 : 0)).slice(0, 3000)
+        .map((l) => ({ n: str(l.nombre), t: str(l.whatsapp || l.telefono || l.telefono2), c: str(l.canal), e: str(l.etapa), d: ent(l) }));
       const publicado = new Date().toISOString();
-      await commit([['set', doc(db, 'publico', token), { json: JSON.stringify({ publicado, cliente: CONFIG.CLIENT_NAME, periodos }), publicado }]]);
+      await commit([['set', doc(db, 'publico', token), { json: JSON.stringify({ publicado, cliente: CONFIG.CLIENT_NAME, periodos, leads }), publicado }]]);
       return { token, publicado };
     },
 

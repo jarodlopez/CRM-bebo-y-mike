@@ -51,5 +51,22 @@
       '<div class="card" style="margin-top:16px"><h3>Citas agendadas recientes</h3>' + (r.citas.length ? '<div class="cl-list">' + r.citas.map(function (c) { return '<div><b>' + esc(c.lead) + '</b><small>' + dmy(c.day) + '</small></div>'; }).join('') + '</div>' : '<div class="user">Sin citas nuevas en este periodo.</div>') + '</div></div></div>';
     return h;
   }
-  window.Vista = { html: html, bar: bar, dmy: dmy };
+  /** Lista de solo lectura (nombre, teléfono, canal, estatus) con filtro por estatus, búsqueda y botones para copiar. */
+  function leadsHtml(leads, f) {
+    var q = String(f.q || '').toLowerCase().trim(), est = f.e || '';
+    var estados = {}; leads.forEach(function (l) { estados[l.e] = (estados[l.e] || 0) + 1; });
+    var lista = leads.filter(function (l) { return (!est || l.e === est) && (!q || (l.n + ' ' + l.t + ' ' + l.c).toLowerCase().indexOf(q) !== -1); });
+    var h = '<div class="card"><h3>Leads (solo lectura)</h3><div class="cl-bar"><input type="search" id="lfQ" placeholder="Buscar nombre, teléfono o canal…" value="' + esc(f.q || '') + '" style="min-width:240px"><span class="sp"></span><span class="user">' + lista.length + ' de ' + leads.length + '</span><button class="btn s" id="lfCopyAll">Copiar lista</button></div>' +
+      '<div class="pills" style="margin-bottom:12px"><button type="button" class="pill' + (!est ? ' on' : '') + '" data-e="">Todos (' + leads.length + ')</button>' +
+      Object.keys(estados).sort(function (a, b) { return estados[b] - estados[a]; }).map(function (k) { return '<button type="button" class="pill' + (est === k ? ' on' : '') + '" data-e="' + esc(k) + '">' + esc(k) + ' (' + estados[k] + ')</button>'; }).join('') + '</div>';
+    var n = f.n || 50;
+    h += '<div class="tw"><table class="cl-t"><thead><tr><th>Nombre</th><th>Teléfono</th><th>Canal</th><th>Estatus</th><th>Recibido</th><th></th></tr></thead><tbody>' +
+      lista.slice(0, n).map(function (l, i) {
+        return '<tr><td><b>' + esc(l.n || '(sin nombre)') + '</b></td><td>' + esc(l.t || '—') + '</td><td>' + esc(l.c || '—') + '</td><td><span class="chip">' + esc(l.e) + '</span></td><td>' + dmy(l.d) + '</td><td><button class="btn s" data-cp="' + i + '">Copiar</button></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      (lista.length > n ? '<div style="margin-top:10px"><button class="btn s" id="lfMore">Mostrar más (' + (lista.length - n) + ' restantes)</button></div>' : '') + '</div>';
+    return { html: h, lista: lista };
+  }
+  function filaTexto(l) { return [l.n, l.t, l.c, l.e].join(' · '); }
+  window.Vista = { html: html, bar: bar, dmy: dmy, leadsHtml: leadsHtml, filaTexto: filaTexto };
 })();
