@@ -74,6 +74,8 @@ try {
   ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Toca:'), 'contacto hoy: 0 intentos y muestra qué toca');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
   ok(/^Hola \w+, soy Jarod de Bebo & Mike\. Te escribo/.test(wa) && !/Stars|\(/.test(wa) && /otro horario/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
+  const area = await pg.inputValue('#tplTxt');
+  ok(/^Hola \w+, soy Jarod de Bebo & Mike\./.test(area) && !/[{}]/.test(area) && !/Hilux|Stars/.test(area), 'la plantilla de la tarjeta ya sale con el nombre del lead y Bebo & Mike');
   const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
   ok(/Hace unos días te escribí/.test(t3) && /otro|horario|prefieres/.test(t3) && !/[{}]/.test(t3), 'el lead en día 3 usa el mensaje de seguimiento del día 3');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');

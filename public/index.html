@@ -415,11 +415,13 @@ function showRes(tipo){
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
-var WA_DEF='Hola {nombre}, soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información sobre {vehiculo}. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
-var WA_D3='Hola {nombre}, soy {asesor} de {cliente}. Hace unos días te escribí por {vehiculo} y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
+var WA_DEF='Hola {nombre}, soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
+var WA_D3='Hola {nombre}, soy {asesor} de {cliente}. Hace unos días te escribí por la información que solicitaste y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
 function waTpl(){var t=lsGet('wa_tpl');return !t||t===WA_OLD?WA_DEF:t}
 function waTpl3(){return lsGet('wa_tpl3')||WA_D3}
 function esDia3(id){var c=(S.colaItems||[]).filter(function(i){return i.id===id})[0];return !!(c&&/^Día 3:/.test(c.paso||''))}
+function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
+  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');return v.split('Bebo & Mike').join('{cliente}')}
 function waActual(l){return esDia3(l.id)?waTpl3():waTpl()}
 function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
   return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike').replace(/\{cliente\}/g,'Bebo & Mike').replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
@@ -470,7 +472,7 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
-  sec('Plantillas de WhatsApp','wa','<label>Primer contacto (día 0 y demás)</label><textarea id="tplTxt" rows="5">'+esc(tpl)+'</textarea><label style="margin-top:8px">Seguimiento del día 3'+(esDia3(l.id)?' · se usa hoy en este lead':'')+'</label><textarea id="tplTxt3" rows="4">'+esc(waTpl3())+'</textarea><div class="user" style="margin-top:4px">Variables: {nombre}, {asesor}, {cliente}, {vehiculo}. «Asesor» sale de tu nombre en Reportes. Se guarda en este navegador.</div>');
+  sec('Plantillas de WhatsApp','wa','<label>Primer contacto (día 0 y demás)</label><textarea id="tplTxt" rows="5">'+esc(waTexto(tpl,l))+'</textarea><label style="margin-top:8px">Seguimiento del día 3'+(esDia3(l.id)?' · se usa hoy en este lead':'')+'</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="user" style="margin-top:4px">Variables: El texto ya sale con el nombre del lead y «Bebo & Mike»; puedes editarlo aquí y se aplica a todos los leads. Se guarda en este navegador.</div>');
   pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
@@ -505,7 +507,7 @@ $('dBody').addEventListener('click',function(e){
     run('addNote',S.cur,t).then(function(n){replaceLead(n);toast('Nota guardada');openLead(n.id);refreshView()}).catch(function(){e.target.disabled=false});
   }
 });
-$('dBody').addEventListener('input',function(e){if(e.target.id==='tplTxt'||e.target.id==='tplTxt3'){lsSet(e.target.id==='tplTxt'?'wa_tpl':'wa_tpl3',e.target.value);var a=$('waLink'),l=byId(S.cur);if(a&&l)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(l),l)))}});
+$('dBody').addEventListener('input',function(e){if(e.target.id==='tplTxt'||e.target.id==='tplTxt3'){var l=byId(S.cur);lsSet(e.target.id==='tplTxt'?'wa_tpl':'wa_tpl3',waPlantilla(e.target.value,l));var a=$('waLink');if(a&&l)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(l),l)))}});
 
 // desplegables -> botones: el <select> queda oculto (guarda el valor) y se muestran opciones en botones
 function pillify(root){
