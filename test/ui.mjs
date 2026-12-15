@@ -65,8 +65,10 @@ try {
   ok(true, 'omitir pasa a la tarea 2');
   if (SH) await shot('tarea');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
-  await pg.waitForFunction("document.querySelector('#dTask').textContent.includes('TAREA 1 DE 2')", null, { timeout: 8000 });
-  ok((await pg.innerText('#dTask')).includes('1 completadas'), 'al registrar el intento la tarea se completa y pasa a la siguiente pendiente');
+  await pg.waitForFunction("document.querySelector('#cqNext') && document.querySelector('#cqNext').textContent.includes('Siguiente lead')", null, { timeout: 8000 });
+  ok((await pg.innerText('#dTask')).includes('1 completadas') && (await pg.innerText('#dTask')).includes('TAREA 2 DE 2'), 'al registrar el intento aparece el botón «Siguiente lead» (sin saltar solo)');
+  await pg.click('#cqNext'); await pg.waitForFunction("document.querySelector('#dTask').textContent.includes('TAREA 1 DE 2')", null, { timeout: 8000 });
+  ok(true, 'el botón lleva al siguiente lead de la cola');
   await pg.click('#cqStop').catch(() => {}); await pg.click('#cqExit'); await pg.evaluate(() => { S.cq = null; renderCola(); }); await pg.waitForSelector('.qr');
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
   ok((await pg.innerText('#att .att-n')).includes('0 / 1'), 'intentos de hoy 0 / 1');

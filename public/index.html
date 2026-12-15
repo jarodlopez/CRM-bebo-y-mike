@@ -734,17 +734,17 @@ function cqGo(dir){
 }
 function cqDone(id){
   if(!S.cq||S.cq.ids[S.cq.i]!==id)return;
-  S.cq.done[id]=1;toast('Tarea completada');
-  setTimeout(function(){if(S.cq&&S.cq.ids[S.cq.i]===id&&S.cur===id)cqGo(1)},900);
+  S.cq.done[id]=1;toast('Gestión registrada');
+  paintTask(); // ahora aparece el botón «Siguiente lead»; tú decides cuándo pasar
 }
 function paintTask(){
   var t=$('dTask'),q=S.cq;
   if(!q||!S.cur||q.ids[q.i]!==S.cur){t.classList.add('hide');return}
   var d=Object.keys(q.done).length,seg='';
   for(var k=0;k<q.ids.length&&q.ids.length<=40;k++)seg+='<i class="'+(q.done[q.ids[k]]?'ok':k===q.i?'cur':'')+'"></i>';
-  t.innerHTML='<div class="dt-top"><b>TAREA '+(q.i+1)+' DE '+q.ids.length+'</b><span>'+d+' completadas'+(q.done[S.cur]?' · esta ya está hecha':'')+'</span></div>'+
+  t.innerHTML='<div class="dt-top"><b>TAREA '+(q.i+1)+' DE '+q.ids.length+'</b><span>'+d+' completadas'+(q.done[S.cur]?' · gestión hecha':'')+'</span></div>'+
     '<div class="dt-seg">'+seg+'</div>'+
-    '<div class="dt-b"><button class="btn s" id="cqPrev"'+(q.i?'':' disabled')+'>Anterior</button><span class="sp"></span><button class="btn s" id="cqSkip">Omitir</button><button class="btn s p" id="cqNext">Completar y siguiente</button><button class="btn s" id="cqExit">Salir</button></div>';
+    '<div class="dt-b"><button class="btn s" id="cqPrev"'+(q.i?'':' disabled')+'>Anterior</button><span class="sp"></span><button class="btn s" id="cqSkip">Omitir</button>'+(q.done[S.cur]?'<button class="btn p cq-go2" id="cqNext">Siguiente lead '+svg('chev')+'</button>':'<button class="btn s p" id="cqNext">Completar y siguiente</button>')+'<button class="btn s" id="cqExit">Salir</button></div>';
   t.classList.remove('hide');
 }
 $('drawer').addEventListener('click',function(e){
