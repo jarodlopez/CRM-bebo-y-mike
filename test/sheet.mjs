@@ -20,16 +20,16 @@ class Sheet {
   insertRowsAfter(_, n) { for (let i = 0; i < n; i++) this.g.push(Array(this.getMaxColumns()).fill('')); }
   insertColumnsAfter(_, n) { this.g.forEach((r) => { for (let i = 0; i < n; i++) r.push(''); }); }
   hideColumns() {}
-  copyTo(ss) { const s = new Sheet('Copia de ' + this.name, ss, this.g.length, this.getMaxColumns()); s.g = this.g.map((r) => r.slice()); s.dv = this.dv; ss.sheets.push(s); return s; }
+  copyTo(ss) { const s = new Sheet('Copia de ' + this.name, ss, this.g.length, this.getMaxColumns()); s.g = this.g.map((r) => r.slice()); s.dv = this.dv; s.strict = this.strict ? Object.assign({}, this.strict) : null; ss.sheets.push(s); return s; }
   getRange(r, c, nr = 1, nc = 1) {
     const s = this, cell = (i, j) => { while (s.g.length < r + i) s.g.push(Array(s.getMaxColumns()).fill('')); return [r - 1 + i, c - 1 + j]; };
     const self = {
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const [a, b] = cell(i, j); return s.g[a][b]; })),
       getValue: () => s.g[r - 1][c - 1],
-      setValues: (vs) => { vs.forEach((row, i) => row.forEach((v, j) => { const [a, b] = cell(i, j); s.g[a][b] = v; })); return self; },
+      setValues: (vs) => { if (s.strict) vs.forEach((row) => row.forEach((v, j) => { const col = c - 1 + j, ok = s.strict[col]; if (ok && String(v).trim() && ok.indexOf(v) === -1) throw new Error('The data you entered in cell violates the data validation rules'); })); vs.forEach((row, i) => row.forEach((v, j) => { const [a, b] = cell(i, j); s.g[a][b] = v; })); return self; },
       setValue: (v) => { s.g[r - 1][c - 1] = v; return self; },
       setFormula: (f) => { s.g[r - 1][c - 1] = f; return self; },
-      setFontWeight: () => self, setNumberFormat: () => self, copyTo: () => self,
+      clearDataValidations: () => { s.strict = null; return self; }, setFontWeight: () => self, setNumberFormat: () => self, copyTo: () => self,
       getDataValidations: () => [Array.from({ length: nc }, (_, j) => s.dv[c + j] || null)]
     };
     return self;
@@ -43,6 +43,7 @@ const plantilla = mk('Agendamientos Plantilla Base');
 const lista = (arr) => ({ getCriteriaType: () => 'LIST', getCriteriaValues: () => [arr] });
 plantilla.dv[3] = lista(['Campañas Meta', 'Facebook', 'Email']); plantilla.dv[4] = lista(['Form', 'DM']);
 for (let r = 8; r < 60; r++) plantilla.g[r][7] = 'Bebo'; // vendedor por defecto en las filas en blanco
+plantilla.strict = { 7: ['Ricardo', 'Tricia', 'Juan Barcelo', 'otro', 'Bebo'] }; // desplegable estricto de Vendedor (como en las pestañas de Reactivación)
 mk('Plantilla Base'); for (let r = 0; r < 8; r++) ss.sheets[1].g[r] = Array(30).fill('');
 const tab = mk('Agendamientos ' + mesActual); tab.g = plantilla.g.map((r) => r.slice());
 for (let r = 8; r < 60; r++) tab.g[r][7] = 'Bebo';
@@ -193,6 +194,7 @@ console.log('eliminar en la hoja OK');
   console.log('reactivación del mes OK');
 
   // mover lo que ya estaba en Agendamientos con fecha de otro mes
+  re.g[10][1] = 'Viejo Uno'; re.g[10][4] = 'SI ✅'; // fila escrita a medias por un intento anterior: se completa, no se duplica
   const lugar = tab.g.findIndex((r) => !String(r[1]).trim() && r[7] === 'Bebo');
   const poner = (i, n, f) => { tab.g[i][1] = n; tab.g[i][12] = f; tab.g[i][7] = 'Mike'; };
   const pre = tab.g.filter((r) => String(r[1]).trim()).length;
@@ -204,6 +206,8 @@ console.log('eliminar en la hoja OK');
   assert.strictEqual(mv.movidos, 2);
   const nombresRe = re.g.map((r) => r[1]);
   assert.ok(nombresRe.includes('Viejo Uno') && nombresRe.includes('Viejo Dos'));
+  assert.strictEqual(nombresRe.filter((x) => x === 'Viejo Uno').length, 1, 'no se duplica la fila a medias');
+  assert.strictEqual(re.g[10][7], 'Mike', 'se completó con el vendedor aunque no esté en el desplegable');
   const nombresAg = tab.g.map((r) => r[1]);
   assert.ok(!nombresAg.includes('Viejo Uno') && !nombresAg.includes('Viejo Dos') && nombresAg.includes('Nuevo Del Mes') && nombresAg.includes('Sin Fecha'));
   assert.strictEqual(tab.g.filter((r) => String(r[1]).trim()).length, pre + 2, 'quedan sin huecos');

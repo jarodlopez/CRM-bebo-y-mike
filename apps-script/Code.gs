@@ -181,6 +181,16 @@ function enLista_(v, lista, def) {
   return def;
 }
 
+/**
+ * Escribe valores en la hoja. Las pestañas de Reactivación (copiadas de la plantilla) traen desplegables estrictos (p. ej. Vendedor: Ricardo / Tricia / Juan Barcelo / otro)
+ * y Sheets rechaza lo que no esté en la lista y corta el script a la mitad. Si pasa, se quitan los desplegables de esas celdas y se vuelve a escribir.
+ */
+function put_(sh, row, col, nrows, ncols, vals) {
+  var rng = sh.getRange(row, col, nrows, ncols);
+  try { rng.setValues(vals); }
+  catch (e) { rng.clearDataValidations(); rng.setValues(vals); }
+}
+
 // ====== LEADS -> "Agendamientos <Mes>" ======
 function readTab_(sh) {
   var max = Math.max(sh.getMaxRows() - FIRST_ROW_ + 1, 1);
@@ -275,7 +285,7 @@ function syncLeads_(req) {
     var t = tabs[n], sh = t.sh;
     var need = FIRST_ROW_ + t.vals.length - 1;
     if (t.add.length && sh.getMaxRows() < need) sh.insertRowsAfter(sh.getMaxRows(), need - sh.getMaxRows());
-    Object.keys(t.dirty).concat(t.add).forEach(function (i) { sh.getRange(FIRST_ROW_ + +i, START_COL_, 1, COLS_.length).setValues([t.vals[i]]); });
+    Object.keys(t.dirty).concat(t.add).forEach(function (i) { put_(sh, FIRST_ROW_ + +i, START_COL_, 1, COLS_.length, [t.vals[i]]); });
   });
   return res;
 }
@@ -310,7 +320,7 @@ function moverReactivacion_(req) {
     vals.forEach(function (r, i) {
       if (!String(r[COL_.nombre]).trim()) return;
       var k = fechaMes_(r[COL_.fecha]);
-      if (!k) { res.sinFecha.push(String(r[COL_.nombre]).trim()); return; }
+      if (!k) { if (info.idx === mesIdx_()) res.sinFecha.push(String(r[COL_.nombre]).trim()); return; } // solo se avisa de las del mes en curso
       if (k < mes) mover.push(i);
     });
     if (!mover.length) return;
@@ -320,10 +330,14 @@ function moverReactivacion_(req) {
     ensureHeaders_(sh);
     var dst = reactTab_(info.idx), dvals = readTab_(dst), next = nextFree_(dvals), need = next + mover.length - 1;
     if (dst.getMaxRows() < need) dst.insertRowsAfter(dst.getMaxRows(), need - dst.getMaxRows());
-    mover.forEach(function (i, n) {
-      var row = vals[i].slice();
+    // si en la pestaña de destino ya hay una fila sin CRM ID con el mismo nombre (p. ej. una escrita a medias), se completa esa en vez de duplicarla
+    var libres = {}; dvals.forEach(function (r, i) { if (String(r[COL_.nombre]).trim() && !String(r[COL_.id]).trim()) libres[norm_(r[COL_.nombre])] = i; });
+    var extra = 0;
+    mover.forEach(function (i) {
+      var row = vals[i].slice(), k = norm_(row[COL_.nombre]), pos;
       row[COL_.mes] = tabMes_(dst.getName());
-      dst.getRange(next + n, START_COL_, 1, COLS_.length).setValues([row]);
+      if (libres.hasOwnProperty(k)) { pos = FIRST_ROW_ + libres[k]; delete libres[k]; } else { pos = next + extra; extra++; }
+      put_(dst, pos, START_COL_, 1, COLS_.length, [row]);
       res.movidos++;
     });
     // la tabla de origen se compacta (sin huecos): los que se quedan suben; las filas libres vuelven al vendedor por defecto de la plantilla
@@ -338,7 +352,7 @@ function moverReactivacion_(req) {
       if (!fila) { fila = COLS_.map(function () { return ''; }); fila[COL_.vendedor] = defV; }
       bloque.push(fila);
     }
-    if (bloque.length) sh.getRange(FIRST_ROW_ + desde, START_COL_, bloque.length, COLS_.length).setValues(bloque);
+    if (bloque.length) put_(sh, FIRST_ROW_ + desde, START_COL_, bloque.length, COLS_.length, bloque);
   });
   return res;
 }
