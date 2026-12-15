@@ -68,10 +68,10 @@ try {
   ok((await pg.innerText('#dTask')).includes('1 completadas'), 'al registrar el intento la tarea se completa y pasa a la siguiente pendiente');
   await pg.click('#cqStop').catch(() => {}); await pg.click('#cqExit'); await pg.evaluate(() => { S.cq = null; renderCola(); }); await pg.waitForSelector('.qr');
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
-  ok((await pg.innerText('#att .att-n')).includes('0 / 3'), 'intentos de hoy 0 / 3');
+  ok((await pg.innerText('#att .att-n')).includes('0 / 1'), 'intentos de hoy 0 / 1');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
-  await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 / 3')");
-  ok(true, 'intento registrado → 1 / 3');
+  await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 / 1')");
+  ok(true, 'intento registrado → 1 / 1');
   ok((await pg.locator('#dBody select:visible').count()) === 0, 'el panel no tiene desplegables visibles');
   await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta'); await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta');
   ok((await pg.inputValue('#e_prioridad')) === '', 'tocar de nuevo un botón activo lo quita');
@@ -137,6 +137,18 @@ try {
   await pg.locator('tr.row').first().click(); await pg.waitForSelector('#delBtn');
   await pg.click('#delBtn'); await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n - 1, nAntes, { timeout: 8000 });
   ok(true, 'eliminar desde el panel del lead');
+  await pg.click('nav [data-v=cli]'); await pg.waitForSelector('.cl-k');
+  ok((await pg.locator('.cl-k').count()) === 6, 'vista clienta: 6 indicadores');
+  const cb = await pg.textContent('#cliBody'); ok(cb.includes('Del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');
+  await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
+  await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
+  if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 420, height: 900 }); }
+  await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');
+  // la dueña del dealer entra en modo lectura: solo ve «Operación»
+  await pg.fill('#lgEmail', 'clienta@dealer.com'); await pg.fill('#lgPass', 'clave123'); await pg.click('#lgBtn');
+  await pg.waitForSelector('body.viewer .cl-k', { timeout: 8000 });
+  ok((await pg.locator('nav button').count()) === 1 && (await pg.innerText('nav')).includes('Operación'), 'modo lectura: solo el menú Operación');
+  ok(!(await pg.locator('#newBtn').isVisible()) && (await pg.locator('#drawer').count()) === 0, 'modo lectura: sin botones de edición');
   await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
 } finally { if (browser) await browser.close(); srv.kill(); }

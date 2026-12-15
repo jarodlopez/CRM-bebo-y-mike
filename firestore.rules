@@ -1,13 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Solo estos correos pueden leer y escribir. Para dar acceso a alguien más, agrega su correo y vuelve a publicar.
-    function permitido() {
+    // Administradores (leen y escriben todo). Para dar acceso a alguien más, agrega su correo y vuelve a publicar.
+    function admin() {
       return request.auth != null
         && request.auth.token.email in ['jlopez@invictabp.com'];
     }
+    // Solo lectura (dueña del dealer): puede leer leads y bitácora, nada más. Debe coincidir con VISORES en public/app.js.
+    function visor() {
+      return request.auth != null
+        && request.auth.token.email in ['clienta@dealer.com'];
+    }
+    match /leads/{id} {
+      allow read: if admin() || visor();
+      allow write: if admin();
+    }
+    match /log/{id} {
+      allow read: if admin() || visor();
+      allow write: if admin();
+    }
     match /{document=**} {
-      allow read, write: if permitido();
+      allow read, write: if admin();
     }
   }
 }

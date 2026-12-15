@@ -41,3 +41,13 @@ El FDL solo escribe los días con actividad. Si cambias el script, vuelve a Impl
 - **Reporte Invicta:** tabla FDL del mes + agendados; «Publicar» la escribe en la hoja.
 - **Traer de Invicta:** incorpora al CRM las filas nuevas que agregue el dealer en «Agendamientos <Mes>» y trae Asistencia y Cierre - Pago. Las filas nuevas vuelven a la hoja con su CRM ID, sin duplicarse.
 Tras actualizar `apps-script/Code.gs` hay que volver a implementar (Administrar implementaciones → editar → nueva versión).
+
+
+## Vista de lectura para la dueña del dealer
+Una cuenta de solo lectura que ve únicamente la pantalla **Operación** (números del periodo, embudo, canales, actividad por día, lo que dicen los clientes y citas recientes). No ve teléfonos ni correos y no puede editar nada.
+
+1. Firebase → Authentication → agrega su usuario (correo y contraseña).
+2. Pon su correo en `VISORES` de `public/app.js` y en la función `visor()` de `firestore.rules`; publica las reglas en Firestore → Reglas.
+3. Ella entra al mismo sitio con ese correo. Tú ves la misma pantalla como «Vista clienta» en el menú.
+
+«Lo que dicen los clientes» sale de las **notas** del lead (sección Notas e historial) y de las respuestas registradas con comentario.

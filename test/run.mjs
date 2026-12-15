@@ -61,15 +61,15 @@ const ini = await api.getReport('inicio', undefined, { asesor: 'Jarod' });
 assert.ok(ini.includes('Inicio de gestión | Jarod') && ini.includes('Reactivación de leads'), ini);
 console.log('control y reportes OK');
 
-// --- intentos del día (3 por lead) y cola
+// --- intentos del día (1 por lead) y cola
 const q = await api.createLead({ nombre: 'Prueba Intentos', whatsapp: '505777', vehiculo: 'Hilux', formulario: 'Form', notas: 'vino de Meta' });
 assert.strictEqual(q.vehiculo, 'Hilux'); assert.ok(q.historial.includes('vino de Meta'));
 await assert.rejects(api.registrarIntento(q.id, 'Llamada', 'Respondió'), /no válido/); // "Respondió" no es resultado de llamada
 let i1 = await api.registrarIntento(q.id, 'Llamada', 'Buzón de voz');
-assert.strictEqual(i1.intentosDia, 1); assert.strictEqual(i1.llamadas, 1); assert.match(i1.aviso, /1\/3 hoy/);
+assert.strictEqual(i1.intentosDia, 1); assert.strictEqual(i1.llamadas, 1); assert.match(i1.aviso, /intento de hoy completo/);
 let cola = await api.getCola(); let it = cola.items.find((x) => x.id === q.id);
-assert.deepStrictEqual([it.grupo, it.hoy, it.sugerencia], ['sinexito', 1, '📞 Llamar (2.ª)']);
-await api.registrarIntento(q.id, 'Llamada', 'No contestó');
+assert.deepStrictEqual([it.grupo, it.hoy, it.sugerencia], ['completo', 1, '']);
+const i2 = await api.registrarIntento(q.id, 'Llamada', 'No contestó'); assert.match(i2.aviso, /Ojo: ya van 2 intentos hoy \(meta 1\)/);
 await api.registrarIntento(q.id, 'WhatsApp', 'Sin respuesta');
 cola = await api.getCola(); it = cola.items.find((x) => x.id === q.id);
 assert.deepStrictEqual([it.grupo, it.hoy, it.detalle], ['completo', 3, '2 llamadas (Buzón de voz, No contestó), 1 WhatsApp (Sin respuesta)']);
@@ -211,4 +211,24 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const bb = await a2.getBootstrap();
   assert.strictEqual(bb.leads.find((l) => l.correo === 'z1@x.com').fecha, '12/14/2026 7:54am');
   console.log('nombres parecidos OK');
+}
+
+// --- vista de lectura (clienta)
+{
+  const a3 = createApi({ fs, db: {}, getEmail: () => email });
+  const hoy = dayKey(new Date());
+  await a3.importCsv('Fecha de creación,Nombre,Correo electrónico,Teléfono,Canal,Asistencia,Cierre - Pago\n01/05/2020 10:00am,Rita A,r1@x.com,5051,Facebook,SI ✅,SI ✅\n01/05/2020 11:00am,Rita B,r2@x.com,5052,Facebook,,\n01/05/2020 12:00pm,Rita C,r3@x.com,5053,Llamada,,\n');
+  const b3 = await a3.getBootstrap(); const ra = b3.leads.find((l) => l.nombre === 'Rita A'), rb = b3.leads.find((l) => l.nombre === 'Rita B');
+  await a3.logActivity(ra.id, 'WhatsApp', 'Respondió', 'quiere ver la Hilux el sábado', { etapa: 'Confirmación de cita' });
+  await a3.addNote(rb.id, 'Dice que lo piensa, le preocupa la cuota');
+  const old = await a3.getResumenCliente('2020-01-05', '2020-01-05'); // cohorte de leads creados ese día
+  assert.deepStrictEqual(old.embudo.map((x) => x.n), [3, 1, 1, 1, 1]); // contactados 1 (respondió por WhatsApp)
+  assert.strictEqual(old.canales[0].canal, 'Facebook'); assert.strictEqual(old.canales[0].leads, 2);
+  assert.strictEqual(old.dias.length, 1); assert.strictEqual(old.dias[0].leads, 3);
+  const rc = await a3.getResumenCliente(hoy, hoy); // actividad de hoy
+  assert.ok(rc.actividad.whatsapp >= 1);
+  assert.ok(rc.comentarios.some((c) => /Hilux/.test(c.texto)) && rc.comentarios.some((c) => /cuota/.test(c.texto)), JSON.stringify(rc.comentarios));
+  assert.ok(rc.citas.some((c) => c.lead === 'Rita A'));
+  assert.ok(!JSON.stringify([old, rc]).includes('5051') && !JSON.stringify([old, rc]).includes('@x.com'), 'no expone teléfonos ni correos');
+  console.log('vista de la clienta OK');
 }

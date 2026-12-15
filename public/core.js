@@ -18,7 +18,7 @@ export const CONFIG = {
     Email: ['Se envió email']
   },
   CLIENT_NAME: 'Bebo & Mike',
-  MAX_INTENTOS: 3, // intentos de contacto por lead por día: 2 llamadas + 1 WhatsApp (el email también cuenta)
+  MAX_INTENTOS: 1, // intentos de contacto por lead por día (llamada, WhatsApp o email)
   RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
   RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
   // listas de la tabla "Agendamientos" de Invicta
@@ -360,7 +360,7 @@ export function createApi({ fs, db, getEmail }) {
       const aviso = EFECTIVO.test(texto)
         ? tipo + ': ' + texto + ' ✔ con éxito' + (texto === CONFIG.RES_AGENDAR ? ' · cambia el estatus si ya lo vas a agendar' : '')
         : hoy > max ? 'Ojo: ya van ' + hoy + ' intentos hoy (meta ' + max + ')'
-        : hoy === max ? tipo + ' registrada · completó los ' + max + ' intentos de hoy'
+        : hoy === max ? tipo + ' registrada · ' + (max === 1 ? 'intento de hoy completo' : 'completó los ' + max + ' intentos de hoy')
         : tipo + ' registrada · ' + hoy + '/' + max + ' hoy';
       return Object.assign({}, after, { aviso });
     },
@@ -613,7 +613,7 @@ export function createApi({ fs, db, getEmail }) {
 
     /**
      * Cola del día: a quién falta contactar, a quién ya se le intentó sin éxito y a quién con éxito (solo Nuevo, Por agendar y Por reagendar).
-     * Meta: CONFIG.MAX_INTENTOS por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta).
+     * Meta: CONFIG.MAX_INTENTOS intentos de contacto por lead al día (llamada, WhatsApp o email).
      */
     async getCola() {
       await ensureLeads();
@@ -636,6 +636,52 @@ export function createApi({ fs, db, getEmail }) {
       const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0 };
       items.forEach((i) => { cuenta[i.grupo]++; });
       return { fecha: hoy, cuenta, items };
+    },
+
+    /**
+     * Vista de lectura para la dueña del dealer: números del periodo (sin teléfonos ni correos) y lo que dicen los clientes.
+     * Solo lee (no escribe nada), así que funciona con una cuenta de solo lectura.
+     */
+    async getResumenCliente(desde, hasta) {
+      await loadLeads();
+      const hoy = dayKey(new Date());
+      desde = desde || hoy.substring(0, 8) + '01'; hasta = hasta || hoy;
+      const logs = await logsBetween(desde, hasta);
+      const leadsAll = Array.from(cache.values());
+      const cohorte = leadsAll.filter((l) => { const k = fechaToKey(l.fecha); return k && k >= desde && k <= hasta; });
+      const si = (v) => /^s[ií]/i.test(str(v).trim());
+      const contactado = (l) => !!l.ultRespuesta || /(Responde llamada|Contestó|Respondió|Pidió agendar)/i.test(l.historial);
+      const conCita = (l) => AGENDADAS.indexOf(l.etapa) !== -1 || !!str(l.citaFecha).trim() || !!str(l.asistencia).trim();
+      const embudo = [
+        { k: 'leads', label: 'Leads recibidos', n: cohorte.length },
+        { k: 'contactados', label: 'Contactados', n: cohorte.filter(contactado).length },
+        { k: 'citas', label: 'Con cita agendada', n: cohorte.filter(conCita).length },
+        { k: 'asistieron', label: 'Asistieron a la cita', n: cohorte.filter((l) => si(l.asistencia)).length },
+        { k: 'cierres', label: 'Cierres', n: cohorte.filter((l) => si(l.cierre)).length }
+      ];
+      const agg = newAgg(); logs.forEach((x) => addAgg(agg, x));
+      const act = finAgg(agg);
+      // por día
+      const dias = [], idx = {};
+      for (let k = desde, n = 0; k <= hasta && n < 62; k = addDays(k, 1), n++) { idx[k] = { day: k, leads: 0, gestiones: 0 }; dias.push(idx[k]); }
+      cohorte.forEach((l) => { const d = idx[fechaToKey(l.fecha)]; if (d) d.leads++; });
+      logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && idx[x.day]) idx[x.day].gestiones++; });
+      // por canal
+      const can = {};
+      cohorte.forEach((l) => { const c = str(l.canal).trim() || 'Sin canal'; const o = can[c] = can[c] || { canal: c, leads: 0, citas: 0 }; o.leads++; if (conCita(l)) o.citas++; });
+      const canales = Object.keys(can).map((c) => can[c]).sort((a, b) => b.leads - a.leads);
+      // pipeline actual
+      const etapas = CONFIG.STAGES.map((e) => ({ etapa: e, n: leadsAll.filter((l) => l.etapa === e).length }));
+      // lo que dicen los clientes: notas del equipo y respuestas con comentario
+      const comentarios = [], citas = [];
+      logs.slice().reverse().forEach((x) => {
+        if (x.action === 'Nota' && str(x.detail).trim()) comentarios.push({ day: x.day, lead: x.lead, tipo: 'Nota', texto: x.detail, user: x.user });
+        else if (TIPOS.indexOf(x.action) !== -1) {
+          const i = str(x.detail).indexOf('. ');
+          if (i > 0 && EFECTIVO.test(x.detail)) comentarios.push({ day: x.day, lead: x.lead, tipo: x.action, texto: x.detail.substring(i + 2), user: x.user });
+        } else if (x.action === 'Cambio de etapa' && /→ Confirmación de cita$/.test(x.detail)) citas.push({ day: x.day, lead: x.lead });
+      });
+      return { desde, hasta, embudo, actividad: act, dias, canales, etapas, comentarios: comentarios.slice(0, 40), citas: citas.slice(0, 20), totalLeads: leadsAll.length };
     },
 
     async getReport(tipo, dateStr, opts) {

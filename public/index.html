@@ -37,6 +37,7 @@
       <button data-v="react"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span></button>
     </div>
     <div class="grp">
+      <button data-v="cli"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
       <button data-v="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
       <button data-v="inv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte Invicta</span></button>
       <button data-v="bandeja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg><span>Bandeja</span></button>
@@ -91,6 +92,7 @@
   </section>
 
   <section id="v-react" class="hide"><div id="reactBody"></div></section>
+  <section id="v-cli" class="hide"><div id="cliBody"></div></section>
 
   <section id="v-inv" class="hide">
     <div class="filters">
@@ -167,8 +169,9 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 // ---------- carga ----------
 var LOADED=0;
 function load(){
+  if(window.VIEWER){loadViewer();return}
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
-  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
@@ -255,9 +258,9 @@ function filtered(ignoreStage){
 
 // ---------- vistas ----------
 function render(){
-  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
-  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else renderList();
+  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderList();
 }
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
 
@@ -401,7 +404,7 @@ function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?
 function attHtml(l){var h=hoyDe(l),m=S.maxInt,pct=Math.min(100,Math.round(h/m*100));
   return '<div class="att'+(h>=m?' full3':'')+'" id="att"><div class="att-h"><b>Intentos de contacto hoy</b><span class="att-n">'+h+' / '+m+'</span></div>'+
   '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
-  '<div class="user att-s">Meta: 2 llamadas + 1 WhatsApp (el email también cuenta) · Acumulado: '+(l.llamadas||0)+' llamadas · '+(l.whatsapps||0)+' WhatsApp · '+(l.emails||0)+' emails'+(l.ultResultado?' · Último: '+esc(l.ultResultado):'')+'</div>'+
+  '<div class="user att-s">Meta: '+m+(m===1?' intento':' intentos')+' de contacto por lead al día · Acumulado: '+(l.llamadas||0)+' llamadas · '+(l.whatsapps||0)+' WhatsApp · '+(l.emails||0)+' emails'+(l.ultResultado?' · Último: '+esc(l.ultResultado):'')+'</div>'+
   '<div class="row2"><button class="btn ch" data-att="Llamada">'+svgi('phone')+'Llamé</button><button class="btn ch" data-att="WhatsApp">'+svgi('wa')+'Envié WhatsApp</button><button class="btn ch" data-att="Email">'+svgi('mail')+'Envié email</button></div><div class="res" id="attRes"></div></div>';
 }
 function showRes(tipo){
@@ -652,6 +655,7 @@ document.addEventListener('click',function(e){var g=e.target.dataset&&e.target.d
 
 // ---------- cola del día ----------
 var SV={
+ refresh:'<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   alert:'<path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17.2v.1"/>',
   check:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>',
@@ -669,11 +673,12 @@ function renderCola(){
   $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
   return run('getCola').then(function(c){
     var m=S.maxInt;
-    var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente],['sinexito','Intentados hoy sin éxito','alert','sx',c.cuenta.sinexito],['exito','Con éxito hoy','check','ex',c.cuenta.exito],['completo',m+' intentos hoy sin éxito','ban','cp',c.cuenta.completo]];
+    var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente],['sinexito','Intentados hoy sin éxito','alert','sx',c.cuenta.sinexito],['exito','Con éxito hoy','check','ex',c.cuenta.exito],['completo',m===1?'Intentados hoy sin éxito':m+' intentos hoy sin éxito','ban','cp',c.cuenta.completo]];
+    if(m===1)G.splice(1,1); // con 1 intento por día no existe «intentados, faltan intentos»
     S.colaItems=c.items;
     var h=cqBanner(c)+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
-    h+='</div><div class="cq-note">'+svg('flag')+'<span>Meta: '+m+' intentos por lead al día (2 llamadas + 1 WhatsApp; el email también cuenta). Solo leads en Nuevo, Por agendar y Por reagendar, ordenados por su fecha de creación (la más reciente primero; los seguimientos vencidos van antes). Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
+    h+='</div><div class="cq-note">'+svg('flag')+'<span>Meta: '+m+(m===1?' intento':' intentos')+' de contacto por lead al día (llamada, WhatsApp o email). Solo leads en Nuevo, Por agendar y Por reagendar, ordenados por su fecha de creación (la más reciente primero; los seguimientos vencidos van antes). Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
     G.forEach(function(g){
       var its=c.items.filter(function(i){return i.grupo===g[0]});
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
@@ -753,6 +758,61 @@ $('colaBody').addEventListener('click',function(e){
   else if(b.id==='cqStop'){S.cq=null;renderCola()}
 });
 
+
+// ---------- vista de lectura (clienta / dueña del dealer) ----------
+function dAdd(k,n){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function dmyK(k){var p=String(k||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:k}
+function loadViewer(){
+  $('loading').classList.add('hide');
+  document.body.classList.add('viewer');
+  [].slice.call(document.querySelectorAll('nav button')).forEach(function(b){if(b.dataset.v!=='cli')b.remove();else b.querySelector('span').textContent='Operación'});
+  [].slice.call(document.querySelectorAll('nav .grp')).forEach(function(g){if(!g.children.length)g.remove()});
+  $('drawer').remove();
+  S.view='cli';render();
+  if(!S.cliTimer)S.cliTimer=setInterval(function(){if(!document.hidden)renderCli()},300000);
+}
+function renderCli(){
+  var el=$('cliBody');if(!S.cp)S.cp='mes';
+  var t=today(),map={hoy:t,'7':dAdd(t,-6),'30':dAdd(t,-29),mes:t.substring(0,8)+'01'},tok=S.cliTok=(S.cliTok||0)+1;
+  var bar='<div class="cl-bar"><div class="pills">'+[['hoy','Hoy'],['7','Últimos 7 días'],['30','Últimos 30 días'],['mes','Este mes']].map(function(x){return '<button type="button" class="pill'+(S.cp===x[0]?' on':'')+'" data-p="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><span class="sp"></span><span class="user" id="cliAct"></span><button class="btn s" id="cliRef">'+svg('refresh')+'Actualizar</button></div>';
+  if(!S.cliHtml)el.innerHTML=bar+'<div class="user">Cargando…</div>';
+  return run('getResumenCliente',map[S.cp],t).then(function(r){
+    if(tok!==S.cliTok)return;
+    var e=r.embudo,a=r.actividad,L=e[0].n;
+    var cards=[['Leads recibidos',L,'personas que pidieron información','flag'],
+      ['Contactados',e[1].n,pctOf(e[1].n,L)+'% de los leads','phone'],
+      ['Citas agendadas',e[2].n,pctOf(e[2].n,L)+'% de los leads','clock'],
+      ['Asistieron',e[3].n,pctOf(e[3].n,e[2].n)+'% de las citas','check'],
+      ['Cierres',e[4].n,pctOf(e[4].n,L)+'% de los leads','flag'],
+      ['Gestiones del equipo',a.intentos,a.llamadas+' llamadas · '+a.whatsapp+' WhatsApp · '+a.emails+' emails','wa']];
+    var h=bar+'<div class="cl-kpis">'+cards.map(function(c){return '<div class="cl-k"><span class="cq-ico">'+svg(c[3])+'</span><div><b>'+c[1]+'</b><span>'+c[0]+'</span><small>'+c[2]+'</small></div></div>'}).join('')+'</div>';
+    // embudo
+    h+='<div class="cl-grid"><div class="card"><h3>Del lead a la venta</h3>'+e.map(function(x,i){
+      var w=L?Math.max(x.n?3:0,Math.round(x.n/L*100)):0;
+      return '<div class="cl-f"><span class="l">'+esc(x.label)+'</span><span class="t"><i style="width:'+w+'%"></i></span><b>'+x.n+'</b><small>'+(i?pctOf(x.n,L)+'% de los leads recibidos':'')+'</small></div>'}).join('')+'</div>';
+    // por canal
+    h+='<div class="card"><h3>De dónde vienen</h3>'+(r.canales.length?r.canales.map(function(c){
+      return '<div class="cl-f"><span class="l">'+esc(c.canal)+'</span><span class="t"><i style="width:'+Math.max(3,Math.round(c.leads/Math.max(1,r.canales[0].leads)*100))+'%"></i></span><b>'+c.leads+'</b><small>'+c.citas+' con cita ('+pctOf(c.citas,c.leads)+'%)</small></div>'}).join(''):'<div class="user">Sin leads en este periodo.</div>')+'</div></div>';
+    // por día
+    var mx=1;r.dias.forEach(function(d){mx=Math.max(mx,d.leads,d.gestiones)});
+    h+='<div class="card"><h3>Actividad por día</h3><div class="cl-leg"><span><i class="a"></i>Leads recibidos</span><span><i class="b"></i>Gestiones del equipo (llamadas, WhatsApp, emails)</span></div><div class="cl-chart">'+r.dias.map(function(d,i){
+      var lab=r.dias.length>16&&i%2?'':d.day.substring(8);
+      return '<div class="cl-d" title="'+dmyK(d.day)+': '+d.leads+' leads · '+d.gestiones+' gestiones"><div class="cl-cols"><i class="a" style="height:'+(d.leads?Math.max(4,Math.round(d.leads/mx*100)):0)+'%"></i><i class="b" style="height:'+(d.gestiones?Math.max(4,Math.round(d.gestiones/mx*100)):0)+'%"></i></div><small>'+lab+'</small></div>'}).join('')+'</div></div>';
+    // pipeline + comentarios
+    var et=r.etapas.filter(function(x){return x.n>0}).map(function(x){return [x.etapa,x.n]}).sort(function(a,b){return b[1]-a[1]});
+    h+='<div class="cl-grid wide"><div class="card"><h3>Lo que dicen los clientes</h3>'+(r.comentarios.length?'<div class="cl-feed">'+r.comentarios.map(function(c){
+      return '<div class="cl-c"><span class="av">'+esc(iniciales(c.lead))+'</span><div><div class="cl-ch"><b>'+esc(c.lead||'—')+'</b><span class="chip">'+esc(c.tipo)+'</span><small>'+dmyK(c.day)+'</small></div><p>'+esc(c.texto)+'</p></div></div>'}).join('')+'</div>':'<div class="user">Aún no hay comentarios en este periodo. Aquí aparecen las notas y respuestas que anota el equipo después de hablar con cada cliente.</div>')+'</div>'+
+      '<div><div class="card"><h3>Estado actual de los leads</h3>'+(et.length?bars(et):'<div class="user">Sin leads.</div>')+'<div class="user" style="margin-top:8px">'+r.totalLeads+' leads en total</div></div>'+
+      '<div class="card" style="margin-top:16px"><h3>Citas agendadas recientes</h3>'+(r.citas.length?'<div class="cl-list">'+r.citas.map(function(c){return '<div><b>'+esc(c.lead)+'</b><small>'+dmyK(c.day)+'</small></div>'}).join('')+'</div>':'<div class="user">Sin citas nuevas en este periodo.</div>')+'</div></div></div>';
+    S.cliHtml=1;el.innerHTML=h;
+    var n=new Date();$('cliAct').textContent='Actualizado '+n.getHours()+':'+('0'+n.getMinutes()).slice(-2);
+  });
+}
+$('cliBody').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p){S.cp=b.dataset.p;renderCli()}
+  else if(b.id==='cliRef')renderCli();
+});
 
 // ---------- nuevo lead ----------
 function parseForm(t){
