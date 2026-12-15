@@ -903,6 +903,42 @@ export function createApi({ fs, db, getEmail }) {
           '   Vendedor asignado: ' + (l.propietario && l.propietario !== 'Unassigned' ? l.propietario : 'Sin asignar'), '');
       });
     }
+    // seguimiento de las citas del día (y las de mañana por confirmar)
+    const todasL = Array.from(leadById.values());
+    const diaCita = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.citaFecha)) ? str(l.citaFecha).substring(0, 10) : '');
+    const hora = (l) => (/[T ](\d{2}:\d{2})/.exec(str(l.citaFecha)) || [0, '99:99'])[1];
+    const hAmPm = (l) => { const m = /[T ](\d{2}):(\d{2})/.exec(str(l.citaFecha)); return m ? (+m[1] % 12 || 12) + ':' + m[2] + ' ' + (+m[1] >= 12 ? 'PM' : 'AM') : 'Sin hora'; };
+    const vend = (l) => (l.propietario && l.propietario !== 'Unassigned' ? l.propietario : 'Sin asignar');
+    const citasDe = (k) => todasL.filter((l) => diaCita(l) === k && l.etapa !== 'Perdido').sort((a, b) => hora(a).localeCompare(hora(b)));
+    const estadoCita = (l) => {
+      const a = normName(l.asistencia);
+      if (/^s[ií]/.test(a)) return 'Asistió ✅';
+      if (/^no/.test(a)) return 'No asistió 🚫';
+      if (/reagend/.test(a) || l.etapa === 'Por reagendar') return 'Por reagendar 🔁';
+      return exitoDe(l.id) ? 'Confirmó hoy ✔' : (intentos[l.id] || []).length ? 'Se intentó confirmar, sin respuesta' : 'Pendiente de confirmar';
+    };
+    const citasHoy = citasDe(day), citasMan = citasDe(addDays(day, 1));
+    out.push('📅 *SEGUIMIENTO DE CITAS DEL DÍA*', '');
+    if (!citasHoy.length) out.push('No había citas programadas para hoy.', '');
+    else {
+      const asist = citasHoy.filter((l) => /^s[ií]/.test(normName(l.asistencia))).length, noAs = citasHoy.filter((l) => /^no/.test(normName(l.asistencia))).length;
+      out.push('Citas del día: ' + citasHoy.length + ' · Asistieron: ' + asist + ' · No asistieron: ' + noAs + ' · Por definir: ' + (citasHoy.length - asist - noAs), '');
+      citasHoy.forEach((l, i) => out.push((i + 1) + '. ' + hAmPm(l) + ' – ' + l.nombre + ' (' + (l.whatsapp || l.telefono || l.telefono2 || VACIO) + ')', '   Vendedor: ' + vend(l) + ' · Estado: ' + estadoCita(l), ''));
+    }
+    if (citasMan.length) {
+      out.push('⏭️ *Citas de mañana (' + dmy(addDays(day, 1)) + ') por confirmar*');
+      citasMan.forEach((l) => out.push('- ' + hAmPm(l) + ' – ' + l.nombre + ' · ' + vend(l) + ' · ' + (exitoDe(l.id) ? 'Confirmó hoy ✔' : (intentos[l.id] || []).length ? 'Se intentó confirmar, sin respuesta' : 'Pendiente de confirmar')));
+      out.push('');
+    }
+    // leads que todavía no se logran contactar (activos, sin ninguna respuesta)
+    if (day === dayKey(new Date())) {
+      const cola = (await api.getCola()).items.filter((i) => ['Nuevo', 'Por agendar'].indexOf(i.etapa) !== -1 && !(leadById.get(i.id) || {}).ultRespuesta && i.grupo !== 'exito');
+      const sinIntento = cola.filter((i) => !i.hoy), intentados = cola.filter((i) => i.hoy);
+      out.push('📵 *LEADS NO CONTACTADOS*', '', '- Sin ningún intento hoy: ' + sinIntento.length, '- Intentados hoy, sin respuesta: ' + intentados.length, '');
+      const fila = (i) => '- ' + i.nombre + ' · día ' + i.dia + (i.atraso > 0 ? ' · ⚠️ atrasado ' + i.atraso + (i.atraso === 1 ? ' día' : ' días') : '') + (i.detalle ? ' · hoy: ' + i.detalle : '') + ' · ' + (i.paso || 'Sin tarea');
+      if (sinIntento.length) { out.push('Por contactar mañana primero:'); sinIntento.sort((a, b) => b.atraso - a.atraso || b.dia - a.dia).slice(0, 15).forEach((i) => out.push(fila(i))); if (sinIntento.length > 15) out.push('… y ' + (sinIntento.length - 15) + ' más'); out.push(''); }
+      if (intentados.length) { out.push('Siguen sin responder:'); intentados.slice(0, 15).forEach((i) => out.push(fila(i))); if (intentados.length > 15) out.push('… y ' + (intentados.length - 15) + ' más'); out.push(''); }
+    }
     const pend = orden.filter((id) => {
       const l = leadById.get(id);
       if (!l || agend[id] || l.etapa === 'Ganado' || l.etapa === 'Perdido') return false;

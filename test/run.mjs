@@ -57,6 +57,20 @@ assert.ok(rep.includes('CIERRE DE GESTIÓN | JAROD') && rep.includes('Leads cont
 assert.ok(rep.includes('AGENDAMIENTOS DEL DÍA') && rep.includes('Nombre: Ana "La Jefa" Pérez') && rep.includes('Total de citas agendadas: 1'), rep);
 assert.ok(rep.includes('Total de contactos gestionados: 3') && rep.includes('Ventas concretadas: 0'), rep);
 assert.ok(rep.includes('Nombre del prospecto: Carla') && rep.includes('Fecha de seguimiento: 01-01-2099'), rep); // Carla quedó con seguimiento
+assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('LEADS NO CONTACTADOS') && rep.includes('Sin ningún intento hoy:'), rep);
+{
+  const h = dayKey(new Date()), m = new Date(); m.setDate(m.getDate() + 1);
+  const c1 = await api.createLead({ nombre: 'Cita Hoy Uno', whatsapp: '505111' }), c2 = await api.createLead({ nombre: 'Cita Mañana Dos', whatsapp: '505222' });
+  await api.updateLead(c1.id, { etapa: 'Confirmación de cita', citaFecha: h + 'T15:00', propietario: 'Mike' });
+  await api.updateLead(c2.id, { etapa: 'Confirmación de cita', citaFecha: dayKey(m) + 'T10:30' });
+  await api.registrarIntento(c1.id, 'WhatsApp', 'Respondió');
+  const r2 = await api.getReport('cierre', undefined, { usuario: 'all' });
+  assert.ok(/Citas del día: 1 · Asistieron: 0 · No asistieron: 0 · Por definir: 1/.test(r2) && r2.includes('3:00 PM – Cita Hoy Uno') && r2.includes('Vendedor: Mike · Estado: Confirmó hoy ✔'), r2);
+  assert.ok(r2.includes('Citas de mañana') && r2.includes('10:30 AM – Cita Mañana Dos') && r2.includes('Pendiente de confirmar'), r2);
+  await api.updateLead(c1.id, { asistencia: 'SI ✅' });
+  assert.ok((await api.getReport('cierre', undefined, { usuario: 'all' })).includes('Asistieron: 1'));
+  await api.deleteLeads([c1.id, c2.id]);
+}
 const ini = await api.getReport('inicio', undefined, { asesor: 'Jarod' });
 assert.ok(ini.includes('Inicio de gestión | Jarod') && ini.includes('Reactivación de leads'), ini);
 console.log('control y reportes OK');
