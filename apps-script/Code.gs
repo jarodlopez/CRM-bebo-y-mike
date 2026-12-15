@@ -62,7 +62,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     var email = verifyToken_(req.token);
     if (ALLOWED_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) === -1) throw new AuthError_('Tu correo no tiene acceso');
-    var actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_, borrarLeads: borrarLeads_ };
+    var actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_, borrarLeads: borrarLeads_, moverReactivacion: moverReactivacion_ };
     if (!actions.hasOwnProperty(req.action)) throw new Error('Acción no permitida');
     var lock = LockService.getScriptLock();
     lock.waitLock(30000);
@@ -83,16 +83,32 @@ function colLetter_(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = S
 function esAgendada_(etapa) { return AGENDADAS_.indexOf(etapa) !== -1; }
 function agendFor_(etapa) { return esAgendada_(etapa) ? 'SI ✅' : etapa === 'Perdido' ? 'NO 🚫' : ''; }
 
+/**
+ * Pestañas de leads de un mes: "Agendamientos <Mes>" (leads nuevos del mes) y "Reactivación Leads <Mes>" (leads anteriores que se trabajaron ese mes).
+ * Tolera mayúsculas y espacios de más en el nombre (p. ej. " Reactivación Leads febrero"). -> { tipo: 'ag' | 're', idx } o null
+ */
+function tabInfo_(name) {
+  var m = /^\s*(Agendamientos|Reactivaci[oó]n Leads)\s+(\S+)\s*$/i.exec(String(name || ''));
+  if (!m) return null;
+  var idx = MESES_.map(function (x) { return x.toLowerCase(); }).indexOf(m[2].toLowerCase());
+  return idx === -1 ? null : { tipo: /^agend/i.test(m[1]) ? 'ag' : 're', idx: idx };
+}
 /** "Agendamientos Diciembre" -> '2026-12' (los meses recientes son de este año, los que están "adelante" del siguiente). */
 function tabMes_(name) {
-  var m = /^Agendamientos (\S+)$/.exec(name);
-  if (!m) return '';
-  var idx = MESES_.indexOf(m[1]);
-  if (idx === -1) return '';
-  var cur = new Date(), y = idx >= cur.getMonth() - 6 ? cur.getFullYear() : cur.getFullYear() + 1;
-  return y + '-' + ('0' + (idx + 1)).slice(-2);
+  var t = tabInfo_(name);
+  if (!t) return '';
+  var cur = new Date(), y = t.idx >= cur.getMonth() - 6 ? cur.getFullYear() : cur.getFullYear() + 1;
+  return y + '-' + ('0' + (t.idx + 1)).slice(-2);
 }
 function leadTabs_() { return ss_().getSheets().filter(function (sh) { return !!tabMes_(sh.getName()); }); }
+/** Mes ('yyyy-MM') de la fecha de registro de un lead: acepta fecha de Sheets, "12/14/2026 7:54 AM" o "2026-12-14". '' si no se entiende. */
+function fechaMes_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'yyyy-MM');
+  var t = String(v || '').trim(), m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
+  if (m) return m[3] + '-' + ('0' + m[1]).slice(-2);
+  m = /^(\d{4})-(\d{2})-\d{2}/.exec(t);
+  return m ? m[1] + '-' + m[2] : '';
+}
 
 function copiarPestana_(ss, origen, nuevo) {
   var tpl = ss.getSheetByName(origen);
@@ -117,6 +133,18 @@ function ensureHeaders_(sh) {
 function leadTab_(idx) {
   var ss = ss_(), name = 'Agendamientos ' + MESES_[idx], sh = ss.getSheetByName(name);
   if (!sh) sh = copiarPestana_(ss, 'Agendamientos Plantilla Base', name);
+  ensureHeaders_(sh);
+  return sh;
+}
+
+/** Pestaña "Reactivación Leads <Mes>" (0 = enero): la que ya exista (aunque tenga otro formato de nombre) o una copia de la plantilla. */
+function findReactTab_(idx) {
+  var hit = null;
+  ss_().getSheets().forEach(function (sh) { var t = tabInfo_(sh.getName()); if (!hit && t && t.tipo === 're' && t.idx === idx) hit = sh; });
+  return hit;
+}
+function reactTab_(idx) {
+  var sh = findReactTab_(idx) || copiarPestana_(ss_(), 'Agendamientos Plantilla Base', 'Reactivación Leads ' + MESES_[idx]);
   ensureHeaders_(sh);
   return sh;
 }
@@ -213,7 +241,17 @@ function syncLeads_(req) {
       if (!byName[norm_(r[COL_.nombre])]) byName[norm_(r[COL_.nombre])] = ref;
     });
   });
-  var cur = null, res = { nuevos: 0, actualizados: 0, omitidos: 0 }, curName = 'Agendamientos ' + MESES_[mesIdx_()];
+  var res = { nuevos: 0, actualizados: 0, omitidos: 0 }, mesKey = todayKey_().substring(0, 7), dest = {};
+  /** Dónde va un lead nuevo: si se registró este mes, a "Agendamientos <Mes>"; si es anterior, a "Reactivación Leads <Mes>" (se trabaja como reactivación). */
+  function destino(l) {
+    var k = fechaMes_(l.fecha), tipo = k && k < mesKey ? 're' : 'ag';
+    if (!dest[tipo]) {
+      var sh = tipo === 're' ? reactTab_(mesIdx_()) : leadTab_(mesIdx_());
+      var t = tabs[sh.getName()] = tabs[sh.getName()] || { sh: sh, vals: readTab_(sh), mes: tabMes_(sh.getName()), dirty: {}, add: [] };
+      t.next = nextFree_(t.vals); dest[tipo] = { t: t, name: sh.getName() };
+    }
+    return dest[tipo];
+  }
   leads.forEach(function (l) {
     if (!l || !l.id || !String(l.nombre || '').trim()) { res.omitidos++; return; }
     var ref = byId[String(l.id)] || byName[norm_(l.nombre)];
@@ -223,17 +261,13 @@ function syncLeads_(req) {
       t.dirty[ref.i] = 1;
       byId[String(l.id)] = ref;
       res.actualizados++;
-    } else { // nuevo (en cualquier estatus): va a la primera fila libre del mes actual
-      if (!cur) {
-        var sh = leadTab_(mesIdx_());
-        cur = tabs[sh.getName()] = tabs[sh.getName()] || { sh: sh, vals: readTab_(sh), mes: tabMes_(sh.getName()), dirty: {}, add: [] };
-        cur.next = nextFree_(cur.vals); curName = sh.getName();
-      }
+    } else { // nuevo (en cualquier estatus): va a la primera fila libre de su pestaña del mes
+      var d = destino(l), cur = d.t;
       var idx = cur.next - FIRST_ROW_;
       while (cur.vals.length <= idx) cur.vals.push(COLS_.map(function () { return ''; }));
       cur.vals[idx] = mergeRow_(cur.vals[idx], l, cur.mes, op); // conserva el vendedor por defecto de esa fila
       cur.add.push(idx); cur.next++;
-      byId[String(l.id)] = { tab: curName, i: idx };
+      byId[String(l.id)] = { tab: d.name, i: idx };
       res.nuevos++;
     }
   });
@@ -263,6 +297,52 @@ function borrarLeads_(req) {
   return { borrados: n };
 }
 
+/**
+ * Mueve de "Agendamientos <Mes>" a "Reactivación Leads <Mes>" los leads cuya fecha de registro es de un mes anterior (ya no son leads nuevos del mes).
+ * Los que no traen fecha de registro no se mueven (se devuelven en `sinFecha`). req.dryRun = true solo cuenta, sin escribir nada.
+ */
+function moverReactivacion_(req) {
+  var res = { mover: 0, movidos: 0, porMes: {}, sinFecha: [], dryRun: !!req.dryRun };
+  leadTabs_().forEach(function (sh) {
+    var info = tabInfo_(sh.getName());
+    if (info.tipo !== 'ag') return;
+    var mes = tabMes_(sh.getName()), vals = readTab_(sh), mover = [];
+    vals.forEach(function (r, i) {
+      if (!String(r[COL_.nombre]).trim()) return;
+      var k = fechaMes_(r[COL_.fecha]);
+      if (!k) { res.sinFecha.push(String(r[COL_.nombre]).trim()); return; }
+      if (k < mes) mover.push(i);
+    });
+    if (!mover.length) return;
+    res.mover += mover.length;
+    res.porMes[MESES_[info.idx]] = (res.porMes[MESES_[info.idx]] || 0) + mover.length;
+    if (req.dryRun) return;
+    ensureHeaders_(sh);
+    var dst = reactTab_(info.idx), dvals = readTab_(dst), next = nextFree_(dvals), need = next + mover.length - 1;
+    if (dst.getMaxRows() < need) dst.insertRowsAfter(dst.getMaxRows(), need - dst.getMaxRows());
+    mover.forEach(function (i, n) {
+      var row = vals[i].slice();
+      row[COL_.mes] = tabMes_(dst.getName());
+      dst.getRange(next + n, START_COL_, 1, COLS_.length).setValues([row]);
+      res.movidos++;
+    });
+    // la tabla de origen se compacta (sin huecos): los que se quedan suben; las filas libres vuelven al vendedor por defecto de la plantilla
+    var tpl = ss_().getSheetByName('Agendamientos Plantilla Base'), defV = tpl ? tpl.getRange(FIRST_ROW_, START_COL_ + COL_.vendedor).getValue() : '';
+    var fuera = {}; mover.forEach(function (i) { fuera[i] = 1; });
+    var quedan = vals.filter(function (r, i) { return !fuera[i] && String(r[COL_.nombre]).trim(); });
+    var ult = -1; vals.forEach(function (r, i) { if (String(r[COL_.nombre]).trim()) ult = i; });
+    var desde = mover[0], bloque = [];
+    for (var j = desde; j <= ult; j++) {
+      var k = j - desde + vals.slice(0, desde).filter(function (r) { return String(r[COL_.nombre]).trim(); }).length;
+      var fila = quedan[k];
+      if (!fila) { fila = COLS_.map(function () { return ''; }); fila[COL_.vendedor] = defV; }
+      bloque.push(fila);
+    }
+    if (bloque.length) sh.getRange(FIRST_ROW_ + desde, START_COL_, bloque.length, COLS_.length).setValues(bloque);
+  });
+  return res;
+}
+
 // ====== HOJA -> CRM ======
 function cell_(k, v) {
   if (v instanceof Date) {
@@ -283,8 +363,10 @@ function pullLeads_() {
   var out = [];
   leadTabs_().forEach(function (sh) {
     ensureHeaders_(sh);
+    var esRe = tabInfo_(sh.getName()).tipo === 're';
     readTab_(sh).forEach(function (r) {
       if (!String(r[COL_.nombre]).trim()) return;
+      if (esRe && !String(r[COL_.id]).trim()) return; // filas antiguas de Reactivación (sin CRM ID) no se importan: ya están reportadas ahí
       var o = { tab: sh.getName() };
       COLS_.forEach(function (c, i) { o[c[0]] = cell_(c[0], r[i]); });
       o.fuente = o.fuente || '';

@@ -84,6 +84,12 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
     const f = await api.getFdl(mes);
     return call(url, 'publicarFdl', f);
   }
+  /** Mueve en la hoja los leads de meses anteriores de «Agendamientos <Mes>» a «Reactivación Leads <Mes>». dryRun = solo contar. */
+  async function moverReactivacion(dryRun) {
+    const url = getUrl();
+    if (!url) throw new Error('Falta conectar la hoja');
+    return call(url, 'moverReactivacion', { dryRun: !!dryRun });
+  }
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(() => { flush(false).catch(() => {}); }, delay);
@@ -99,7 +105,7 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
       write(); status(getUrl() ? 'pending' : 'off');
       if (getUrl()) schedule();
     },
-    flush, traer, publicar,
+    flush, traer, publicar, moverReactivacion,
     pending: () => dirty.size + del.size,
     start() { if (dirty.size && getUrl()) schedule(); else status(getUrl() ? 'ok' : 'off'); }
   };

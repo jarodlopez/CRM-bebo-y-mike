@@ -93,6 +93,7 @@ window.sheetSync = async () => {
 // La interfaz también llama a estas dos: traer filas de la hoja y publicar el Reporte FDL
 core.traerHoja = () => sheet.traer();
 core.publicarInvicta = (mes) => sheet.publicar(mes);
+core.moverReactivacion = (dry) => sheet.moverReactivacion(dry);
 // Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
 const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id],
   bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0] };

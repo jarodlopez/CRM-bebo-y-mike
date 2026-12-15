@@ -100,6 +100,7 @@
       <input type="month" id="invMes">
       <button class="btn p" id="invGen">Calcular</button>
       <button class="btn p" id="invPub">Publicar en el archivo de Invicta</button>
+      <button class="btn" id="invMove" title="Pasa en la hoja los leads que no son del mes a «Reactivación Leads <Mes>»">Mover viejos a Reactivación</button>
       <button class="btn" id="invCopy1">Copiar Reporte FDL</button>
       <button class="btn" id="invCopy2">Copiar Agendamientos</button>
     </div>
@@ -950,6 +951,15 @@ $('invPub').onclick=function(){
   if(!confirm('Esto llena el Reporte FDL del mes en el archivo de Invicta (solo los días con actividad en el CRM). ¿Continuar?'))return;
   var b=$('invPub');b.disabled=true;
   run('publicarInvicta',$('invMes').value).then(function(r){b.disabled=false;toast('Publicado en «'+r.pestana+'» ('+r.diasEscritos+' días con actividad)');calcInv()}).catch(function(){b.disabled=false});
+};
+$('invMove').onclick=function(){
+  var b=$('invMove');b.disabled=true;
+  run('moverReactivacion',true).then(function(r){
+    if(!r.mover){toast('No hay leads de meses anteriores en las pestañas de Agendamientos'+(r.sinFecha&&r.sinFecha.length?' ('+r.sinFecha.length+' sin fecha)':''));b.disabled=false;return}
+    var det=Object.keys(r.porMes).map(function(m){return r.porMes[m]+' de «Agendamientos '+m+'» a «Reactivación Leads '+m+'»'}).join('\n');
+    if(!confirm('Se moverán '+r.mover+' leads registrados en meses anteriores:\n'+det+(r.sinFecha&&r.sinFecha.length?'\n\n'+r.sinFecha.length+' sin fecha de registro se quedan donde están.':'')+'\n\n¿Continuar?')){b.disabled=false;return}
+    return run('moverReactivacion',false).then(function(x){b.disabled=false;toast(x.movidos+' leads movidos a Reactivación en la hoja')});
+  }).catch(function(){b.disabled=false});
 };
 $('pullBtn').onclick=function(){
   var b=$('pullBtn');b.disabled=true;b.textContent='Trayendo…';

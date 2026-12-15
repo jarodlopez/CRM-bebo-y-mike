@@ -170,6 +170,49 @@ assert.strictEqual(bor.result.borrados, 1);
 assert.strictEqual(tab.g[filaJuan][1], ''); assert.strictEqual(tab.g[filaJuan][16], ''); assert.strictEqual(tab.g[filaJuan][7], vend);
 console.log('eliminar en la hoja OK');
 
+// ---- Reactivación del mes: lo que no es del mes va a "Reactivación Leads <Mes>" ----
+{
+  const viejo = await api.createLead({ nombre: 'Lead Viejo Octubre', whatsapp: '505444' });
+  fs.store.data.leads[viejo.id].fecha = '10/05/2026 9:00am'; await api.getBootstrap(); // se registró en octubre, se carga ahora
+  sync.mark([viejo.id]); const rr = await sync.flush(false);
+  assert.strictEqual(rr.nuevos, 1);
+  const re = ss.getSheetByName('Reactivación Leads ' + mesActual);
+  assert.ok(re, 'se crea la pestaña de Reactivación del mes');
+  assert.strictEqual(re.g[8][1], 'Lead Viejo Octubre'); assert.strictEqual(re.g[8][16], viejo.id);
+  assert.ok(!tab.g.some((r) => r[1] === 'Lead Viejo Octubre'), 'no queda en Agendamientos');
+  // lo del mes sigue yendo a Agendamientos
+  const nuevoMes = await api.createLead({ nombre: 'Lead De Este Mes' }); sync.mark([nuevoMes.id]); await sync.flush(false);
+  assert.ok(tab.g.some((r) => r[1] === 'Lead De Este Mes'));
+  // un cambio posterior actualiza la fila en Reactivación (no la duplica)
+  await api.updateLead(viejo.id, { etapa: 'Por agendar' }); sync.mark([viejo.id]); { const x = await sync.flush(false); assert.deepStrictEqual([x.nuevos, x.actualizados], [0, 1]); }
+  assert.strictEqual(re.g[8][9], 'Por agendar');
+  // pestañas con otro formato de nombre y filas antiguas sin ID (las de Reactivación se respetan y no se importan al CRM)
+  re.g[9][1] = 'Fila Manual Antigua'; re.g[9][4] = 'SI ✅';
+  const pullRe = post({ token: 'tok:jlopez@invictabp.com', action: 'pullLeads' }).result.filas;
+  assert.ok(!pullRe.some((x) => x.nombre === 'Fila Manual Antigua') && pullRe.some((x) => x.nombre === 'Lead Viejo Octubre'));
+  console.log('reactivación del mes OK');
+
+  // mover lo que ya estaba en Agendamientos con fecha de otro mes
+  const lugar = tab.g.findIndex((r) => !String(r[1]).trim() && r[7] === 'Bebo');
+  const poner = (i, n, f) => { tab.g[i][1] = n; tab.g[i][12] = f; tab.g[i][7] = 'Mike'; };
+  const pre = tab.g.filter((r) => String(r[1]).trim()).length;
+  poner(lugar, 'Viejo Uno', '11/20/2026 8:00 AM'); poner(lugar + 1, 'Nuevo Del Mes', mesActual && (now.getMonth() + 1) + '/2/' + now.getFullYear() + ' 8:00 AM'); poner(lugar + 2, 'Viejo Dos', new Date(now.getFullYear(), now.getMonth() - 1, 3)); poner(lugar + 3, 'Sin Fecha', '');
+  const seco = post({ token: 'tok:jlopez@invictabp.com', action: 'moverReactivacion', dryRun: true }).result;
+  assert.deepStrictEqual([seco.mover, seco.movidos, seco.dryRun], [2, 0, true]); assert.ok(seco.sinFecha.includes('Sin Fecha'));
+  assert.strictEqual(tab.g[lugar][1], 'Viejo Uno', 'el ensayo no escribe');
+  const mv = post({ token: 'tok:jlopez@invictabp.com', action: 'moverReactivacion' }).result;
+  assert.strictEqual(mv.movidos, 2);
+  const nombresRe = re.g.map((r) => r[1]);
+  assert.ok(nombresRe.includes('Viejo Uno') && nombresRe.includes('Viejo Dos'));
+  const nombresAg = tab.g.map((r) => r[1]);
+  assert.ok(!nombresAg.includes('Viejo Uno') && !nombresAg.includes('Viejo Dos') && nombresAg.includes('Nuevo Del Mes') && nombresAg.includes('Sin Fecha'));
+  assert.strictEqual(tab.g.filter((r) => String(r[1]).trim()).length, pre + 2, 'quedan sin huecos');
+  const ultimo = tab.g.map((r) => String(r[1]).trim()).lastIndexOf(tab.g.map((r) => String(r[1]).trim()).filter(Boolean).pop());
+  assert.ok(tab.g.slice(lugar, ultimo + 1).every((r) => String(r[1]).trim()), 'la tabla quedó compacta');
+  assert.strictEqual(tab.g[ultimo + 1][7], 'Bebo');
+  console.log('mover a Reactivación OK');
+}
+
 // ---- falla de red / estado pendiente se conserva ----
 const roto = createSheetSync({ getUrl: () => 'https://x/exec', getToken: async () => 'tok:jlopez@invictabp.com', api, storage, fetchFn: async () => { throw new Error('sin conexión'); }, onStatus() {}, delay: 5 });
 roto.mark([ana.id]);
