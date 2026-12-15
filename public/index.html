@@ -163,7 +163,7 @@ function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+
 function adId(l){var m=/ad_id\.(\d+)/.exec(l.etiquetas||'');return m?m[1]:''}
 function owner(l){return (!l.propietario||l.propietario==='Unassigned')?'Sin asignar':l.propietario}
 function stageCls(s){return 'st'+Math.max(0,S.stages.indexOf(s))}
-var QUICK=[['Llamada','Buzón de voz','📞 Buzón de voz'],['Llamada','No contesta','📞 No contesta'],['Llamada','Responde llamada','📞 Responde llamada'],['WhatsApp','Se envió mensaje de WhatsApp','💬 WhatsApp enviado'],['WhatsApp','Respondió por WhatsApp','💬 Respondió'],['Email','Se envió email','📧 Email enviado']];
+var QUICK=[['Llamada','Buzón de voz','Buzón de voz'],['Llamada','No contesta','No contesta'],['Llamada','Responde llamada','Responde llamada'],['WhatsApp','Se envió mensaje de WhatsApp','WhatsApp enviado'],['WhatsApp','Respondió por WhatsApp','Respondió'],['Email','Se envió email','Email enviado']];
 function phone(l){return l.whatsapp||l.telefono||l.telefono2||''}
 function digits(p){return String(p||'').replace(/[^\d]/g,'')}
 function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(v)o[v]=1});return Object.keys(o).sort()}
@@ -313,7 +313,7 @@ function renderPipe(){
     var arr=by[s].sort(function(a,b){return b._t-a._t}),show=arr.slice(0,40);
     return '<div class="col" data-stage="'+esc(s)+'"><h4><span>'+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
       show.map(function(l){return '<div class="k" draggable="true" data-id="'+l.id+'"><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+
-        (l.proximo?'<div class="'+(l.proximo<=t?'due':'user')+'">↻ '+esc(l.proximo)+'</div>':'')+'</div>'}).join('')+
+        (l.proximo?'<div class="'+(l.proximo<=t?'due':'user')+'">Seguimiento: '+esc(l.proximo)+'</div>':'')+'</div>'}).join('')+
       (arr.length>40?'<div class="user" style="text-align:center">+'+(arr.length-40)+' más (usa filtros o la vista Leads)</div>':'')+'</div>';
   }).join('');
 }
@@ -389,7 +389,8 @@ $('bulkApply').onclick=function(){
 // ---------- detalle ----------
 function byId(id){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===id)return S.leads[i]}
 function replaceLead(n){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===n.id){n._t=S.leads[i]._t||parseDate(n.fecha);if(n.intentos===undefined)n.intentos=S.leads[i].intentos||0;S.leads[i]=n;return n}}
-function opts(arr,v,blank){return (blank?'<option value=""></option>':'')+arr.map(function(x){return '<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'}).join('')}
+function opts(arr,v,blank){return (blank?'<option value=""></option>':'')+arr.map(function(x){return '<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+esc(noEmo(x))+'</option>'}).join('')}
+function noEmo(s){return String(s==null?'':s).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu,'').trim()}
 function optsV(arr,v,blank){arr=(arr||[]).slice();if(v&&arr.indexOf(v)===-1)arr.push(v);return opts(arr,v,blank)}
 function hoyDe(l){return l.ultIntento===today()?(l.intentosDia||0):0}
 var IC={wa:'<path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5z"/><path d="M9 9.5c.3 2 2 3.8 4.5 4.5l1.3-1.2-1.8-1-.8.7a3 3 0 0 1-1.7-1.7l.7-.8-1-1.8z"/>',
@@ -408,7 +409,7 @@ function sec(t,ico,body,cls){return '<section class="sec'+(cls?' '+cls:'')+'"><h
 function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?')[0]+((p[1]||'')[0]||'')).toUpperCase()}
 function tocaTxt(l){var ci=(S.colaItems||[]).filter(function(i){return i.id===l.id})[0];
   if(!ci)return '';
-  if(ci.grupo==='exito')return 'Contacto logrado hoy ✔';
+  if(ci.grupo==='exito')return 'Contacto logrado hoy ';
   if(ci.grupo==='aldia'||ci.grupo==='completo')return ci.grupo==='completo'?'Lo de hoy ya está hecho':'Hoy no toca contactarlo';
   return '<b>Hoy toca:</b> '+esc(String(ci.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||ci.paso)+(ci.atraso>0?' <span class="due">· atrasado '+ci.atraso+(ci.atraso===1?' día':' días')+'</span>':'')}
 function attHtml(l){var h=hoyDe(l),t=tocaTxt(l);
@@ -658,7 +659,7 @@ function paintCtl(){
   var ptsMes=mes.intentos*pi+mes.agend*pa,metaMes=metaPts*c.transcurridos;
   h+='<div class="pts '+(pts>=metaPts?'ok':'')+'"><div class="pts-n"><span class="cq-ico">'+svg('flag')+'</span><div><b>'+pts+'</b><small> / '+metaPts+' puntos del día</small></div></div>'+
      '<div class="pts-b"><div class="prog"><i style="width:'+Math.min(100,pPct)+'%"></i></div>'+
-     '<div class="user">'+(pts>=metaPts?'✅ Meta mínima cumplida':'Faltan <b>'+falta+'</b> puntos (≈ '+Math.ceil(falta/pi)+' llamadas o '+Math.ceil(falta/pa)+' agendamiento'+(Math.ceil(falta/pa)===1?'':'s')+')')+
+     '<div class="user">'+(pts>=metaPts?'Meta mínima cumplida':'Faltan <b>'+falta+'</b> puntos (≈ '+Math.ceil(falta/pi)+' llamadas o '+Math.ceil(falta/pa)+' agendamiento'+(Math.ceil(falta/pa)===1?'':'s')+')')+
        '<br><small>'+hoy.intentos+' intentos × '+pi+' + '+hoy.agend+' agend. × '+pa+' = '+pts+' pts</small></div></div></div>'+
      '<div class="pts '+(hoy.llamadas>=ml?'ok':'')+'" id="kpiLlam"><div class="pts-n"><span class="cq-ico">'+svg('phone')+'</span><div><b>'+hoy.llamadas+'</b><small> / '+ml+' llamadas del día</small></div></div>'+
      '<div class="pts-b"><div class="prog"><i style="width:'+Math.min(100,pctOf(hoy.llamadas,ml))+'%"></i></div>'+
@@ -948,7 +949,7 @@ function invHtml(d){
     h+='<td class="wk"><b>'+d.totales[k]+'</b></td></tr>'});
   h+='</table><div class="user" style="margin-bottom:6px">Prospectos agendados: <b>'+d.resumen.prospectos+'</b> · Asistencia: <b>'+d.resumen.pctAsistencia+'</b> · Cierres: <b>'+d.resumen.cierres+'</b></div>';
   h+='<div class="tw"><table class="inv"><tr><th>Prospecto</th><th>Canal</th><th>Fuente</th><th>Agendamiento</th><th>Asistencia</th><th>Cierre - Pago</th><th>Vendedor</th><th>Notas</th></tr>';
-  d.filas.forEach(function(r){h+='<tr><td class="lb">'+esc(r.prospecto)+'</td><td>'+esc(r.canal)+'</td><td>'+esc(r.fuente)+'</td><td>'+esc(r.agendamiento)+'</td><td>'+esc(r.asistencia)+'</td><td>'+esc(r.cierre)+'</td><td>'+esc(r.vendedor)+'</td><td>'+esc(r.notas)+'</td></tr>'});
+  d.filas.forEach(function(r){h+='<tr><td class="lb">'+esc(r.prospecto)+'</td><td>'+esc(r.canal)+'</td><td>'+esc(r.fuente)+'</td><td>'+esc(noEmo(r.agendamiento))+'</td><td>'+esc(noEmo(r.asistencia))+'</td><td>'+esc(noEmo(r.cierre))+'</td><td>'+esc(r.vendedor)+'</td><td>'+esc(r.notas)+'</td></tr>'});
   return h+'</table></div>';
 }
 function calcInv(){return run('getInvicta',$('invMes').value).then(function(d){S.inv=d;$('invBody').innerHTML=invHtml(d)})}
