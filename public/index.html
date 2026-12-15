@@ -414,14 +414,19 @@ function showRes(tipo){
   r.innerHTML='<span class="user">¿Cómo salió?</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-res="'+esc(x)+'">'+esc(x)+'</button>'}).join('')+'<button class="btn s" data-res="">Sin dato</button>';
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
+var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
+var WA_DEF='Hola {nombre}, soy {asesor} de {equipo} ({cliente}). Te escribo porque dejaste tus datos para recibir información sobre {vehiculo}. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
+function waTpl(){var t=lsGet('wa_tpl');return !t||t===WA_OLD?WA_DEF:t}
+function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
+  return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/\{equipo\}/g,lsGet('rep_team')||'Stars Team').replace(/\{cliente\}/g,'Bebo & Mike').replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
   $('dAv').textContent=iniciales(l.nombre);$('dAv').style.display='';
   $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+esc(l.fecha)+' · '+esc(l.origen)+' · '+esc(l.canal)+(l.cargado?' · cargado '+esc(l.cargado):'')+(l.ultRespuesta?' · respondió '+esc(l.ultRespuesta):'');
-  var tpl=lsGet('wa_tpl')||'Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
+  var tpl=waTpl();
   var ph=digits(phone(l));
-  var msg=encodeURIComponent(tpl.replace('{nombre}',(l.nombre||'').split(' ')[0]));
+  var msg=encodeURIComponent(waTexto(tpl,l));
   var ownerOpts=['Unassigned'].concat(S.owners);
   function F(lbl,inner,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><label>'+lbl+'</label>'+inner+'</div>'}
   $('dBody').innerHTML=
@@ -430,7 +435,7 @@ function openLead(id){
     '<div><small>Propietario</small><b>'+esc(owner(l))+'</b></div><div><small>Último contacto</small><b>'+esc(l.ultimoContacto||'—')+'</b></div>'+
   '</div>'+
   '<div class="acts">'+
-    (ph?'<a class="btn" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a><a class="btn" href="tel:+'+ph+'">'+svgi('phone')+'Llamar</a>':'')+
+    (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a><a class="btn" href="tel:+'+ph+'">'+svgi('phone')+'Llamar</a>':'')+
     (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">'+svgi('mail')+'Correo</a>':'')+
     '</div>'+
   '<div class="acts dec"><button class="btn ok" data-ag="Confirmación de cita">'+svgi('check')+'Se agendó</button><button class="btn bad" data-ag="Perdido">'+svgi('no')+'No agendó</button></div>'+
@@ -460,7 +465,7 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
-  sec('Plantilla de WhatsApp','wa','<textarea id="tplTxt" rows="2">'+esc(tpl)+'</textarea><div class="user" style="margin-top:4px">Usa {nombre}. Se guarda en este navegador.</div>');
+  sec('Plantilla de WhatsApp','wa','<textarea id="tplTxt" rows="5">'+esc(tpl)+'</textarea><div class="user" style="margin-top:4px">Variables: {nombre}, {asesor}, {equipo}, {cliente}, {vehiculo}. «Asesor» y «equipo» salen de tu nombre y equipo en Reportes. Se guarda en este navegador.</div>');
   pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
@@ -495,7 +500,7 @@ $('dBody').addEventListener('click',function(e){
     run('addNote',S.cur,t).then(function(n){replaceLead(n);toast('Nota guardada');openLead(n.id);refreshView()}).catch(function(){e.target.disabled=false});
   }
 });
-$('dBody').addEventListener('input',function(e){if(e.target.id==='tplTxt')lsSet('wa_tpl',e.target.value)});
+$('dBody').addEventListener('input',function(e){if(e.target.id==='tplTxt'){lsSet('wa_tpl',e.target.value);var a=$('waLink'),l=byId(S.cur);if(a&&l)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(e.target.value,l)))}});
 
 // desplegables -> botones: el <select> queda oculto (guarda el valor) y se muestran opciones en botones
 function pillify(root){

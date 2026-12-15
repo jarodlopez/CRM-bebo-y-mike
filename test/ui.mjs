@@ -72,6 +72,8 @@ try {
   await pg.click('#cqStop').catch(() => {}); await pg.click('#cqExit'); await pg.evaluate(() => { S.cq = null; renderCola(); }); await pg.waitForSelector('.qr');
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
   ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Toca:'), 'contacto hoy: 0 intentos y muestra qué toca');
+  const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
+  ok(/^Hola \w+, soy Jarod de Stars Team \(Bebo & Mike\)/.test(wa) && /otro horario/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
   await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 intento')");
   ok(true, 'intento registrado → 1 intento');
