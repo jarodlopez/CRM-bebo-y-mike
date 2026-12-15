@@ -285,7 +285,7 @@ function renderDash0(){
   L.forEach(function(l){days.forEach(function(x){if(l._t>=x.d.getTime()&&l._t<x.d.getTime()+864e5)x.n++})});
   var mx=Math.max.apply(null,days.map(function(x){return x.n}))||1;
   $('dashBody').innerHTML='<div id="ctl"></div>'+
-  '<div class="grid kpis">'+
+  '<div class="ctl-sec">Panorama de la base</div><div class="grid kpis">'+
    kpi(L.length,'Leads totales')+kpi(nuevos,'Nuevos (7 días)')+kpi(sinAsig,'Sin asignar')+kpi(conTel,'Con teléfono')+kpi(cont,'Ya gestionados')+kpi(venc,'Seguimientos vencidos')+kpi(gan,'Ganados')+
   '</div><div class="grid two">'+
   '<div class="card"><h3>Embudo por etapa</h3>'+bars(S.stages.map(function(s){return [s,L.filter(function(l){return l.etapa===s}).length]}))+'</div>'+
@@ -645,7 +645,7 @@ function paintCtl(){
   var sinTocarMes=sinTocar.filter(function(l){return ymd(new Date(l._t)).substring(0,7)===mk}).length;
   var pocos=open.filter(function(l){return l.intentos>0&&l.intentos<3&&ACT.indexOf(l.etapa)>-1}).length;
   var venc=open.filter(function(l){return l.proximo&&l.proximo<=t}).length;
-  var h='<div class="card" style="margin-bottom:14px"><h3>Control del día</h3>';
+  var h='<div class="card" style="margin-bottom:14px"><h3>Hoy</h3>';
   if(!c){el.innerHTML=h+'<span class="user">Calculando…</span></div>';return}
   var hoy=c.hoy,mes=c.mes,dur=Math.max(1,c.fin-c.inicio);
   var horas=c.esHoy?Math.min(Math.max(c.hora-c.inicio,1),dur):dur;
@@ -659,13 +659,12 @@ function paintCtl(){
   h+='<div class="pts '+(pts>=metaPts?'ok':'')+'"><div class="pts-n"><span class="cq-ico">'+svg('flag')+'</span><div><b>'+pts+'</b><small> / '+metaPts+' puntos del día</small></div></div>'+
      '<div class="pts-b"><div class="prog"><i style="width:'+Math.min(100,pPct)+'%"></i></div>'+
      '<div class="user">'+(pts>=metaPts?'✅ Meta mínima cumplida':'Faltan <b>'+falta+'</b> puntos (≈ '+Math.ceil(falta/pi)+' llamadas o '+Math.ceil(falta/pa)+' agendamiento'+(Math.ceil(falta/pa)===1?'':'s')+')')+
-       ' · '+hoy.intentos+' intentos × '+pi+' = '+ptsInt+' + '+hoy.agend+' agendamientos × '+pa+' = '+ptsAg+' · equivale a '+eq+' de '+ml+' llamadas mínimas</div></div></div>'+
+       '<br><small>'+hoy.intentos+' intentos × '+pi+' + '+hoy.agend+' agend. × '+pa+' = '+pts+' pts</small></div></div></div>'+
      '<div class="pts '+(hoy.llamadas>=ml?'ok':'')+'" id="kpiLlam"><div class="pts-n"><span class="cq-ico">'+svg('phone')+'</span><div><b>'+hoy.llamadas+'</b><small> / '+ml+' llamadas del día</small></div></div>'+
      '<div class="pts-b"><div class="prog"><i style="width:'+Math.min(100,pctOf(hoy.llamadas,ml))+'%"></i></div>'+
      '<div class="user">'+(hoy.llamadas>=ml?'Meta de llamadas cumplida':'Faltan <b>'+(ml-hoy.llamadas)+'</b> llamadas')+(hoy.agend?' · con '+hoy.agend+' agendamiento'+(hoy.agend===1?'':'s')+' (cada uno equivale a '+Math.round(pa/pi)+' llamadas) llevas '+(hoy.llamadas+Math.round(hoy.agend*pa/pi))+' de '+ml:'')+'</div></div></div>'+
-     '<div><b>'+hoy.intentos+'</b> / '+mi+' intentos de contacto ('+pctOf(hoy.intentos,mi)+'%)</div>'+
+     '<div class="user" style="margin-bottom:6px"><b>'+hoy.intentos+'</b> / '+mi+' intentos de contacto ('+pctOf(hoy.intentos,mi)+'%) · Llamadas '+hoy.llamadas+' · WhatsApp '+hoy.whatsapp+' · Emails '+hoy.emails+'</div>'+
      '<div class="prog"><i style="width:'+Math.min(100,pctOf(hoy.intentos,mi))+'%"></i></div>'+
-     '<div class="user">Llamadas '+hoy.llamadas+' · WhatsApp '+hoy.whatsapp+' · Emails '+hoy.emails+'</div>'+
      '<div class="grid kpis" style="margin-top:12px">'+
        kpi(hoy.leads,'Leads gestionados')+
        kpi(hoy.contactados+' ('+pctOf(hoy.contactados,hoy.leads)+'%)','Contactados')+
@@ -674,7 +673,7 @@ function paintCtl(){
        kpi(ritmo.toFixed(1)+'/h','Ritmo actual')+
        kpi(proy,'Proyección al cierre ('+c.fin+':00)')+
      '</div>'+
-     '<h3 style="margin-top:6px">Acumulado del mes</h3>'+
+     '<div class="ctl-sec">Acumulado del mes</div>'+
      '<div class="grid kpis">'+
        kpi(ptsMes+(metaMes?' / '+metaMes:''),'Puntos del mes'+(metaMes?' ('+pctOf(ptsMes,metaMes)+'% del mínimo acumulado)':''))+kpi(mes.llamadas+' / '+(ml*c.transcurridos),'Llamadas del mes (meta '+ml+'/día hábil)')+kpi(mes.intentos,'Intentos')+kpi(mes.leads,'Leads gestionados')+
        kpi(mes.contactados+' ('+pctOf(mes.contactados,mes.leads)+'%)','Contactados')+
@@ -682,21 +681,23 @@ function paintCtl(){
        kpi(runMes,'Run rate agendamientos a fin de mes'+(ma?' ('+pctOf(runMes,ma)+'% de la meta)':''))+
        kpi(c.transcurridos+'/'+c.habiles,'Días hábiles transcurridos')+
      '</div>'+
-     '<h3 style="margin-top:6px">Salud de la base</h3>'+
+     '<div class="ctl-sec">Salud de la base</div>'+
      '<div class="grid kpis">'+
        kpi(sinTocar.length,'Nuevos sin primer intento ('+sinTocarMes+' del mes)')+
        kpi(pocos,'Con menos de 3 intentos')+
        kpi(venc,'Seguimientos vencidos')+
      '</div>'+
-     '<div class="metas"><span class="user">Metas:</span>'+
+     '<details class="metas-d"'+(S.metasOpen?' open':'')+'><summary>Configurar metas</summary><div class="metas">'+
        '<label class="user">Intentos/día <input type="number" min="1" id="metaInt" value="'+mi+'"></label>'+
        '<label class="user">Agendamientos/mes <input type="number" min="0" id="metaAgm" value="'+(ma||'')+'"></label>'+
        '<label class="user">Llamadas mínimas/día <input type="number" min="1" id="metaLlam" value="'+ml+'"></label>'+
        '<label class="user">Pts por intento <input type="number" min="1" id="metaPi" value="'+pi+'"></label>'+
        '<label class="user">Pts por agendamiento <input type="number" min="1" id="metaPa" value="'+pa+'"></label>'+
-       '<button class="btn p s" data-go="cola">Abrir cola de trabajo</button></div></div>';
+       '</div></details>'+
+     '<div style="margin-top:12px"><button class="btn p s" data-go="cola">Abrir cola de trabajo</button></div></div>';
   el.innerHTML=h;
 }
+document.addEventListener('toggle',function(e){if(e.target.classList&&e.target.classList.contains('metas-d'))S.metasOpen=e.target.open},true);
 document.addEventListener('change',function(e){
   if(e.target.id==='metaInt'){setMeta('int',e.target.value);setTimeout(paintCtl,0)}
   if(e.target.id==='metaAgm'){setMeta('agm',e.target.value);setTimeout(paintCtl,0)}
