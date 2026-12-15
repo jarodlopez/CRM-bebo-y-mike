@@ -466,6 +466,7 @@ export function createApi({ fs, db, getEmail }) {
         ops.push(['set', ref, body], logOp(lead.id, nombre, 'Lead creado', 'Desde la hoja'));
         cache.set(lead.id, lead); ids.push(lead.id); importados++;
       });
+      if (importados || actualizados) ops.push(logOp('carga', 'Carga desde la hoja', 'Carga', 'Hoja de Invicta: ' + importados + ' nuevos, ' + actualizados + ' actualizados'));
       await commit(ops);
       return { importados, actualizados, ids };
     },
@@ -531,6 +532,7 @@ export function createApi({ fs, db, getEmail }) {
         ids.push(id);
         importados++;
       });
+      if (importados || actualizados) ops.push(logOp('carga', 'Carga masiva', 'Carga', 'CSV: ' + importados + ' nuevos, ' + actualizados + ' completados, ' + omitidos + ' sin cambios')); // registro de cada carga, separado del formulario
       await commit(ops);
       return { importados, actualizados, omitidos, vacios, total: rows.length - 1, ids };
     },
@@ -656,7 +658,10 @@ export function createApi({ fs, db, getEmail }) {
       desde = desde || hoy.substring(0, 8) + '01'; hasta = hasta || hoy;
       const logs = await logsBetween(desde, hasta);
       const leadsAll = Array.from(cache.values());
-      const cohorte = leadsAll.filter((l) => { const k = fechaToKey(l.fecha); return k && k >= desde && k <= hasta; });
+      // «Recibido» = el día en que el lead entró al CRM (se lo entregaron al equipo), aunque se haya creado semanas antes; sin ese dato se usa la fecha de creación
+      const entrada = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
+      const cohorte = leadsAll.filter((l) => { const k = entrada(l); return k && k >= desde && k <= hasta; });
+      const creadosEnPeriodo = cohorte.filter((l) => { const k = fechaToKey(l.fecha); return k && k >= desde && k <= hasta; }).length;
       const si = (v) => /^s[ií]/i.test(str(v).trim());
       const contactado = (l) => !!l.ultRespuesta || /(Responde llamada|Contestó|Respondió|Pidió agendar)/i.test(l.historial);
       const conCita = (l) => AGENDADAS.indexOf(l.etapa) !== -1 || !!str(l.citaFecha).trim() || !!str(l.asistencia).trim();
@@ -672,7 +677,7 @@ export function createApi({ fs, db, getEmail }) {
       // por día
       const dias = [], idx = {};
       for (let k = desde, n = 0; k <= hasta && n < 62; k = addDays(k, 1), n++) { idx[k] = { day: k, leads: 0, gestiones: 0 }; dias.push(idx[k]); }
-      cohorte.forEach((l) => { const d = idx[fechaToKey(l.fecha)]; if (d) d.leads++; });
+      cohorte.forEach((l) => { const d = idx[entrada(l)]; if (d) d.leads++; });
       logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && idx[x.day]) idx[x.day].gestiones++; });
       // por canal
       const can = {};
@@ -692,7 +697,7 @@ export function createApi({ fs, db, getEmail }) {
       const corto = (n) => { const p = str(n).trim().split(/\s+/); return (p[0] || '—') + (p[1] ? ' ' + p[1][0].toUpperCase() + '.' : ''); }; // en la vista pública solo nombre e inicial
       const pub = opts && opts.publico;
       const fin = (arr) => arr.map((c) => (pub ? Object.assign({}, c, { lead: corto(c.lead), user: undefined }) : c));
-      return { desde, hasta, embudo, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
+      return { desde, hasta, embudo, recibidos: { total: cohorte.length, creados: creadosEnPeriodo, anteriores: cohorte.length - creadosEnPeriodo }, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
     },
 
     /** Enlace público de la vista de lectura: la clave va en el enlace (no hay que iniciar sesión). */

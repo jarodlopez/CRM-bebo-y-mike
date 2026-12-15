@@ -215,17 +215,20 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
 
 // --- vista de lectura (clienta)
 {
+  Object.keys(fs.store.data).forEach((k) => delete fs.store.data[k]); // base limpia para contar bien
   const a3 = createApi({ fs, db: {}, getEmail: () => email });
   const hoy = dayKey(new Date());
   await a3.importCsv('Fecha de creación,Nombre,Correo electrónico,Teléfono,Canal,Asistencia,Cierre - Pago\n01/05/2020 10:00am,Rita A,r1@x.com,5051,Facebook,SI ✅,SI ✅\n01/05/2020 11:00am,Rita B,r2@x.com,5052,Facebook,,\n01/05/2020 12:00pm,Rita C,r3@x.com,5053,Llamada,,\n');
   const b3 = await a3.getBootstrap(); const ra = b3.leads.find((l) => l.nombre === 'Rita A'), rb = b3.leads.find((l) => l.nombre === 'Rita B');
   await a3.logActivity(ra.id, 'WhatsApp', 'Respondió', 'quiere ver la Hilux el sábado', { etapa: 'Confirmación de cita' });
   await a3.addNote(rb.id, 'Dice que lo piensa, le preocupa la cuota');
-  const old = await a3.getResumenCliente('2020-01-05', '2020-01-05'); // cohorte de leads creados ese día
-  assert.deepStrictEqual(old.embudo.map((x) => x.n), [3, 1, 1, 1, 1]); // contactados 1 (respondió por WhatsApp)
-  assert.strictEqual(old.canales[0].canal, 'Facebook'); assert.strictEqual(old.canales[0].leads, 2);
-  assert.strictEqual(old.dias.length, 1); assert.strictEqual(old.dias[0].leads, 3);
-  const rc = await a3.getResumenCliente(hoy, hoy); // actividad de hoy
+  // los 3 leads se crearon en 2020 pero se cargaron hoy: cuentan como recibidos hoy (no como del 2020)
+  const old = await a3.getResumenCliente('2020-01-05', '2020-01-05'); assert.strictEqual(old.embudo[0].n, 0);
+  const rc = await a3.getResumenCliente(hoy, hoy);
+  assert.deepStrictEqual(rc.embudo.map((x) => x.n), [3, 1, 1, 1, 1]); // contactados 1 (respondió por WhatsApp)
+  assert.deepStrictEqual(rc.recibidos, { total: 3, creados: 0, anteriores: 3 });
+  assert.strictEqual(rc.canales[0].canal, 'Facebook'); assert.strictEqual(rc.canales[0].leads, 2);
+  assert.strictEqual(rc.dias.length, 1); assert.strictEqual(rc.dias[0].leads, 3);
   assert.ok(rc.actividad.whatsapp >= 1);
   assert.ok(rc.comentarios.some((c) => /Hilux/.test(c.texto)) && rc.comentarios.some((c) => /cuota/.test(c.texto)), JSON.stringify(rc.comentarios));
   assert.ok(rc.citas.some((c) => c.lead === 'Rita A'));

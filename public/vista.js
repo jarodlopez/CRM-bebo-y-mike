@@ -23,8 +23,8 @@
 
   /** r = resultado de getResumenCliente (o un periodo del resumen público). */
   function html(r) {
-    var e = r.embudo, a = r.actividad, L = e[0].n;
-    var cards = [['Leads recibidos', L, 'personas que pidieron información', 'flag'],
+    var e = r.embudo, a = r.actividad, L = e[0].n, rec = r.recibidos;
+    var cards = [['Leads recibidos', L, rec && rec.anteriores > 0 ? rec.creados + ' creados en el periodo + ' + rec.anteriores + ' de fechas anteriores que se entregaron al equipo' : 'personas que pidieron información', 'flag'],
       ['Contactados', e[1].n, pct(e[1].n, L) + '% de los leads', 'phone'],
       ['Citas agendadas', e[2].n, pct(e[2].n, L) + '% de los leads', 'clock'],
       ['Asistieron', e[3].n, pct(e[3].n, e[2].n) + '% de las citas', 'check'],
