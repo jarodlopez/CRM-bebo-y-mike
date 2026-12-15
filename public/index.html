@@ -169,7 +169,6 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 // ---------- carga ----------
 var LOADED=0;
 function load(){
-  if(window.VIEWER){loadViewer();return}
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
   ['guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
@@ -178,7 +177,7 @@ function load(){
     $('user').textContent=d.user;
     LOADED=Date.now();
     $('loading').classList.add('hide');
-    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();
+    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=load});
 }
 function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
@@ -759,59 +758,35 @@ $('colaBody').addEventListener('click',function(e){
 });
 
 
-// ---------- vista de lectura (clienta / dueña del dealer) ----------
+// ---------- vista de la clienta (misma pantalla que ve ella en el enlace público) ----------
 function dAdd(k,n){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
-function dmyK(k){var p=String(k||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:k}
-function loadViewer(){
-  $('loading').classList.add('hide');
-  document.body.classList.add('viewer');
-  [].slice.call(document.querySelectorAll('nav button')).forEach(function(b){if(b.dataset.v!=='cli')b.remove();else b.querySelector('span').textContent='Operación'});
-  [].slice.call(document.querySelectorAll('nav .grp')).forEach(function(g){if(!g.children.length)g.remove()});
-  $('drawer').remove();
-  S.view='cli';render();
-  if(!S.cliTimer)S.cliTimer=setInterval(function(){if(!document.hidden)renderCli()},300000);
+function linkPublico(tok){return location.origin+'/operacion.html?k='+tok}
+function publicarVista(force){ // deja al día el resumen que lee la página pública (sin teléfonos ni correos)
+  if(!force&&S.pubT&&Date.now()-S.pubT<600000)return Promise.resolve();
+  S.pubT=Date.now();
+  return window.api.publicarVistaPublica().then(function(r){S.pubTok=r.token;return r}).catch(function(){S.pubT=0});
+}
+function linkBox(){
+  return '<div class="cl-link"><div><b>Enlace público</b><span>Cualquiera con este enlace ve esta pantalla, sin iniciar sesión. No muestra teléfonos ni correos y los nombres van abreviados.</span></div>'+
+    '<input id="pubUrl" readonly value="'+esc(S.pubTok?linkPublico(S.pubTok):'Generando enlace…')+'"><button class="btn s p" id="pubCopy">Copiar enlace</button><a class="btn s" id="pubOpen" target="_blank" href="'+esc(S.pubTok?linkPublico(S.pubTok):'#')+'">Abrir</a><button class="btn s bad" id="pubReg" title="Crea un enlace nuevo; el anterior deja de funcionar">Cambiar enlace</button></div>';
 }
 function renderCli(){
   var el=$('cliBody');if(!S.cp)S.cp='mes';
   var t=today(),map={hoy:t,'7':dAdd(t,-6),'30':dAdd(t,-29),mes:t.substring(0,8)+'01'},tok=S.cliTok=(S.cliTok||0)+1;
-  var bar='<div class="cl-bar"><div class="pills">'+[['hoy','Hoy'],['7','Últimos 7 días'],['30','Últimos 30 días'],['mes','Este mes']].map(function(x){return '<button type="button" class="pill'+(S.cp===x[0]?' on':'')+'" data-p="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><span class="sp"></span><span class="user" id="cliAct"></span><button class="btn s" id="cliRef">'+svg('refresh')+'Actualizar</button></div>';
-  if(!S.cliHtml)el.innerHTML=bar+'<div class="user">Cargando…</div>';
-  return run('getResumenCliente',map[S.cp],t).then(function(r){
+  if(!S.cliHtml)el.innerHTML=linkBox()+Vista.bar(S.cp,'',true)+'<div class="user">Cargando…</div>';
+  var pub=S.pubTok?Promise.resolve():window.api.vistaPublicaToken().then(function(r){S.pubTok=r.token}).catch(function(){});
+  return pub.then(function(){return run('getResumenCliente',map[S.cp],t)}).then(function(r){
     if(tok!==S.cliTok)return;
-    var e=r.embudo,a=r.actividad,L=e[0].n;
-    var cards=[['Leads recibidos',L,'personas que pidieron información','flag'],
-      ['Contactados',e[1].n,pctOf(e[1].n,L)+'% de los leads','phone'],
-      ['Citas agendadas',e[2].n,pctOf(e[2].n,L)+'% de los leads','clock'],
-      ['Asistieron',e[3].n,pctOf(e[3].n,e[2].n)+'% de las citas','check'],
-      ['Cierres',e[4].n,pctOf(e[4].n,L)+'% de los leads','flag'],
-      ['Gestiones del equipo',a.intentos,a.llamadas+' llamadas · '+a.whatsapp+' WhatsApp · '+a.emails+' emails','wa']];
-    var h=bar+'<div class="cl-kpis">'+cards.map(function(c){return '<div class="cl-k"><span class="cq-ico">'+svg(c[3])+'</span><div><b>'+c[1]+'</b><span>'+c[0]+'</span><small>'+c[2]+'</small></div></div>'}).join('')+'</div>';
-    // embudo
-    h+='<div class="cl-grid"><div class="card"><h3>Del lead a la venta</h3>'+e.map(function(x,i){
-      var w=L?Math.max(x.n?3:0,Math.round(x.n/L*100)):0;
-      return '<div class="cl-f"><span class="l">'+esc(x.label)+'</span><span class="t"><i style="width:'+w+'%"></i></span><b>'+x.n+'</b><small>'+(i?pctOf(x.n,L)+'% de los leads recibidos':'')+'</small></div>'}).join('')+'</div>';
-    // por canal
-    h+='<div class="card"><h3>De dónde vienen</h3>'+(r.canales.length?r.canales.map(function(c){
-      return '<div class="cl-f"><span class="l">'+esc(c.canal)+'</span><span class="t"><i style="width:'+Math.max(3,Math.round(c.leads/Math.max(1,r.canales[0].leads)*100))+'%"></i></span><b>'+c.leads+'</b><small>'+c.citas+' con cita ('+pctOf(c.citas,c.leads)+'%)</small></div>'}).join(''):'<div class="user">Sin leads en este periodo.</div>')+'</div></div>';
-    // por día
-    var mx=1;r.dias.forEach(function(d){mx=Math.max(mx,d.leads,d.gestiones)});
-    h+='<div class="card"><h3>Actividad por día</h3><div class="cl-leg"><span><i class="a"></i>Leads recibidos</span><span><i class="b"></i>Gestiones del equipo (llamadas, WhatsApp, emails)</span></div><div class="cl-chart">'+r.dias.map(function(d,i){
-      var lab=r.dias.length>16&&i%2?'':d.day.substring(8);
-      return '<div class="cl-d" title="'+dmyK(d.day)+': '+d.leads+' leads · '+d.gestiones+' gestiones"><div class="cl-cols"><i class="a" style="height:'+(d.leads?Math.max(4,Math.round(d.leads/mx*100)):0)+'%"></i><i class="b" style="height:'+(d.gestiones?Math.max(4,Math.round(d.gestiones/mx*100)):0)+'%"></i></div><small>'+lab+'</small></div>'}).join('')+'</div></div>';
-    // pipeline + comentarios
-    var et=r.etapas.filter(function(x){return x.n>0}).map(function(x){return [x.etapa,x.n]}).sort(function(a,b){return b[1]-a[1]});
-    h+='<div class="cl-grid wide"><div class="card"><h3>Lo que dicen los clientes</h3>'+(r.comentarios.length?'<div class="cl-feed">'+r.comentarios.map(function(c){
-      return '<div class="cl-c"><span class="av">'+esc(iniciales(c.lead))+'</span><div><div class="cl-ch"><b>'+esc(c.lead||'—')+'</b><span class="chip">'+esc(c.tipo)+'</span><small>'+dmyK(c.day)+'</small></div><p>'+esc(c.texto)+'</p></div></div>'}).join('')+'</div>':'<div class="user">Aún no hay comentarios en este periodo. Aquí aparecen las notas y respuestas que anota el equipo después de hablar con cada cliente.</div>')+'</div>'+
-      '<div><div class="card"><h3>Estado actual de los leads</h3>'+(et.length?bars(et):'<div class="user">Sin leads.</div>')+'<div class="user" style="margin-top:8px">'+r.totalLeads+' leads en total</div></div>'+
-      '<div class="card" style="margin-top:16px"><h3>Citas agendadas recientes</h3>'+(r.citas.length?'<div class="cl-list">'+r.citas.map(function(c){return '<div><b>'+esc(c.lead)+'</b><small>'+dmyK(c.day)+'</small></div>'}).join('')+'</div>':'<div class="user">Sin citas nuevas en este periodo.</div>')+'</div></div></div>';
-    S.cliHtml=1;el.innerHTML=h;
-    var n=new Date();$('cliAct').textContent='Actualizado '+n.getHours()+':'+('0'+n.getMinutes()).slice(-2);
+    var n=new Date();
+    S.cliHtml=1;el.innerHTML=linkBox()+Vista.bar(S.cp,'Actualizado '+n.getHours()+':'+('0'+n.getMinutes()).slice(-2),true)+Vista.html(r);
   });
 }
 $('cliBody').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.p){S.cp=b.dataset.p;renderCli()}
-  else if(b.id==='cliRef')renderCli();
+  else if(b.id==='cliRef'){publicarVista(true).then(renderCli)}
+  else if(b.id==='pubCopy'){var u=$('pubUrl').value;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast('Enlace copiado')},function(){$('pubUrl').select();document.execCommand('copy');toast('Enlace copiado')})}
+  else if(b.id==='pubReg'){if(confirm('Se crea un enlace nuevo y el anterior deja de funcionar. ¿Continuar?'))window.api.regenerarVistaPublica().then(function(r){S.pubTok=r.token;S.pubT=Date.now();toast('Enlace nuevo creado');renderCli()})}
 });
 
 // ---------- nuevo lead ----------
@@ -962,6 +937,7 @@ $('pasteOk').onclick=function(){
 };
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){$('pasteModal').classList.add('hide');$('dClose').click()}});
 </script>
+<script src="vista.js"></script>
 <script src="kb.js"></script>
 <script src="bandeja.js"></script>
 <script type="module" src="app.js"></script>

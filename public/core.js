@@ -186,6 +186,14 @@ export function createApi({ fs, db, getEmail }) {
       await b.commit();
     }
   }
+  const nuevoToken = () => { const a = new Uint8Array(16); globalThis.crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(''); };
+  async function tokenVista(crear) {
+    const snap = await getDocs(query(collection(db, 'config')));
+    const d = snap.docs.find((x) => x.id === 'vista');
+    let tok = d && d.data().token;
+    if (!tok && crear) { tok = nuevoToken(); await commit([['set', doc(db, 'config', 'vista'), { token: tok }]]); }
+    return tok || '';
+  }
   const logOp = (id, nombre, action, detail) => ['set', doc(logCol()), {
     ts: nextTs(), day: dayKey(new Date()), user: me(), id: String(id), lead: str(nombre), action, detail: str(detail)
   }];
@@ -642,7 +650,7 @@ export function createApi({ fs, db, getEmail }) {
      * Vista de lectura para la dueña del dealer: números del periodo (sin teléfonos ni correos) y lo que dicen los clientes.
      * Solo lee (no escribe nada), así que funciona con una cuenta de solo lectura.
      */
-    async getResumenCliente(desde, hasta) {
+    async getResumenCliente(desde, hasta, opts) {
       await loadLeads();
       const hoy = dayKey(new Date());
       desde = desde || hoy.substring(0, 8) + '01'; hasta = hasta || hoy;
@@ -681,7 +689,30 @@ export function createApi({ fs, db, getEmail }) {
           if (i > 0 && EFECTIVO.test(x.detail)) comentarios.push({ day: x.day, lead: x.lead, tipo: x.action, texto: x.detail.substring(i + 2), user: x.user });
         } else if (x.action === 'Cambio de etapa' && /→ Confirmación de cita$/.test(x.detail)) citas.push({ day: x.day, lead: x.lead });
       });
-      return { desde, hasta, embudo, actividad: act, dias, canales, etapas, comentarios: comentarios.slice(0, 40), citas: citas.slice(0, 20), totalLeads: leadsAll.length };
+      const corto = (n) => { const p = str(n).trim().split(/\s+/); return (p[0] || '—') + (p[1] ? ' ' + p[1][0].toUpperCase() + '.' : ''); }; // en la vista pública solo nombre e inicial
+      const pub = opts && opts.publico;
+      const fin = (arr) => arr.map((c) => (pub ? Object.assign({}, c, { lead: corto(c.lead), user: undefined }) : c));
+      return { desde, hasta, embudo, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
+    },
+
+    /** Enlace público de la vista de lectura: la clave va en el enlace (no hay que iniciar sesión). */
+    async vistaPublicaToken() { return { token: await tokenVista(true) }; },
+    async regenerarVistaPublica() {
+      const viejo = await tokenVista(false), nuevo = nuevoToken();
+      const ops = [['set', doc(db, 'config', 'vista'), { token: nuevo }]];
+      if (viejo) ops.push(['delete', doc(db, 'publico', viejo)]);
+      await commit(ops);
+      return { token: nuevo, publicado: (await api.publicarVistaPublica()).publicado };
+    },
+    /** Guarda un resumen sin datos personales (sin teléfonos ni correos; nombres abreviados) que la página pública lee sin iniciar sesión. */
+    async publicarVistaPublica() {
+      const token = await tokenVista(true), hoy = dayKey(new Date());
+      const rangos = { hoy: hoy, '7': addDays(hoy, -6), '30': addDays(hoy, -29), mes: hoy.substring(0, 8) + '01' };
+      const periodos = {};
+      for (const k of Object.keys(rangos)) periodos[k] = await api.getResumenCliente(rangos[k], hoy, { publico: true });
+      const publicado = new Date().toISOString();
+      await commit([['set', doc(db, 'publico', token), { json: JSON.stringify({ publicado, cliente: CONFIG.CLIENT_NAME, periodos }), publicado }]]);
+      return { token, publicado };
     },
 
     async getReport(tipo, dateStr, opts) {

@@ -43,11 +43,12 @@ El FDL solo escribe los días con actividad. Si cambias el script, vuelve a Impl
 Tras actualizar `apps-script/Code.gs` hay que volver a implementar (Administrar implementaciones → editar → nueva versión).
 
 
-## Vista de lectura para la dueña del dealer
-Una cuenta de solo lectura que ve únicamente la pantalla **Operación** (números del periodo, embudo, canales, actividad por día, lo que dicen los clientes y citas recientes). No ve teléfonos ni correos y no puede editar nada.
+## Vista de lectura para la dueña del dealer (enlace público, sin iniciar sesión)
+La pantalla **Operación** (números del periodo, embudo, canales, actividad por día, lo que dicen los clientes y citas recientes) se abre con un enlace, sin usuario ni contraseña.
 
-1. Firebase → Authentication → agrega su usuario (correo y contraseña).
-2. Pon su correo en `VISORES` de `public/app.js` y en la función `visor()` de `firestore.rules`; publica las reglas en Firestore → Reglas.
-3. Ella entra al mismo sitio con ese correo. Tú ves la misma pantalla como «Vista clienta» en el menú.
-
-«Lo que dicen los clientes» sale de las **notas** del lead (sección Notas e historial) y de las respuestas registradas con comentario.
+- En el CRM: menú **Vista clienta** → «Copiar enlace». «Cambiar enlace» crea uno nuevo y el anterior deja de funcionar.
+- El enlace es `…/operacion.html?k=<clave>`. La clave es larga y aleatoria: quien tenga el enlace ve la pantalla; nadie puede listar ni leer los leads.
+- Lo publicado **no** incluye teléfonos ni correos; los nombres van abreviados («Rita A.»).
+- Los números se actualizan cada vez que tú abres el CRM (y cada 10 minutos mientras está abierto). Si el CRM no se abre, la página pública muestra la hora de la última actualización.
+- Hay que publicar `firestore.rules` (Firestore → Reglas) una vez: agrega la lectura pública del documento `publico/<clave>`.
+- «Lo que dicen los clientes» sale de las **notas** del lead (Notas e historial) y de las respuestas registradas con comentario.

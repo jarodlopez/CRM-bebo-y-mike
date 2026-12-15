@@ -20,7 +20,7 @@ export async function signInWithEmailAndPassword(a,email,pass){
 export async function signOut(){ user=null; ls.forEach(f=>f(null)) }
 export async function sendPasswordResetEmail(){}
 `;
-const FS = fs.readFileSync(path.join(ROOT, 'fake_fs.js'), 'utf8') + '\nexport function getFirestore(){return {}}\nexport async function getDoc(){return {exists:()=>false}}\nexport async function setDoc(){}\n';
+const FS = fs.readFileSync(path.join(ROOT, 'fake_fs.js'), 'utf8') + '\nexport function getFirestore(){return {}}\nglobalThis.__fs=store;\nexport async function getDoc(r){const d=(store.data[r.col]||{})[r.id];return {exists:()=>!!d,data:()=>d}}\nexport async function setDoc(){}\n';
 const CSV = 'Fecha de creación,Nombre,Correo electrónico,Origen,Canal,Etapa,Propietario,Etiquetas,Teléfono,Número de WhatsApp\n' +
   '12/08/2026 1:14am,Ana Pérez,ana@x.com,Meta,Facebook,Registrado,Unassigned,ad_id.1,505111,505111\n' +
   '12/07/2026 3:00pm,Luis Gómez,,Orgánica,,Por agendar,Mike,,505222,\n';
@@ -143,12 +143,20 @@ try {
   await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
   await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
   if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 420, height: 900 }); }
-  await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');
-  // la dueña del dealer entra en modo lectura: solo ve «Operación»
-  await pg.fill('#lgEmail', 'clienta@dealer.com'); await pg.fill('#lgPass', 'clave123'); await pg.click('#lgBtn');
-  await pg.waitForSelector('body.viewer .cl-k', { timeout: 8000 });
-  ok((await pg.locator('nav button').count()) === 1 && (await pg.innerText('nav')).includes('Operación'), 'modo lectura: solo el menú Operación');
-  ok(!(await pg.locator('#newBtn').isVisible()) && (await pg.locator('#drawer').count()) === 0, 'modo lectura: sin botones de edición');
+  const url = await pg.inputValue('#pubUrl'); ok(/\/operacion\.html\?k=[0-9a-f]{32}$/.test(url), 'vista clienta: enlace público generado');
+  const key = url.split('k=')[1];
+  // la página pública no pide iniciar sesión y muestra el resumen publicado
+  const pub = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  pub.on('pageerror', (e) => errs.push(String(e)));
+  await pub.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
+  const pubData = await pg.evaluate(() => globalThis.__fs.data.publico); ok(pubData && pubData[key], 'se publicó el resumen con la clave del enlace');
+  for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-firestore.js', FS + '\nstore.data.publico = ' + JSON.stringify(pubData) + ';\n']]) await pub.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
+  await pub.goto('http://127.0.0.1:3113/operacion.html?k=' + key, { waitUntil: 'commit' });
+  await pub.waitForSelector('.cl-k', { timeout: 8000 });
+  ok((await pub.locator('.cl-k').count()) === 6 && (await pub.textContent('#pubBody')).includes('Lo que dicen los clientes'), 'página pública: se ve sin iniciar sesión');
+  ok(!(await pub.textContent('body')).includes('505111'), 'página pública: sin teléfonos');
+  if (SH) { await pub.waitForTimeout(300); await pub.screenshot({ path: path.join(SH, 'publica.png') }); }
+  await pub.close(); await pg.bringToFront();
   await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
 } finally { if (browser) await browser.close(); srv.kill(); }

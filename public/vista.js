@@ -1,0 +1,55 @@
+// Pantalla de resultados para la dueña del dealer: se usa dentro del CRM («Vista clienta») y en la página pública operacion.html.
+(function () {
+  var IC = {
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    wa: '<path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-4A8 8 0 1 1 20 11.5z"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>'
+  };
+  function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+  function dmy(k) { var p = String(k || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : k; }
+  function ini(n) { var p = String(n || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase(); }
+  var PER = [['hoy', 'Hoy'], ['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['mes', 'Este mes']];
+
+  /** Barra de periodos (botones data-p) y, a la derecha, la hora de la última actualización. */
+  function bar(cur, nota, botonActualizar) {
+    return '<div class="cl-bar"><div class="pills">' + PER.map(function (x) { return '<button type="button" class="pill' + (cur === x[0] ? ' on' : '') + '" data-p="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
+      '</div><span class="sp"></span><span class="user">' + esc(nota || '') + '</span>' + (botonActualizar ? '<button class="btn s" id="cliRef">' + ic('refresh') + 'Actualizar</button>' : '') + '</div>';
+  }
+
+  /** r = resultado de getResumenCliente (o un periodo del resumen público). */
+  function html(r) {
+    var e = r.embudo, a = r.actividad, L = e[0].n;
+    var cards = [['Leads recibidos', L, 'personas que pidieron información', 'flag'],
+      ['Contactados', e[1].n, pct(e[1].n, L) + '% de los leads', 'phone'],
+      ['Citas agendadas', e[2].n, pct(e[2].n, L) + '% de los leads', 'clock'],
+      ['Asistieron', e[3].n, pct(e[3].n, e[2].n) + '% de las citas', 'check'],
+      ['Cierres', e[4].n, pct(e[4].n, L) + '% de los leads', 'flag'],
+      ['Gestiones del equipo', a.intentos, a.llamadas + ' llamadas · ' + a.whatsapp + ' WhatsApp · ' + a.emails + ' emails', 'wa']];
+    var h = '<div class="cl-kpis">' + cards.map(function (c) { return '<div class="cl-k"><span class="cq-ico">' + ic(c[3]) + '</span><div><b>' + c[1] + '</b><span>' + c[0] + '</span><small>' + c[2] + '</small></div></div>'; }).join('') + '</div>';
+    h += '<div class="cl-grid"><div class="card"><h3>Del lead a la venta</h3>' + e.map(function (x, i) {
+      var w = L ? Math.max(x.n ? 3 : 0, Math.round(x.n / L * 100)) : 0;
+      return '<div class="cl-f"><span class="l">' + esc(x.label) + '</span><span class="t"><i style="width:' + w + '%"></i></span><b>' + x.n + '</b><small>' + (i ? pct(x.n, L) + '% de los leads recibidos' : '') + '</small></div>';
+    }).join('') + '</div>';
+    h += '<div class="card"><h3>De dónde vienen</h3>' + (r.canales.length ? r.canales.map(function (c) {
+      return '<div class="cl-f"><span class="l">' + esc(c.canal) + '</span><span class="t"><i style="width:' + Math.max(3, Math.round(c.leads / Math.max(1, r.canales[0].leads) * 100)) + '%"></i></span><b>' + c.leads + '</b><small>' + c.citas + ' con cita (' + pct(c.citas, c.leads) + '%)</small></div>';
+    }).join('') : '<div class="user">Sin leads en este periodo.</div>') + '</div></div>';
+    var mx = 1; r.dias.forEach(function (d) { mx = Math.max(mx, d.leads, d.gestiones); });
+    h += '<div class="card"><h3>Actividad por día</h3><div class="cl-leg"><span><i class="a"></i>Leads recibidos</span><span><i class="b"></i>Gestiones del equipo (llamadas, WhatsApp, emails)</span></div><div class="cl-chart">' + r.dias.map(function (d, i) {
+      var lab = r.dias.length > 16 && i % 2 ? '' : d.day.substring(8);
+      return '<div class="cl-d" title="' + dmy(d.day) + ': ' + d.leads + ' leads · ' + d.gestiones + ' gestiones"><div class="cl-cols"><i class="a" style="height:' + (d.leads ? Math.max(4, Math.round(d.leads / mx * 100)) : 0) + '%"></i><i class="b" style="height:' + (d.gestiones ? Math.max(4, Math.round(d.gestiones / mx * 100)) : 0) + '%"></i></div><small>' + lab + '</small></div>';
+    }).join('') + '</div></div>';
+    var et = r.etapas.filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+    h += '<div class="cl-grid wide"><div class="card"><h3>Lo que dicen los clientes</h3>' + (r.comentarios.length ? '<div class="cl-feed">' + r.comentarios.map(function (c) {
+      return '<div class="cl-c"><span class="av">' + esc(ini(c.lead)) + '</span><div><div class="cl-ch"><b>' + esc(c.lead || '—') + '</b><span class="chip">' + esc(c.tipo) + '</span><small>' + dmy(c.day) + '</small></div><p>' + esc(c.texto) + '</p></div></div>';
+    }).join('') + '</div>' : '<div class="user">Aún no hay comentarios en este periodo. Aquí aparecen las notas y respuestas que anota el equipo después de hablar con cada cliente.</div>') + '</div>' +
+      '<div><div class="card"><h3>Estado actual de los leads</h3>' + (et.length ? et.map(function (x) { return '<div class="cl-f"><span class="l">' + esc(x.etapa) + '</span><span class="t"><i style="width:' + Math.max(3, Math.round(x.n / et[0].n * 100)) + '%"></i></span><b>' + x.n + '</b></div>'; }).join('') : '<div class="user">Sin leads.</div>') + '<div class="user" style="margin-top:8px">' + r.totalLeads + ' leads en total</div></div>' +
+      '<div class="card" style="margin-top:16px"><h3>Citas agendadas recientes</h3>' + (r.citas.length ? '<div class="cl-list">' + r.citas.map(function (c) { return '<div><b>' + esc(c.lead) + '</b><small>' + dmy(c.day) + '</small></div>'; }).join('') + '</div>' : '<div class="user">Sin citas nuevas en este periodo.</div>') + '</div></div></div>';
+    return h;
+  }
+  window.Vista = { html: html, bar: bar, dmy: dmy };
+})();

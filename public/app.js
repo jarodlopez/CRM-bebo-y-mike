@@ -128,14 +128,11 @@ const FRIENDLY = {
   'auth/network-request-failed': 'Sin conexión. Revisa tu internet'
 };
 
-// Cuentas de solo lectura (dueña del dealer): ven únicamente la vista «Operación». Deben estar también en firestore.rules (visor).
-const VISORES = ['clienta@dealer.com'];
 let started = false;
 onAuthStateChanged(auth, (u) => {
   if (u) {
     $$('login').classList.add('hide');
-    window.VIEWER = VISORES.indexOf(String(u.email || '').toLowerCase()) !== -1;
-    if (!started) { started = true; window.load(); if (!window.VIEWER) sheet.start(); }
+    if (!started) { started = true; window.load(); sheet.start(); }
   } else {
     started = false;
     $$('login').classList.remove('hide');

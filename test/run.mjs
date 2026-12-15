@@ -232,3 +232,19 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.ok(!JSON.stringify([old, rc]).includes('5051') && !JSON.stringify([old, rc]).includes('@x.com'), 'no expone teléfonos ni correos');
   console.log('vista de la clienta OK');
 }
+
+// --- enlace público (sin iniciar sesión)
+{
+  const a4 = createApi({ fs, db: {}, getEmail: () => email });
+  const t1 = (await a4.vistaPublicaToken()).token; assert.match(t1, /^[0-9a-f]{32}$/);
+  assert.strictEqual((await a4.vistaPublicaToken()).token, t1); // estable
+  const pubd = await a4.publicarVistaPublica(); assert.strictEqual(pubd.token, t1);
+  const raw = fs.store.data.publico[t1]; assert.ok(raw && raw.json);
+  const snap = JSON.parse(raw.json); assert.deepStrictEqual(Object.keys(snap.periodos).sort(), ['30', '7', 'hoy', 'mes']);
+  assert.ok(snap.periodos.hoy.comentarios.every((c) => !/Rita A\b(?!\.)/.test(c.lead) && c.user === undefined), 'nombres abreviados y sin usuario');
+  assert.ok(snap.periodos.hoy.comentarios.some((c) => c.lead === 'Rita B.' || c.lead === 'Rita A.'), JSON.stringify(snap.periodos.hoy.comentarios));
+  assert.ok(!raw.json.includes('5051') && !raw.json.includes('@x.com'), 'el público no incluye teléfonos ni correos');
+  const t2 = (await a4.regenerarVistaPublica()).token; assert.notStrictEqual(t2, t1);
+  assert.ok(!fs.store.data.publico[t1] && fs.store.data.publico[t2], 'al regenerar el enlace viejo deja de funcionar');
+  console.log('enlace público OK');
+}

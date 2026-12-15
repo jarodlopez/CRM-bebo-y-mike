@@ -6,17 +6,9 @@ service cloud.firestore {
       return request.auth != null
         && request.auth.token.email in ['jlopez@invictabp.com'];
     }
-    // Solo lectura (dueña del dealer): puede leer leads y bitácora, nada más. Debe coincidir con VISORES en public/app.js.
-    function visor() {
-      return request.auth != null
-        && request.auth.token.email in ['clienta@dealer.com'];
-    }
-    match /leads/{id} {
-      allow read: if admin() || visor();
-      allow write: if admin();
-    }
-    match /log/{id} {
-      allow read: if admin() || visor();
+    // Enlace público de la vista de lectura: un solo documento por clave (no se puede listar), sin teléfonos ni correos.
+    match /publico/{clave} {
+      allow get: if true;
       allow write: if admin();
     }
     match /{document=**} {
