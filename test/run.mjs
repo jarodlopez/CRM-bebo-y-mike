@@ -64,7 +64,7 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
   await api.updateLead(c2.id, { etapa: 'Confirmación de cita', citaFecha: dayKey(m) + 'T10:30' });
   await api.registrarIntento(c1.id, 'WhatsApp', 'Respondió');
   const r2 = await api.getReport('cierre', undefined, { usuario: 'all' });
-  assert.ok(/Citas del día: 1 · Asistieron: 0 · No asistieron: 0 · Por definir: 1/.test(r2) && r2.includes('3:00 PM – Cita Hoy Uno') && r2.includes('Vendedor: Mike · Estado: Confirmó hoy ✔'), r2);
+  assert.ok(/Citas del día: 1 · Asistieron: 0 · No asistieron: 0 · Por definir: 1/.test(r2) && r2.includes('3:00 PM – Cita Hoy Uno') && r2.includes('Vendedor: Mike · Estado: Confirmó hoy'), r2);
   assert.ok(r2.includes('Citas de mañana') && r2.includes('10:30 AM – Cita Mañana Dos') && r2.includes('Pendiente de confirmar'), r2);
   await api.updateLead(c1.id, { asistencia: 'SI ✅' });
   assert.ok((await api.getReport('cierre', undefined, { usuario: 'all' })).includes('Asistieron: 1'));
@@ -81,7 +81,7 @@ await assert.rejects(api.registrarIntento(q.id, 'Llamada', 'Respondió'), /no v�
 let i1 = await api.registrarIntento(q.id, 'Llamada', 'Buzón de voz');
 assert.strictEqual(i1.intentosDia, 1); assert.strictEqual(i1.llamadas, 1); assert.match(i1.aviso, /1 intento hoy/);
 let cola = await api.getCola(); let it = cola.items.find((x) => x.id === q.id);
-assert.deepStrictEqual([it.grupo, it.hoy, it.sugerencia, it.dia], ['sinexito', 1, '💬 WhatsApp', 0]); // día 0: llamó sin éxito → falta el WhatsApp
+assert.deepStrictEqual([it.grupo, it.hoy, it.sugerencia, it.dia], ['sinexito', 1, 'WhatsApp', 0]); // día 0: llamó sin éxito → falta el WhatsApp
 const i2 = await api.registrarIntento(q.id, 'Llamada', 'No contestó'); assert.match(i2.aviso, /2 intentos hoy/);
 await api.registrarIntento(q.id, 'WhatsApp', 'Sin respuesta');
 cola = await api.getCola(); it = cola.items.find((x) => x.id === q.id);
@@ -102,7 +102,7 @@ console.log('intentos y cola OK');
   await mk('Cad Hoy', hoyK);                         // día 0, sin intentos
   await api.getBootstrap();
   const cola2 = await api.getCola(), por = (n) => cola2.items.find((x) => x.nombre === n);
-  assert.deepStrictEqual([por('Cad Dia3').grupo, por('Cad Dia3').dia, por('Cad Dia3').atraso, por('Cad Dia3').sugerencia], ['pendiente', 3, 3, '📞 Llamar']);
+  assert.deepStrictEqual([por('Cad Dia3').grupo, por('Cad Dia3').dia, por('Cad Dia3').atraso, por('Cad Dia3').sugerencia], ['pendiente', 3, 3, 'Llamar']);
   assert.deepStrictEqual([por('Cad Hoy').grupo, por('Cad Hoy').atraso], ['pendiente', 0]);
   assert.ok(cola2.items.findIndex((x) => x.nombre === 'Cad Dia3') < cola2.items.findIndex((x) => x.nombre === 'Cad Hoy'), 'lo atrasado va primero');
   assert.strictEqual(cola2.cadencia.length, 5);

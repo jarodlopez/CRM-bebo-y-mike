@@ -19,7 +19,7 @@ function draw(){
   document.getElementById('bjN').textContent=n;
   el.innerHTML=!rows.length?'<p>La bandeja está vacía. Activa el script de la hoja para que mande los leads.</p>':
     '<div class="tw"><table class="kb-tb"><tr><th></th><th>Nombre</th><th>Teléfono</th><th>Correo</th><th>Fecha</th><th>Canal / Fuente</th><th>Vehículo</th><th>Agendamiento</th><th>Estatus</th><th>Vendedor</th><th>Cita</th><th>Asistencia</th><th>Cierre</th><th>Notas</th></tr>'+
-    v.map(function(r){return '<tr class="bj-r" data-open="'+esc(r.id)+'"><td>'+(r.cargado?'<span title="Ya está en el CRM">✓ en CRM</span>':'<input type="checkbox" data-bj="'+esc(r.id)+'"'+(sel[r.id]?' checked':'')+'>')+
+    v.map(function(r){return '<tr class="bj-r" data-open="'+esc(r.id)+'"><td>'+(r.cargado?'<span title="Ya está en el CRM">En CRM</span>':'<input type="checkbox" data-bj="'+esc(r.id)+'"'+(sel[r.id]?' checked':'')+'>')+
       '</td><td><b>'+esc(r.nombre)+'</b><br><small>'+esc(r.pestana)+'</small></td><td>'+esc(r.telefono||r.whatsapp)+'</td><td>'+esc(r.correo)+'</td><td>'+esc(r.fecha)+'</td><td>'+esc([r.canal,r.origen||r.fuente||r.formulario].filter(Boolean).join(' / '))+'</td><td>'+esc(r.vehiculo)+
       '</td><td>'+esc(r.agendamiento)+'</td><td>'+esc(r.etapa)+'</td><td>'+esc(r.vendedor||r.propietario)+'</td><td>'+esc(r.citaFecha)+'</td><td>'+esc(r.asistencia)+'</td><td>'+esc(r.cierre)+'</td><td class="nt" title="'+esc(r.notas||r.historial)+'">'+esc(r.notas||r.historial)+'</td></tr>'+(open[r.id]?detalle(r):'');}).join('')+'</table></div><p class="user">Toca una fila para ver todos sus datos.</p>';
 }
