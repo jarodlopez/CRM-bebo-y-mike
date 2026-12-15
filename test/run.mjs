@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -66,10 +66,10 @@ const q = await api.createLead({ nombre: 'Prueba Intentos', whatsapp: '505777', 
 assert.strictEqual(q.vehiculo, 'Hilux'); assert.ok(q.historial.includes('vino de Meta'));
 await assert.rejects(api.registrarIntento(q.id, 'Llamada', 'Respondió'), /no válido/); // "Respondió" no es resultado de llamada
 let i1 = await api.registrarIntento(q.id, 'Llamada', 'Buzón de voz');
-assert.strictEqual(i1.intentosDia, 1); assert.strictEqual(i1.llamadas, 1); assert.match(i1.aviso, /intento de hoy completo/);
+assert.strictEqual(i1.intentosDia, 1); assert.strictEqual(i1.llamadas, 1); assert.match(i1.aviso, /1 intento hoy/);
 let cola = await api.getCola(); let it = cola.items.find((x) => x.id === q.id);
-assert.deepStrictEqual([it.grupo, it.hoy, it.sugerencia], ['completo', 1, '']);
-const i2 = await api.registrarIntento(q.id, 'Llamada', 'No contestó'); assert.match(i2.aviso, /Ojo: ya van 2 intentos hoy \(meta 1\)/);
+assert.deepStrictEqual([it.grupo, it.hoy, it.sugerencia, it.dia], ['sinexito', 1, '💬 WhatsApp', 0]); // día 0: llamó sin éxito → falta el WhatsApp
+const i2 = await api.registrarIntento(q.id, 'Llamada', 'No contestó'); assert.match(i2.aviso, /2 intentos hoy/);
 await api.registrarIntento(q.id, 'WhatsApp', 'Sin respuesta');
 cola = await api.getCola(); it = cola.items.find((x) => x.id === q.id);
 assert.deepStrictEqual([it.grupo, it.hoy, it.detalle], ['completo', 3, '2 llamadas (Buzón de voz, No contestó), 1 WhatsApp (Sin respuesta)']);
@@ -80,6 +80,25 @@ const y = await api.registrarIntento(a, 'Llamada', 'Pidió agendar'); assert.mat
 await api.bulkLog([l], 'Llamada', 'Buzón de voz'); // la gestión en lote también cuenta en el día
 assert.strictEqual((await api.getBootstrap()).leads.find((x) => x.id === l).intentosDia, 3);
 console.log('intentos y cola OK');
+
+// --- cadencia: día 0 llamada(+WhatsApp), 1 llamada, 3 WhatsApp, 5 llamada, 7 cierre; lo atrasado sube
+{
+  const hoyK = dayKey(new Date()), ayerK = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d); };
+  const mk = async (nombre, cargado) => { const x = await api.createLead({ nombre, whatsapp: '5059' + Math.floor(Math.random() * 1e6) }); fs.store.data.leads[x.id].cargado = cargado; return x; };
+  const viejo = await mk('Cad Dia3', ayerK(3));      // día 3, nunca contactado: toca la llamada del día 0 (atrasada 3 días)
+  await mk('Cad Hoy', hoyK);                         // día 0, sin intentos
+  await api.getBootstrap();
+  const cola2 = await api.getCola(), por = (n) => cola2.items.find((x) => x.nombre === n);
+  assert.deepStrictEqual([por('Cad Dia3').grupo, por('Cad Dia3').dia, por('Cad Dia3').atraso, por('Cad Dia3').sugerencia], ['pendiente', 3, 3, '📞 Llamar']);
+  assert.deepStrictEqual([por('Cad Hoy').grupo, por('Cad Hoy').atraso], ['pendiente', 0]);
+  assert.ok(cola2.items.findIndex((x) => x.nombre === 'Cad Dia3') < cola2.items.findIndex((x) => x.nombre === 'Cad Hoy'), 'lo atrasado va primero');
+  assert.strictEqual(cola2.cadencia.length, 5);
+  // el lead día 3 llamó hoy: queda «sinexito» (falta WhatsApp del día 0) y mañana seguirá su cadencia
+  await api.registrarIntento(viejo.id, 'Llamada', 'No contestó');
+  assert.strictEqual((await api.getCola()).items.find((x) => x.id === viejo.id).grupo, 'sinexito');
+  assert.strictEqual(CONFIG.DIAS_SIN_RESPUESTA, 8);
+}
+console.log('cadencia OK');
 
 // --- traer filas de la hoja: crea las nuevas, no duplica por nombre ni por ID, trae asistencia y cierre
 const antes = (await api.getBootstrap()).leads.length;

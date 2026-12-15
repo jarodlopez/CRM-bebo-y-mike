@@ -5,7 +5,7 @@
 export const CONFIG = {
   STAGES: ['Nuevo', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos', 'Ganado', 'Perdido', 'Reactivación'],
   STAGE_REACT: 'Reactivación', // cola de reactivación: fuera del pipeline
-  DIAS_SIN_RESPUESTA: 7, // sin respuesta en este plazo (contado desde la carga al CRM) pasan a Reactivación
+  DIAS_SIN_RESPUESTA: 8, // sin respuesta en este plazo (contado desde la carga al CRM) pasan a Reactivación: 8 para poder hacer el último contacto de la cadencia (día 7)
   STAGE_CITA: 'Confirmación de cita',
   TEAM_NAME: 'Stars Team',
   AGENT_NAME: 'Jarod',
@@ -18,7 +18,17 @@ export const CONFIG = {
     Email: ['Se envió email']
   },
   CLIENT_NAME: 'Bebo & Mike',
-  MAX_INTENTOS: 1, // intentos de contacto por lead por día (llamada, WhatsApp o email)
+  MAX_INTENTOS: 1, // (ya no limita la cola: manda la cadencia de abajo)
+  // Cadencia por lead (día 0 = día en que entró al CRM o respondió por última vez). `siNoResp`: solo si el lead aún no ha respondido.
+  CADENCIA: [
+    { dia: 0, acciones: [{ c: ['Llamada'], t: 'Llamar', s: '📞 Llamar' },
+      { c: ['WhatsApp'], t: 'WhatsApp porque no contestó', s: '💬 WhatsApp', siNoResp: true },
+      { c: ['Email'], t: 'Email (dejó correo)', s: '✉️ Email', siNoResp: true, conCorreo: true }] },
+    { dia: 1, acciones: [{ c: ['Llamada'], t: 'Llamar en otro horario', s: '📞 Llamar (otro horario)' }] },
+    { dia: 3, acciones: [{ c: ['WhatsApp'], t: 'WhatsApp de seguimiento', s: '💬 WhatsApp' }] },
+    { dia: 5, acciones: [{ c: ['Llamada'], t: 'Llamar', s: '📞 Llamar' }] },
+    { dia: 7, acciones: [{ c: ['WhatsApp', 'Email'], t: 'WhatsApp o email de cierre, o programar contacto futuro', s: '💬 WhatsApp o email de cierre' }] }
+  ],
   RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
   RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
   // listas de la tabla "Agendamientos" de Invicta
@@ -254,7 +264,7 @@ export function createApi({ fs, db, getEmail }) {
       if (activas.indexOf(l.etapa) === -1) return;
       const base = [l.cargado, l.ultRespuesta, l.reintegro].map(fecha).filter(Boolean).sort().pop();
       if (diasEntre(base, hoy) < CONFIG.DIAS_SIN_RESPUESTA) return;
-      const line = '[' + stampDMY(new Date()) + '] sistema: Sin respuesta en ' + CONFIG.DIAS_SIN_RESPUESTA + ' días: pasa a Reactivación';
+      const line = '[' + stampDMY(new Date()) + '] sistema: Sin respuesta en ' + (CONFIG.DIAS_SIN_RESPUESTA - 1) + ' días: pasa a Reactivación';
       const motivo = motivoReactivacion(l);
       const p = { etapa: CONFIG.STAGE_REACT, reactivacionFecha: hoy, reactivacionMotivo: motivo, historial: prepend(l.historial, line.replace('pasa a Reactivación', 'pasa a Reactivación (' + motivo + ')')) };
       ops.push(['update', doc(db, 'leads', l.id), p],
@@ -364,12 +374,9 @@ export function createApi({ fs, db, getEmail }) {
       changeOps(before, after, p).forEach((o) => ops.push(o));
       await commit(ops);
       cache.set(after.id, after);
-      const max = CONFIG.MAX_INTENTOS;
       const aviso = EFECTIVO.test(texto)
         ? tipo + ': ' + texto + ' ✔ con éxito' + (texto === CONFIG.RES_AGENDAR ? ' · cambia el estatus si ya lo vas a agendar' : '')
-        : hoy > max ? 'Ojo: ya van ' + hoy + ' intentos hoy (meta ' + max + ')'
-        : hoy === max ? tipo + ' registrada · ' + (max === 1 ? 'intento de hoy completo' : 'completó los ' + max + ' intentos de hoy')
-        : tipo + ' registrada · ' + hoy + '/' + max + ' hoy';
+        : tipo + ' registrada · ' + hoy + (hoy === 1 ? ' intento hoy' : ' intentos hoy');
       return Object.assign({}, after, { aviso });
     },
 
@@ -622,30 +629,55 @@ export function createApi({ fs, db, getEmail }) {
     },
 
     /**
-     * Cola del día: a quién falta contactar, a quién ya se le intentó sin éxito y a quién con éxito (solo Nuevo, Por agendar y Por reagendar).
-     * Meta: CONFIG.MAX_INTENTOS intentos de contacto por lead al día (llamada, WhatsApp o email).
+     * Cola del día según la cadencia (CONFIG.CADENCIA): cada lead tiene su «día N» (desde que entró al CRM o respondió) y una siguiente acción.
+     * Lo que no se hizo en su día queda atrasado y sube al inicio de la cola; el orden por fecha de creación se conserva dentro de cada grupo.
+     * Grupos: pendiente (toca y no se ha intentado hoy), sinexito (toca otra acción y ya se intentó hoy), exito, completo (lo de hoy está hecho) y aldia (hoy no toca nada).
      */
     async getCola() {
       await ensureLeads();
-      const hoy = dayKey(new Date()), intentos = {};
-      (await logsBetween(hoy, hoy)).forEach((x) => {
-        if (TIPOS.indexOf(x.action) !== -1) (intentos[x.id] = intentos[x.id] || []).push({ canal: x.action, res: x.detail });
+      const hoy = dayKey(new Date()), act = ['Nuevo', 'Por agendar', 'Por reagendar'];
+      const f10 = (v) => (/^\d{4}-\d{2}-\d{2}/.test(str(v)) ? str(v).substring(0, 10) : '');
+      const leads = Array.from(cache.values()).filter((l) => act.indexOf(l.etapa) !== -1);
+      const baseDe = (l) => [l.cargado, l.reintegro, l.ultRespuesta].map(f10).filter(Boolean).sort().pop() || fechaToKey(l.fecha) || hoy;
+      const desde = leads.reduce((m, l) => { const b = baseDe(l); return b < m ? b : m; }, hoy);
+      const intentos = {};
+      (await logsBetween(desde, hoy)).forEach((x) => {
+        if (TIPOS.indexOf(x.action) !== -1) (intentos[x.id] = intentos[x.id] || []).push({ canal: x.action, res: x.detail, day: x.day });
       });
-      const prio = { 'Por reagendar': 1, 'Por agendar': 2, 'Nuevo': 3 }, max = CONFIG.MAX_INTENTOS;
-      const items = Array.from(cache.values()).filter((l) => prio[l.etapa]).map((l) => {
-        const arr = intentos[l.id] || [], n = arr.length;
-        const por = (c) => arr.filter((a) => a.canal === c).length;
-        const exito = arr.some((a) => EFECTIVO.test(a.res));
-        const grupo = exito ? 'exito' : n >= max ? 'completo' : n > 0 ? 'sinexito' : 'pendiente';
-        const sugerencia = n >= max || exito ? '' : por('Llamada') < 2 ? '📞 Llamar' + (por('Llamada') ? ' (2.ª)' : '') : por('WhatsApp') < 1 ? '💬 WhatsApp' : '✉️ Email';
-        const vencido = !!l.proximo && l.proximo <= hoy;
+      const items = leads.map((l) => {
+        const base = baseDe(l), dia = Math.max(0, diasEntre(base, hoy));
+        const arr = (intentos[l.id] || []).filter((a) => a.day >= base), delHoy = arr.filter((a) => a.day === hoy);
+        const respondio = arr.some((a) => EFECTIVO.test(a.res)), exito = delHoy.some((a) => EFECTIVO.test(a.res));
+        const usados = {}, pasos = [];
+        let sig = null;
+        CONFIG.CADENCIA.forEach((m) => {
+          const desdeDia = addDays(base, m.dia);
+          let hecho = true;
+          m.acciones.forEach((ac) => {
+            if ((ac.siNoResp && respondio) || (ac.conCorreo && !str(l.correo).trim())) return;
+            const k = arr.findIndex((a, j) => !usados[j] && a.day >= desdeDia && ac.c.indexOf(a.canal) !== -1);
+            if (k >= 0) { usados[k] = 1; return; }
+            hecho = false;
+            if (!sig) sig = { m, ac, desdeDia };
+          });
+          pasos.push({ dia: m.dia, hecho });
+        });
+        const vencido = !!l.proximo && l.proximo <= hoy, futuro = !!l.proximo && l.proximo > hoy;
+        let toca = !!sig && sig.desdeDia <= hoy && !futuro;
+        const atraso = toca ? diasEntre(sig.desdeDia, hoy) : 0;
+        let paso = toca ? 'Día ' + sig.m.dia + ': ' + sig.ac.t : '', sugerencia = toca ? sig.ac.s : '';
+        if (vencido && !toca) { toca = true; paso = 'Seguimiento programado'; sugerencia = '📞 Llamar'; }
+        if (!toca) paso = futuro ? 'Contacto programado para ' + l.proximo : sig ? 'Próximo: día ' + sig.m.dia + ' (' + sig.desdeDia + ')' : 'Cadencia completa';
+        const grupo = exito ? 'exito' : toca ? (delHoy.length ? 'sinexito' : 'pendiente') : delHoy.length ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-          proximo: l.proximo, proxAccion: l.proxAccion, vencido, hoy: n, grupo, fecha: l.fecha, ts: fechaTs(l.fecha), sugerencia, detalle: detalleIntentos(arr), prio: vencido ? 0 : prio[l.etapa] };
+          proximo: l.proximo, proxAccion: l.proxAccion, vencido, hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
+          sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy) };
       });
-      items.sort((a, b) => (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre)); // primero seguimientos vencidos; luego por fecha de creación (la más reciente arriba), no por la de carga
-      const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0 };
+      // primero seguimientos vencidos, luego lo atrasado de días anteriores, luego por fecha de creación (la más reciente arriba), no por la de carga
+      items.sort((a, b) => (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || (a.atraso > 0 ? 0 : 1) - (b.atraso > 0 ? 0 : 1) || b.atraso - a.atraso || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
+      const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0, aldia: 0 };
       items.forEach((i) => { cuenta[i.grupo]++; });
-      return { fecha: hoy, cuenta, items };
+      return { fecha: hoy, cuenta, items, cadencia: CONFIG.CADENCIA };
     },
 
     /**

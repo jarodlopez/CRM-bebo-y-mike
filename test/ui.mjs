@@ -71,10 +71,10 @@ try {
   ok(true, 'el botón lleva al siguiente lead de la cola');
   await pg.click('#cqStop').catch(() => {}); await pg.click('#cqExit'); await pg.evaluate(() => { S.cq = null; renderCola(); }); await pg.waitForSelector('.qr');
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
-  ok((await pg.innerText('#att .att-n')).includes('0 / 1'), 'intentos de hoy 0 / 1');
+  ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Toca:'), 'contacto hoy: 0 intentos y muestra qué toca');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
-  await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 / 1')");
-  ok(true, 'intento registrado → 1 / 1');
+  await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 intento')");
+  ok(true, 'intento registrado → 1 intento');
   ok((await pg.locator('#dBody select:visible').count()) === 0, 'el panel no tiene desplegables visibles');
   await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta'); await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta');
   ok((await pg.inputValue('#e_prioridad')) === '', 'tocar de nuevo un botón activo lo quita');
