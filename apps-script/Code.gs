@@ -15,7 +15,7 @@
  */
 
 // ====== CONFIGURACIÓN ======
-var VERSION = '2026-12-15-validaciones'; // si abres la URL del script en el navegador debe mostrar esta versión
+var VERSION = 'v3-validaciones-OK'; // si abres la URL del script en el navegador debe mostrar esta versión
 var INVICTA_ID = '164xdW2Wu3ms5U1CYMI8yTxhBWvnEdd3Ag8HsVC4SowU'; // archivo "Reporte Bebo & Mike - Invicta"
 var FIREBASE_API_KEY = 'AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw'; // clave web pública del proyecto crmbeboymike
 var ALLOWED_EMAILS = ['jlopez@invictabp.com'];                    // mismos correos de firestore.rules
