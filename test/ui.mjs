@@ -74,6 +74,8 @@ try {
   ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Toca:'), 'contacto hoy: 0 intentos y muestra qué toca');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
   ok(/^Hola \w+, soy Jarod de Stars Team \(Bebo & Mike\)/.test(wa) && /otro horario/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
+  const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
+  ok(/Hace unos días te escribí/.test(t3) && /otro|horario|prefieres/.test(t3) && !/[{}]/.test(t3), 'el lead en día 3 usa el mensaje de seguimiento del día 3');
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
   await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 intento')");
   ok(true, 'intento registrado → 1 intento');
