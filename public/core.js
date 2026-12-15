@@ -908,7 +908,8 @@ export function createApi({ fs, db, getEmail }) {
       '- Leads trabajados: ' + Object.keys(contactados).length + ' (nuevos del mes: ' + Object.keys(contactados).filter(esNuevoMes).length + ' · reactivación: ' + Object.keys(contactados).filter((id) => !esNuevoMes(id)).length + ')',
       '- Respondieron: ' + Object.keys(contactados).filter((id) => exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Sin respuesta: ' + Object.keys(contactados).filter((id) => !exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Negocios perdidos: ' + perdidosIds().length,
       '- Gestiones: ' + Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'Llamada').length, 0) + ' llamadas · ' +
-        Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'WhatsApp').length, 0) + ' WhatsApp', '',
+        Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'WhatsApp').length, 0) + ' WhatsApp · ' +
+        Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'Email').length, 0) + ' emails', '',
       '🚗 *AGENDAMIENTOS DEL DÍA*', ''];
     if (!vivo.length) out.push('No se generaron agendamientos en el día de hoy.', '');
     else {
@@ -949,14 +950,20 @@ export function createApi({ fs, db, getEmail }) {
     // una línea por lead, redactada para gerencia: qué se hizo, cómo respondió, comentario y estatus
     const marca = (id) => (esNuevoMes(id) ? '' : ' (reactivación)');
     const nombreDe = (id) => (leadById.get(id) ? leadById.get(id).nombre : id);
-    const FRASE = { Llamada: { 'Contestó': 'contestó la llamada', 'Responde llamada': 'contestó la llamada', 'Buzón de voz': 'buzón de voz', 'No contestó': 'no contestó la llamada', 'Pidió agendar': 'pidió agendar', 'Llamada realizada': 'se llamó' },
-      WhatsApp: { 'Respondió': 'respondió por WhatsApp', 'Sin respuesta': 'se envió WhatsApp, sin respuesta', 'Pidió agendar': 'pidió agendar por WhatsApp' },
-      Email: { 'Respondió': 'respondió por correo', 'Sin respuesta': 'se envió correo, sin respuesta', 'Pidió agendar': 'pidió agendar por correo' } };
+    const FRASE = { Llamada: { 'Contestó': 'contestó', 'Responde llamada': 'contestó', 'Buzón de voz': 'buzón de voz', 'No contestó': 'no contestó', 'Pidió agendar': 'pidió agendar', 'Llamada realizada': 'realizada' },
+      WhatsApp: { 'Respondió': 'respondió', 'Sin respuesta': 'sin respuesta', 'Pidió agendar': 'pidió agendar', 'Se envió mensaje de WhatsApp': 'enviado' },
+      Email: { 'Respondió': 'respondió', 'Sin respuesta': 'sin respuesta', 'Pidió agendar': 'pidió agendar', 'Se envió email': 'enviado' } };
     const dedup = (arr) => arr.filter((v, i) => v && arr.indexOf(v) === i);
-    const quehizo = (id) => dedup((intentos[id] || []).map((a) => {
-      const t = str(a.res), i = t.indexOf('. '), first = (i > 0 ? t.substring(0, i) : t).trim();
-      return (FRASE[a.canal] && FRASE[a.canal][first]) || (a.canal === 'WhatsApp' ? 'se envió WhatsApp' : a.canal === 'Email' ? 'se envió correo' : first.toLowerCase());
-    }));
+    const quehizo = (id) => {
+      const por = {}, orden2 = [], lab = { Llamada: ['llamada', 'llamadas'], WhatsApp: ['WhatsApp', 'WhatsApp'], Email: ['correo', 'correos'] };
+      (intentos[id] || []).forEach((a) => {
+        const t = str(a.res), i = t.indexOf('. '), first = (i > 0 ? t.substring(0, i) : t).trim();
+        const f = (FRASE[a.canal] && FRASE[a.canal][first]) || first.toLowerCase();
+        if (!por[a.canal]) { por[a.canal] = []; orden2.push(a.canal); }
+        por[a.canal].push(f);
+      });
+      return orden2.map((c) => { const rs = por[c], n = rs.length; return n + ' ' + lab[c][n > 1 ? 1 : 0] + ' (' + rs.join(', ') + ')'; });
+    };
     const comentarioDe = (id) => {
       const det = (intentos[id] || []).map((a) => { const i = str(a.res).indexOf('. '); return i > 0 ? str(a.res).substring(i + 2).trim() : ''; });
       return dedup((notasDia[id] || []).concat(det)).map((x) => x.replace(/[.\s]+$/, '')).join(' / ');
