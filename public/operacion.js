@@ -16,7 +16,8 @@ let snap = null, cur = 'mes';
 
 function pinta() {
   const f = new Date(snap.publicado);
-  const nota = 'Actualizado ' + f.toLocaleDateString('es') + ' ' + f.getHours() + ':' + String(f.getMinutes()).padStart(2, '0');
+  const n = new Date(), hh = (d) => d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  const nota = 'Datos al ' + f.toLocaleDateString('es') + ' ' + hh(f) + ' · revisado a las ' + hh(n) + ':' + String(n.getSeconds()).padStart(2, '0');
   el.innerHTML = window.Vista.bar(cur, nota, true) + window.Vista.html(snap.periodos[cur]);
 }
 async function carga() {
@@ -31,7 +32,8 @@ async function carga() {
 }
 el.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.p) { cur = b.dataset.p; pinta(); } else if (b.id === 'cliRef') carga();
+  if (b.dataset.p) { cur = b.dataset.p; pinta(); }
+  else if (b.id === 'cliRef') { b.disabled = true; b.textContent = 'Actualizando…'; carga(); }
 });
 carga();
 setInterval(() => { if (!document.hidden) carga(); }, 300000);

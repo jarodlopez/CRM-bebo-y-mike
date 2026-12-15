@@ -770,6 +770,8 @@ function publicarVista(force){ // deja al día el resumen que lee la página pú
   S.pubT=Date.now();
   return window.api.publicarVistaPublica().then(function(r){S.pubTok=r.token;return r}).catch(function(){S.pubT=0});
 }
+// con el CRM abierto, cada cambio vuelve a publicar el resumen (a los 30 s) para que la página pública siga al día
+window.addEventListener('datoscambiaron',function(){clearTimeout(S.pubD);S.pubD=setTimeout(function(){publicarVista(true)},30000)});
 function linkBox(){
   return '<div class="cl-link"><div><b>Enlace público</b><span>Cualquiera con este enlace ve esta pantalla, sin iniciar sesión. No muestra teléfonos ni correos y los nombres van abreviados.</span></div>'+
     '<input id="pubUrl" readonly value="'+esc(S.pubTok?linkPublico(S.pubTok):'Generando enlace…')+'"><button class="btn s p" id="pubCopy">Copiar enlace</button><a class="btn s" id="pubOpen" target="_blank" href="'+esc(S.pubTok?linkPublico(S.pubTok):'#')+'">Abrir</a><button class="btn s bad" id="pubReg" title="Crea un enlace nuevo; el anterior deja de funcionar">Cambiar enlace</button></div>';
@@ -782,13 +784,13 @@ function renderCli(){
   return pub.then(function(){return run('getResumenCliente',map[S.cp],t)}).then(function(r){
     if(tok!==S.cliTok)return;
     var n=new Date();
-    S.cliHtml=1;el.innerHTML=linkBox()+Vista.bar(S.cp,'Actualizado '+n.getHours()+':'+('0'+n.getMinutes()).slice(-2),true)+Vista.html(r);
+    S.cliHtml=1;el.innerHTML=linkBox()+Vista.bar(S.cp,'Actualizado '+n.getHours()+':'+('0'+n.getMinutes()).slice(-2)+':'+('0'+n.getSeconds()).slice(-2),true)+Vista.html(r);
   });
 }
 $('cliBody').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.p){S.cp=b.dataset.p;renderCli()}
-  else if(b.id==='cliRef'){publicarVista(true).then(renderCli)}
+  else if(b.id==='cliRef'){b.disabled=true;b.textContent='Actualizando…';publicarVista(true).then(function(){S.cliHtml=0;return renderCli()}).then(function(){toast('Vista actualizada')},function(){toast('No se pudo actualizar')})}
   else if(b.id==='pubCopy'){var u=$('pubUrl').value;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast('Enlace copiado')},function(){$('pubUrl').select();document.execCommand('copy');toast('Enlace copiado')})}
   else if(b.id==='pubReg'){if(confirm('Se crea un enlace nuevo y el anterior deja de funcionar. ¿Continuar?'))window.api.regenerarVistaPublica().then(function(r){S.pubTok=r.token;S.pubT=Date.now();toast('Enlace nuevo creado');renderCli()})}
 });

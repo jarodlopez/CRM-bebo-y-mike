@@ -145,6 +145,10 @@ try {
   await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
   await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
   if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 420, height: 900 }); }
+  const antes = await pg.evaluate(() => Object.values(globalThis.__fs.data.publico || {})[0]?.publicado);
+  await pg.waitForTimeout(1100); await pg.click('#cliRef');
+  await pg.waitForFunction((a) => (Object.values(globalThis.__fs.data.publico || {})[0] || {}).publicado !== a, antes, { timeout: 8000 });
+  ok(true, 'el botón Actualizar de la vista vuelve a publicar el resumen');
   const url = await pg.inputValue('#pubUrl'); ok(/\/operacion\.html\?k=[0-9a-f]{32}$/.test(url), 'vista clienta: enlace público generado');
   const key = url.split('k=')[1];
   // la página pública no pide iniciar sesión y muestra el resumen publicado

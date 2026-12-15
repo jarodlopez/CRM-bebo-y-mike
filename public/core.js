@@ -653,7 +653,7 @@ export function createApi({ fs, db, getEmail }) {
      * Solo lee (no escribe nada), así que funciona con una cuenta de solo lectura.
      */
     async getResumenCliente(desde, hasta, opts) {
-      await loadLeads();
+      await ensureLeads(); // la caché se mantiene al día con cada cambio; recargar todo en cada consulta hacía lenta la vista
       const hoy = dayKey(new Date());
       desde = desde || hoy.substring(0, 8) + '01'; hasta = hasta || hoy;
       const logs = await logsBetween(desde, hasta);
@@ -711,6 +711,7 @@ export function createApi({ fs, db, getEmail }) {
     },
     /** Guarda un resumen sin datos personales (sin teléfonos ni correos; nombres abreviados) que la página pública lee sin iniciar sesión. */
     async publicarVistaPublica() {
+      await loadLeads(); // una sola lectura completa (por si otra persona cambió algo) y de ahí salen los 4 periodos
       const token = await tokenVista(true), hoy = dayKey(new Date());
       const rangos = { hoy: hoy, '7': addDays(hoy, -6), '30': addDays(hoy, -29), mes: hoy.substring(0, 8) + '01' };
       const periodos = {};
