@@ -879,12 +879,14 @@ export function createApi({ fs, db, getEmail }) {
     const all = await logsBetween(day, day);
     const dia = opts.usuario === 'all' ? all : all.filter((x) => x.user === me());
     const TOUCH = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 };
-    const orden = [], tocados = {}, contactados = {}, agend = {}, agOrden = [], ventas = {}, intentos = {};
+    const orden = [], tocados = {}, contactados = {}, agend = {}, agOrden = [], ventas = {}, intentos = {}, perdidosDia = {}, notasDia = {};
     dia.forEach((x) => {
       if (TOUCH[x.action] && !tocados[x.id]) { tocados[x.id] = 1; orden.push(x.id); }
       if (TIPOS.indexOf(x.action) !== -1) { contactados[x.id] = 1; (intentos[x.id] = intentos[x.id] || []).push({ canal: x.action, res: x.detail }); }
       if (x.action === 'Cambio de etapa' && /→ Confirmación de cita$/.test(x.detail) && !agend[x.id]) { agend[x.id] = 1; agOrden.push(x.id); }
       if (x.action === 'Cambio de etapa' && /→ Ganado$/.test(x.detail)) ventas[x.id] = 1;
+      if (x.action === 'Cambio de etapa' && /→ Perdido$/.test(x.detail)) perdidosDia[x.id] = 1;
+      if (x.action === 'Nota' && str(x.detail).trim()) (notasDia[x.id] = notasDia[x.id] || []).push(str(x.detail).trim());
     });
     // si después se regresó el estatus (p. ej. una prueba), ya no cuenta como agendado ni como venta
     const vivo = agOrden.filter((id) => leadById.get(id) && AGENDADAS.indexOf(leadById.get(id).etapa) !== -1);
@@ -897,12 +899,14 @@ export function createApi({ fs, db, getEmail }) {
     const nuevos = Array.from(leadById.values()).filter((l) => fechaToKey(l.fecha) === day).length;
     const esNuevoMes = (id) => { const l = leadById.get(id), f = l && fechaToKey(l.fecha); return !f || f.substring(0, 7) === day.substring(0, 7); };
 
+    // negocios perdidos del día: se marcaron Perdido hoy o se contactaron hoy y están en Perdido
+    const perdidosIds = () => orden.filter((id) => (perdidosDia[id] || (contactados[id] && etapaDe(id) === 'Perdido')) && etapaDe(id) === 'Perdido');
     const out = ['*CIERRE DE GESTIÓN | ' + asesor.toUpperCase() + '*', '*' + cliente + ' – ' + dmy(day) + '*', '',
       'Buenas tardes, equipo. Comparto el resumen de la gestión realizada durante el día:', '',
       '*Gestión del día*',
       '- Leads nuevos recibidos: ' + nuevos,
       '- Leads trabajados: ' + Object.keys(contactados).length + ' (nuevos del mes: ' + Object.keys(contactados).filter(esNuevoMes).length + ' · reactivación: ' + Object.keys(contactados).filter((id) => !esNuevoMes(id)).length + ')',
-      '- Respondieron: ' + (Object.keys(contactados).length - sinResp) + ' · Sin respuesta: ' + sinResp,
+      '- Respondieron: ' + Object.keys(contactados).filter((id) => exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Sin respuesta: ' + Object.keys(contactados).filter((id) => !exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Negocios perdidos: ' + perdidosIds().length,
       '- Gestiones: ' + Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'Llamada').length, 0) + ' llamadas · ' +
         Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'WhatsApp').length, 0) + ' WhatsApp', '',
       '*AGENDAMIENTOS DEL DÍA*', ''];
@@ -942,6 +946,20 @@ export function createApi({ fs, db, getEmail }) {
       citasMan.forEach((l) => out.push('- ' + hAmPm(l) + ' – ' + l.nombre + ' · ' + vend(l) + ' · ' + (exitoDe(l.id) ? 'Confirmó hoy' : (intentos[l.id] || []).length ? 'Se intentó confirmar, sin respuesta' : 'Pendiente de confirmar')));
       out.push('');
     }
+    // negocios perdidos (contactados hoy) con su comentario
+    const canalDeR = (id) => { const c = {}; (intentos[id] || []).forEach((a) => { c[a.canal] = 1; }); return [c.Llamada && 'llamada', c.WhatsApp && 'WhatsApp', c.Email && 'email'].filter(Boolean).join(' + '); };
+    const marcaR = (id) => (esNuevoMes(id) ? '' : ' (reactivación)');
+    const perd = perdidosIds(), esPerd = {}; perd.forEach((id) => { esPerd[id] = 1; });
+    const comentarioDe = (id) => {
+      const n = notasDia[id] || [];
+      if (n.length) return n.join(' / ');
+      const det = (intentos[id] || []).map((a) => { const i = str(a.res).indexOf('. '); return i > 0 ? str(a.res).substring(i + 2).trim() : ''; }).filter(Boolean);
+      return det.length ? det.join(' / ') : 'Sin comentario';
+    };
+    out.push('*NEGOCIOS PERDIDOS* (' + perd.length + ')', '');
+    if (!perd.length) out.push('Ninguno hoy.');
+    perd.forEach((id) => { const l = leadById.get(id); out.push('- ' + (l ? l.nombre : id) + marcaR(id) + (canalDeR(id) ? ' · ' + canalDeR(id) : '') + (contactados[id] ? '' : ' · sin contacto hoy'), '  Comentario: ' + comentarioDe(id)); });
+    out.push('');
     // leads trabajados hoy: quién respondió y por qué canal; los que no, agrupados por canal
     const canalDe = (id) => {
       const c = {}; (intentos[id] || []).forEach((a) => { c[a.canal] = 1; });
@@ -949,7 +967,7 @@ export function createApi({ fs, db, getEmail }) {
       return t.join(' + ');
     };
     const marca = (id) => (esNuevoMes(id) ? '' : ' (reactivación)');
-    const trab = Object.keys(contactados);
+    const trab = Object.keys(contactados).filter((id) => !esPerd[id]);
     const conExito = trab.filter(exitoDe), sinExito = trab.filter((id) => !exitoDe(id));
     out.push('*LEADS QUE RESPONDIERON* (' + conExito.length + ')', '');
     if (!conExito.length) out.push('Ninguno hoy.');

@@ -527,7 +527,8 @@ $('dBody').addEventListener('click',function(e){
   }
   if(b.dataset.ag){
     var etapa=b.dataset.ag;
-    var cid=S.cur;saveLead(S.cur,{etapa:etapa},true).then(function(){if(etapa==='Confirmación de cita')toast('Agendado: completa vehículo de interés y fecha de la cita');else cqDone(cid)});
+    var cid=S.cur,motivo=etapa==='Perdido'?(prompt('¿Por qué se perdió el negocio? Este comentario sale en el reporte del día (opcional)')||'').trim():'';
+    (motivo?run('addNote',cid,'Motivo de pérdida: '+motivo).then(replaceLead):Promise.resolve()).then(function(){return saveLead(cid,{etapa:etapa},true)}).then(function(){if(etapa==='Confirmación de cita')toast('Agendado: completa vehículo de interés y fecha de la cita');else cqDone(cid)});
     return;
   }
 });

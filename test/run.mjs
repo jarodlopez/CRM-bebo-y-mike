@@ -66,6 +66,14 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
   const r2 = await api.getReport('cierre', undefined, { usuario: 'all' });
   assert.ok(/Citas del día: 1 · Asistieron: 0 · No asistieron: 0 · Por definir: 1/.test(r2) && r2.includes('3:00 PM – Cita Hoy Uno') && r2.includes('Vendedor: Mike · Estado: Confirmó hoy'), r2);
   assert.ok(r2.includes('Citas de mañana') && r2.includes('10:30 AM – Cita Mañana Dos') && r2.includes('Pendiente de confirmar'), r2);
+  const pl = await api.createLead({ nombre: 'Perdido Uno', whatsapp: '505999' });
+  await api.registrarIntento(pl.id, 'Llamada', 'Contestó');
+  await api.addNote(pl.id, 'Compró en otro lado');
+  await api.updateLead(pl.id, { etapa: 'Perdido' });
+  const r3 = await api.getReport('cierre', undefined, { usuario: 'all' });
+  assert.ok(/NEGOCIOS PERDIDOS\* \(1\)/.test(r3) && r3.includes('Perdido Uno') && r3.includes('Comentario: Compró en otro lado') && r3.includes('Negocios perdidos: 1'), r3);
+  assert.ok(!/LEADS QUE RESPONDIERON[^]*Perdido Uno[^]*SIN RESPUESTA/.test(r3), 'el perdido no se repite en respondieron');
+  await api.deleteLeads([pl.id]);
   await api.updateLead(c1.id, { asistencia: 'SI ✅' });
   assert.ok((await api.getReport('cierre', undefined, { usuario: 'all' })).includes('Asistieron: 1'));
   await api.deleteLeads([c1.id, c2.id]);
