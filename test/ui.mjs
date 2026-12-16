@@ -130,6 +130,11 @@ try {
   const pdfH = await pg.evaluate((x) => reportePdfHtml(x, 'Reporte'), t);
   ok(/Bebo &amp; Mike/.test(pdfH) && pdfH.includes('logo-bm.png') && pdfH.includes('#E10600') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: logo de Bebo y Mike, rojo y negro, sin Kodialabs');
   ok(!/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/u.test(pdfH.replace(/<style>[\s\S]*?<\/style>/, '')), 'el PDF no lleva emojis');
+  // el botón PDF real debe llevar la tabla de detalle (datos que vienen de window.api, no de core directo)
+  await pg.click('#repPdf'); await pg.waitForSelector('iframe', { state: 'attached' }); await pg.waitForTimeout(500);
+  const ifr = await pg.evaluate(() => { const f = document.querySelector('iframe'); return f.contentDocument.documentElement.outerHTML; });
+  ok(/Detalle · /.test(ifr) && /Canal: /.test(ifr) && /Ingresó: /.test(ifr) && /Leads del /.test(ifr), 'el botón PDF genera la tabla de detalle por fecha con canal');
+  await pg.evaluate(() => { document.querySelectorAll('iframe').forEach((f) => f.remove()); });
   const det = { day: '2026-12-16', filas: [
     { f: '2026-11-02', fecha: '02/11/2026', fechaHora: '11/02/2026 5:55pm', origen: 'Pagada', canal: 'Correo electrónico', nombre: 'Ana Vieja', tipo: 'Reactivación', gestion: 'Llamada, WhatsApp', respondio: true, etapa: 'Perdido', perdido: true, motivo: 'Compró en otro dealer', comentario: '', proximo: '', proxAccion: '' },
     { f: '2026-12-15', fecha: '15/12/2026', nombre: 'Luis Nuevo', tipo: 'Nuevo', gestion: 'Buzón de voz', respondio: false, etapa: 'Nuevo', perdido: false, motivo: '', comentario: '', proximo: '17/12/2026', proxAccion: 'Llamar' }] };

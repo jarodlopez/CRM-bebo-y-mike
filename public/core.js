@@ -356,6 +356,9 @@ export function createApi({ fs, db, getEmail }) {
       return after;
     },
 
+    // detalle de leads del último reporte de cierre generado (lo usa el PDF); es función para que window.api lo exponga a la interfaz
+    async getUltimoDetalle() { return api.ultimoDetalle || null; },
+
     async bulkUpdate(ids, patch) {
       await ensureLeads();
       const p = pick(patch);

@@ -89,6 +89,7 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
     assert.ok(nTrab === nTrab3 + 1 && r4.includes('Perdido Sin Llamada: Cierre negativo') && !/sin contacto hoy/.test(r4), r4);
     assert.ok(api.ultimoDetalle.filas.find((x) => x.nombre === 'Perdido Sin Llamada').gestion.includes('perdido'));
     { const L0 = api.ultimoDetalle.filas; assert.ok('origen' in L0[0] && 'canal' in L0[0]); const cf = L0.find((x) => x.f); assert.ok(!cf || /^\d{2}[-/]\d{2}[-/]\d{4}/.test(cf.fechaHora), JSON.stringify(cf)); }
+    assert.strictEqual(typeof api.getUltimoDetalle, 'function'); assert.strictEqual((await api.getUltimoDetalle()).day, h);
     console.log('detalle PDF OK');
   }
   await api.deleteLeads([pl.id]);
