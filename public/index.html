@@ -551,12 +551,22 @@ document.addEventListener('click',function(e){
   if(t.dataset.tkdel){run('deleteTarea',id,t.dataset.tkdel).then(function(n){tkRefresh(n);toast('Tarea quitada')})}
 });
 
+/* «11/02/2026 5:55pm» (mes/día/año de la hoja) o «2026-12-14» → «02 nov 2026 · 5:55pm», sin ambigüedad entre mes y día */
+function fechaCreado(v){
+  var MS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],t=String(v||'').trim(),m,d,mo,y,h='';
+  if(!t)return '—';
+  if(m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t)){y=m[1];mo=+m[2];d=m[3]}
+  else if(m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t)){mo=+m[1];d=('0'+m[2]).slice(-2);y=m[3]}
+  else return t;
+  var hm=/(\d{1,2}:\d{2}\s*[ap]m)/i.exec(t);if(hm)h=' · '+hm[1].replace(/\s+/g,'');
+  return d+' '+(MS[mo-1]||'')+' '+y+h;
+}
 function cpb(v,m){return v?' <button type="button" class="cp" data-cpv="'+esc(v)+'" data-cpm="'+m+'">copiar</button>':''}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
   $('dAv').textContent=iniciales(l.nombre);$('dAv').style.display='';
-  $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+esc(l.fecha)+' · '+esc(l.origen)+' · '+esc(l.canal)+(l.cargado?' · cargado '+esc(l.cargado):'')+(l.ultRespuesta?' · respondió '+esc(l.ultRespuesta):'');
+  $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+esc(fechaCreado(l.fecha))+' · '+esc(l.origen)+' · '+esc(l.canal)+(l.cargado?' · cargado '+esc(fechaCreado(l.cargado)):'')+(l.ultRespuesta?' · respondió '+esc(l.ultRespuesta):'');
     var ph=digits(phone(l));
   var msg=encodeURIComponent(waTexto(waActual(l),l));
   if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var tq=$('attToca'),xx=byId(S.cur);if(tq&&xx){var tt=tocaTxt(xx);tq.innerHTML=tt;tq.style.display=tt?'':'none'}var a=$('waLink'),x=byId(S.cur);if(a&&x)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(x),x)))}).catch(function(){})}
@@ -567,6 +577,7 @@ function openLead(id){
     '<div style="grid-column:1/-1"><small>Nombre'+cpb(l.nombre,'Nombre copiado')+'</small><b>'+esc(l.nombre||'—')+'</b></div>'+
     '<div><small>Teléfono'+cpb(phone(l),'Teléfono copiado')+'</small><b>'+esc(phone(l)||'—')+'</b></div><div><small>Correo'+cpb(l.correo,'Correo copiado')+'</small><b>'+esc(l.correo||'—')+'</b></div>'+
     '<div><small>Propietario</small><b>'+esc(owner(l))+'</b></div><div><small>Último contacto</small><b>'+esc(l.ultimoContacto||'—')+'</b></div>'+
+    '<div><small>Creado</small><b>'+esc(fechaCreado(l.fecha))+'</b></div><div><small>Cargado al CRM</small><b>'+esc(l.cargado?fechaCreado(l.cargado):'—')+'</b></div>'+
   '</div>'+
   '<div class="tk" id="tkBox">'+tkHtml(l)+'</div>'+
   '<div class="acts">'+
