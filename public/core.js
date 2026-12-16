@@ -1062,7 +1062,7 @@ export function createApi({ fs, db, getEmail }) {
         const perdido = perdidosIds().indexOf(id) !== -1, mm = MOT.exec(str(l.historial));
         const motivo = perdido ? (mm ? mm[1].replace(/[.\s]+$/, '') : '') : '';
         const com = comentarioDe(id).split(' / ').filter((x) => !/^Motivo de pérdida:/i.test(x)).join(' / ');
-        return { f, fecha: f ? dmy(f) : '', nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : (perdido ? 'Cierre del negocio (perdido)' : 'Sin llamada ni mensaje'),
+        return { f, fecha: f ? dmy(f) : '', fechaHora: f ? dmy(f) + ((/\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha)) || [''])[0] ? ' ' + /\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha))[0] : '') : str(l.fecha), origen: str(l.origen), canal: str(l.canal), nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : (perdido ? 'Cierre del negocio (perdido)' : 'Sin llamada ni mensaje'),
           respondio: !!exitoDe(id), etapa: l.etapa, perdido, motivo: perdido ? (motivo || (com ? '' : 'No registrado')) : '', comentario: com,
           proximo: l.proximo ? dmy(l.proximo) : '', proxAccion: str(l.proxAccion) };
       }).sort((x, y) => (x.f || '9999').localeCompare(y.f || '9999') || x.nombre.localeCompare(y.nombre));
