@@ -45,17 +45,19 @@ try {
   await pg.fill('#lgPass', 'clave123'); await pg.click('#lgBtn');
   await pg.waitForSelector('#loading.hide', { state: 'attached', timeout: 8000 });
   await pg.setInputFiles('#impFile', [{ name: 'leads.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }]);
-  await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
+  await pg.waitForSelector('.hm-hi', { timeout: 8000 }); await pg.waitForSelector('.hm-board', { timeout: 8000 });
+  ok((await pg.locator('#homeBody .cq-kpi').count()) === 4 && /requieren atención/i.test(await pg.innerText('#homeBody')), 'Inicio: saludo, 4 indicadores y tablero de atención');
+  await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
   ok(/0\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')), 'KPI de llamadas: 0 / 30 al día');
   ok(/0\s*\/ 150 puntos del día/.test(await pg.innerText('#ctl')), 'KPI de puntos: 0 / 150 (30 llamadas × 5)');
   const SH = process.env.SHOTS; // SHOTS=carpeta → guarda capturas de las vistas
   const shot = async (n) => { if (SH) await pg.screenshot({ path: path.join(SH, n + '.png') }); };
   if (SH) { for (const [w, h, t] of [[1400, 860, 'pc'], [420, 900, 'movil']]) { await pg.setViewportSize({ width: w, height: h });
-    for (const v of ['dash', 'pipe', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.click('nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
+    for (const v of ['home', 'dash', 'pipe', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.click('nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
     await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row'); await pg.click('tr.row'); await pg.waitForTimeout(300); await shot(t + '-lead'); await pg.click('#dClose'); await pg.click('nav [data-v=dash]'); }
     await pg.setViewportSize({ width: 420, height: 900 }); }
 
-  await pg.click('[data-go=cola]'); await pg.waitForSelector('.qr');
+  await pg.click('#v-dash [data-go=cola]'); await pg.waitForSelector('.qr');
   ok((await pg.locator('#colaFilters [data-ct]').count()) === 3, 'cola: filtros Todos / Leads nuevos del mes / Reactivación');
   const totQ = await pg.locator('.qr').count();
   await pg.click('#colaFilters [data-ct=reactivacion]'); await pg.waitForTimeout(400);

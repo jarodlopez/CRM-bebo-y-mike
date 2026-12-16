@@ -30,7 +30,8 @@
   <div class="brand"><b>Bebo &amp; Mike</b><small>CRM Leads</small></div>
   <nav>
     <div class="grp">
-      <button data-v="dash" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Resumen</span></button>
+      <button data-v="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Inicio</span></button>
+      <button data-v="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Resumen</span></button>
       <button data-v="pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>Pipeline</span></button>
       <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
       <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
@@ -65,6 +66,7 @@
 <main>
   <div id="loading" class="load">Cargando leads…</div>
 
+  <section id="v-home" class="hide"><div id="homeBody"></div></section>
   <section id="v-dash" class="hide"><div class="filters" id="dashFilters"></div><div id="dashBody"></div></section>
 
   <section id="v-pipe" class="hide">
@@ -140,7 +142,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-var S = {leads:[], stages:[], owners:[], priorities:[], presets:{}, view:'dash', sel:{}, page:0, perPage:50,
+var S = {leads:[], stages:[], owners:[], priorities:[], presets:{}, view:'home', sel:{}, page:0, perPage:50,
   sort:{k:'fecha', d:-1}, fl:{q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',from:'',to:''}, cur:null};
 var $ = function(id){return document.getElementById(id)};
 var esc = function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
@@ -173,7 +175,7 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 var LOADED=0,DIA='';
 function load(){
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
-  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['home','guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
@@ -266,9 +268,9 @@ function filtered(ignoreStage){
 
 // ---------- vistas ----------
 function render(){
-  ['guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['home','guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
-  if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderList();
+  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderList();
 }
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
 
@@ -736,6 +738,36 @@ var SV={
   chev:'<path d="m9 6 6 6-6 6"/>'};
 function svg(n,c){return '<svg class="ic'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+SV[n]+'</svg>'}
 function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase()}
+/* ---------- Inicio: lo que requiere atención hoy ---------- */
+function saludo(){var h=new Date().getHours();return h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches'}
+function fechaLarga(){var d=new Date(),D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];return D[d.getDay()].charAt(0).toUpperCase()+D[d.getDay()].slice(1)+', '+d.getDate()+' de '+M[d.getMonth()]}
+function horaCita(v){var m=/[T ](\d{2}):(\d{2})/.exec(String(v||''));return m?((+m[1]%12)||12)+':'+m[2]+' '+(+m[1]>=12?'PM':'AM'):'Sin hora'}
+function renderHome(){
+  var el=$('homeBody');if(!el)return;
+  if(!el.innerHTML)el.innerHTML='<div class="user">Cargando…</div>';
+  Promise.all([run('getCola'),run('getControl','','me')]).then(function(r){
+    var c=r[0],ctl=r[1];S.colaItems=c.items;S.ctl=ctl;
+    var pend=c.items.filter(function(i){return i.grupo==='pendiente'||i.grupo==='sinexito'});
+    var venc=pend.filter(function(i){return i.vencido}),hoyL=pend.filter(function(i){return !i.vencido}),exi=c.items.filter(function(i){return i.grupo==='exito'});
+    var t=today(),citas=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===t&&l.etapa!=='Perdido'}).sort(function(a,b){return String(a.citaFecha).localeCompare(String(b.citaFecha))});
+    var ml=getMeta('llam'),ll=(ctl&&ctl.hoy&&ctl.hoy.llamadas)||0,nom=lsGet('rep_name')||'';
+    function kp(ico,n,tx,sub,go,cls){return '<div class="cq-kpi '+(cls||'')+'" data-go="'+go+'" style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+tx+'</span><small class="hm-s">'+sub+'</small></div></div>'}
+    function card(i){return '<div class="hm-c" data-open="'+esc(i.id)+'"><div class="hm-n"><b>'+esc(i.nombre||'(sin nombre)')+'</b><span class="chip">'+(i.tipo==='reactivacion'?'Reactivación':'Nuevo')+'</span></div>'+
+      '<small>Día '+i.dia+(i.atraso>0?' · atrasado '+i.atraso+(i.atraso===1?' día':' días'):'')+'</small>'+
+      '<div class="hm-t">'+(i.grupo==='exito'?'Contacto logrado hoy':esc(String(i.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||i.paso))+'</div></div>'}
+    function col(tit,cls,arr){return '<div class="hm-col '+cls+'"><div class="hm-ch"><b>'+tit+'</b><span>'+arr.length+'</span></div>'+
+      (arr.length?arr.slice(0,6).map(card).join('')+(arr.length>6?'<button class="btn s" data-go="cola">y '+(arr.length-6)+' más en la cola</button>':''):'<div class="user">Nada por aquí</div>')+'</div>'}
+    el.innerHTML='<div class="hm-hi"><small>'+fechaLarga()+'</small><h2>'+saludo()+(nom?', '+esc(nom):'')+'</h2><div class="user">Tienes <b>'+pend.length+'</b> leads por contactar hoy'+(citas.length?' y <b>'+citas.length+'</b> cita'+(citas.length===1?'':'s'):'')+'.</div></div>'+
+      '<div class="cq-kpis">'+kp('alert',venc.length,'Vencidos','Seguimientos que ya pasaron','cola','cp')+kp('clock',hoyL.length,'Por contactar hoy','En la cola del día','cola','sx')+
+        kp('flag',citas.length,'Citas de hoy','Para confirmar y recibir','list','')+kp('phone',ll+' / '+ml,'Llamadas hoy','Meta mínima del día','dash','ex')+'</div>'+
+      '<div class="hm-grid"><div class="card"><div class="hm-top"><h3>Leads que requieren atención</h3><button class="btn s" data-go="cola">Abrir la cola</button></div>'+
+        '<div class="hm-board">'+col('Vencidos','rj',venc)+col('Por contactar hoy','am',hoyL)+col('Con éxito hoy','vd',exi)+'</div></div>'+
+      '<div class="hm-side"><div class="card"><h3>Hoy</h3>'+(citas.length?citas.slice(0,8).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><b>'+horaCita(l.citaFecha)+'</b><div><span>'+esc(l.nombre)+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa)+'</small></div></div>'}).join(''):'<div class="user">No hay citas programadas para hoy.</div>')+'</div>'+
+        '<div class="card" style="margin-top:14px"><h3>Tu foco</h3>'+(pend.length?pend.slice(0,4).map(function(i){return '<div class="hm-ag" data-open="'+esc(i.id)+'"><span class="hm-dot'+(i.vencido||i.atraso>0?' r':'')+'"></span><div><span>'+esc(i.nombre)+'</span><small>'+(i.atraso>0?'Atrasado '+i.atraso+(i.atraso===1?' día':' días')+' · ':'')+esc(String(i.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||i.paso)+'</small></div></div>'}).join(''):'<div class="user">Sin pendientes. Buen trabajo.</div>')+'</div></div></div>';
+  }).catch(function(e){el.innerHTML='<div class="user">No se pudo cargar el inicio: '+esc(e&&e.message||e)+'</div>'});
+}
+document.addEventListener('click',function(e){var o=e.target.closest&&e.target.closest('#homeBody [data-open]');if(o)openLead(o.dataset.open)});
+
 function renderCola(){
   $('colaFilters').innerHTML='';
   $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
