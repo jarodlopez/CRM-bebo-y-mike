@@ -134,6 +134,7 @@ try {
   await pg.click('#repPdf'); await pg.waitForSelector('iframe', { state: 'attached' }); await pg.waitForTimeout(500);
   const ifr = await pg.evaluate(() => { const f = document.querySelector('iframe'); return f.contentDocument.documentElement.outerHTML; });
   ok(/Detalle · /.test(ifr) && /Canal: /.test(ifr) && /Ingresó: /.test(ifr) && /Leads del /.test(ifr), 'el botón PDF genera la tabla de detalle por fecha con canal');
+  ok(/<title>Cierre de gestión \d{2}-\d{2}-\d{4}<\/title>/.test(ifr), 'el PDF se llama «Cierre de gestión» con la fecha');
   await pg.evaluate(() => { document.querySelectorAll('iframe').forEach((f) => f.remove()); });
   const det = { day: '2026-12-16', filas: [
     { f: '2026-11-02', fecha: '02/11/2026', fechaHora: '11/02/2026 5:55pm', origen: 'Pagada', canal: 'Correo electrónico', nombre: 'Ana Vieja', tipo: 'Reactivación', gestion: 'Llamada, WhatsApp', respondio: true, etapa: 'Perdido', perdido: true, motivo: 'Compró en otro dealer', comentario: '', proximo: '', proxAccion: '' },

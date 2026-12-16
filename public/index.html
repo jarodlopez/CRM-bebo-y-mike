@@ -1152,7 +1152,7 @@ function reportePdfHtml(texto,titulo,detalle){
 function descargarPdf(){
   var t=$('repTxt').value;if(!t){toast('Genera el reporte primero');return}
   var cierre=$('repType').value==='cierre',dia=$('repDate').value||today();
-  var titulo=(cierre?'Reporte de cierre ':'Reporte de inicio ')+dia;
+  var dmyP=dia.split('-').reverse().join('-'),titulo=(cierre?'Cierre de gestión ':'Inicio de gestión ')+dmyP; // el nombre del archivo PDF sale del título
   (cierre?run('getUltimoDetalle'):Promise.resolve(null)).catch(function(){return null}).then(function(d0){
     var det=d0&&d0.day===dia?d0:null;
     var f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
