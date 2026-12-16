@@ -430,26 +430,26 @@ function showRes(tipo){
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
-var WA_DEF='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo porque dejaste tus datos para recibir información sobre nuestras guaguas Mitsubishi. Intenté llamarte pero no logré comunicarme. ¿Te puedo llamar en otro horario o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
-var WA_D3='Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días te escribí por la información de nuestras guaguas Mitsubishi y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
+var WA_DEF='Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo porque solicitaste información sobre nuestras guaguas Mitsubishi. Intenté llamarte pero no logré comunicarme. ¿A qué hora te puedo llamar, o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
+var WA_D3='Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace unos días te escribí por la información de nuestras guaguas Mitsubishi y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
 var WA_E={
- 'Por agendar':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
- 'Por reagendar':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
- 'Confirmación de cita':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
- 'En proceso de documentos':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
- 'Ganado':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
- 'Perdido':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
- 'Reactivación':'Hola {nombre}, ¿cómo estás? Espero que estés bien. Soy {asesor} de {cliente}. Hace unos días dejaste tus datos para recibir información sobre nuestras guaguas Mitsubishi y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
+ 'Por agendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
+ 'Por reagendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
+ 'Confirmación de cita':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
+ 'En proceso de documentos':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
+ 'Ganado':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
+ 'Perdido':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
+ 'Reactivación':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace unos días dejaste tus datos para recibir información sobre nuestras guaguas Mitsubishi y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
 };
 var CALL_E={
- 'Nuevo':'Hola, ¿hablo con {nombre}? Soy {asesor} de {cliente}. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
- 'Por agendar':'Hola {nombre}, soy {asesor} de {cliente}. Quedamos en coordinar tu cita: ¿qué día y hora te queda mejor? Objetivo: dejar la cita agendada y confirmarla.',
- 'Por reagendar':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo porque no pudimos concretar tu cita. ¿Qué pasó y cuándo te acomoda reagendar? Objetivo: nueva fecha y hora.',
- 'Confirmación de cita':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo para confirmar tu cita{cita}. ¿Todo en orden para asistir? Recuérdale dirección, hora y qué documentos llevar. Si no puede, reagenda en la misma llamada.',
- 'En proceso de documentos':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo para dar seguimiento a tus documentos. ¿Cuáles ya tienes y cuáles te faltan? Objetivo: fecha para recibir los que faltan.',
- 'Ganado':'Hola {nombre}, soy {asesor} de {cliente}. Te llamo para agradecerte y saber cómo va todo. ¿Algo en lo que te podamos ayudar?',
- 'Perdido':'Hola {nombre}, soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Objetivo: entender por qué no avanzó y ver si se puede retomar.',
- 'Reactivación':'Hola {nombre}, soy {asesor} de {cliente}. Hace unos días dejaste tus datos y no logramos hablar. ¿Sigues interesado? Objetivo: reabrir la conversación y agendar.'
+ 'Nuevo':'Saludos, ¿hablo con {nombre}? Soy {asesor} de {cliente} en Toa Baja. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
+ 'Por agendar':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Quedamos en coordinar tu cita: ¿qué día y hora te queda mejor? Objetivo: dejar la cita agendada y confirmarla.',
+ 'Por reagendar':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo porque no pudimos concretar tu cita. ¿Qué pasó y cuándo te acomoda reagendar? Objetivo: nueva fecha y hora.',
+ 'Confirmación de cita':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo para confirmar tu cita{cita}. ¿Todo en orden para asistir? Recuérdale dirección, hora y qué documentos llevar. Si no puede, reagenda en la misma llamada.',
+ 'En proceso de documentos':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo para dar seguimiento a tus documentos. ¿Cuáles ya tienes y cuáles te faltan? Objetivo: fecha para recibir los que faltan.',
+ 'Ganado':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo para agradecerte y saber cómo va todo. ¿Algo en lo que te podamos ayudar?',
+ 'Perdido':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Hace un tiempo hablamos y quería saber si todavía te interesa. Objetivo: entender por qué no avanzó y ver si se puede retomar.',
+ 'Reactivación':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Hace unos días dejaste tus datos y no logramos hablar. ¿Sigues interesado? Objetivo: reabrir la conversación y agendar.'
 };
 function waTpl(){var t=lsGet('wa_tpl');return !t||t===WA_OLD?WA_DEF:t}
 function waTpl3(){return lsGet('wa_tpl3')||WA_D3}
