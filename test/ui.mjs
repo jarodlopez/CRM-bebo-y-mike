@@ -121,6 +121,8 @@ try {
   await pg.waitForFunction("document.getElementById('repTxt').value.length>50");
   const t = await pg.inputValue('#repTxt');
   ok(t.includes('AGENDAMIENTOS DEL DÍA') && t.includes('Hilux') && t.includes('20-12-2026 3:30 PM'), 'cierre de gestión con agendamiento, vehículo y fecha de cita');
+  const pdfH = await pg.evaluate((x) => reportePdfHtml(x, 'Reporte'), t);
+  ok(pdfH.includes('BEBO') && pdfH.includes('#E10600') && pdfH.includes('Hilux') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: rojo y negro, sin logo de Kodialabs');
   await pg.click('#pullBtn'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('al día')");
   ok((await pg.innerText('#toast')).includes('al día'), 'Traer de Invicta responde: ' + await pg.innerText('#toast'));
   await pg.waitForTimeout(5000);

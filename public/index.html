@@ -87,6 +87,7 @@
       <button class="btn p" id="repGen">Generar</button>
       <button class="btn" id="repCopy">Copiar</button>
       <button class="btn" id="repWa">Enviar por WhatsApp</button>
+      <button class="btn" id="repPdf">Descargar PDF</button>
     </div>
     <textarea id="repTxt" rows="26" placeholder="Pulsa «Generar» para crear el reporte…" style="width:100%;max-width:760px;padding:12px;border:1px solid var(--line);border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:13px"></textarea>
     <div class="user" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
@@ -941,6 +942,44 @@ $('repWa').onclick=function(){
   var ph=digits($('repPhone').value);
   window.open('https://wa.me/'+ph+'?text='+enc,'_blank');
 };
+
+/* PDF del reporte: se arma una hoja con los colores de Bebo & Mike (rojo y negro) y se abre el diálogo de impresión para «Guardar como PDF» */
+function reportePdfHtml(texto,titulo){
+  var RED='#E10600',BLK='#111111';
+  function inl(t){return esc(t).replace(/\*([^*]+)\*/g,'<b>$1</b>')}
+  var L=String(texto||'').replace(/\r/g,'').split('\n'),h='',main='',sub='',first=true;
+  L.forEach(function(raw){
+    var t=raw.replace(/\s+$/,'');
+    if(!t.trim()){h+='<div class="sp"></div>';return}
+    var m=/^(\S+)\s+\*([^*]+)\*\s*(.*)$/.exec(t);
+    if(first){first=false;main=(m?m[2]:t.replace(/\*/g,''));return}
+    if(!sub&&/^\*[^*]+\*$/.test(t)){sub=t.replace(/\*/g,'');return}
+    if(m&&!/^[A-Za-z0-9¿¡"(\-]/.test(m[1])){h+='<h2><span class="em">'+esc(m[1])+'</span>'+inl(m[2])+(m[3]?' <small>'+inl(m[3])+'</small>':'')+'</h2>';return}
+    if(/^\*[^*]+\*$/.test(t.trim())){h+='<h3>'+inl(t.trim())+'</h3>';return}
+    if(/^\s*-\s/.test(t)){h+='<div class="li">'+inl(t.replace(/^\s*-\s/,''))+'</div>';return}
+    h+='<div class="ln" style="padding-left:'+(Math.min(8,(/^\s*/.exec(t)[0].length))*5)+'px">'+inl(t.trim())+'</div>';
+  });
+  return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>'+
+   '@page{size:A4;margin:14mm 14mm 16mm}*{box-sizing:border-box}body{margin:0;font:12.5px/1.5 Arial,Helvetica,sans-serif;color:'+BLK+';-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+   '.top{background:'+BLK+';color:#fff;padding:16px 20px;border-bottom:6px solid '+RED+';display:flex;justify-content:space-between;align-items:flex-end}'+
+   '.top .brand{font-size:22px;font-weight:800;letter-spacing:.02em}.top .brand i{font-style:normal;color:'+RED+'}.top .meta{text-align:right;font-size:12px;opacity:.92}'+
+   '.top h1{margin:0;font-size:17px;font-weight:700}.wrap{padding:14px 4px}'+
+   'h2{margin:16px 0 6px;padding:6px 10px;background:#f3f3f3;border-left:5px solid '+RED+';font-size:13.5px;text-transform:uppercase;letter-spacing:.03em;break-after:avoid}h2 small{font-weight:400;text-transform:none;color:#555}'+
+   'h2 .em{margin-right:8px}h3{margin:10px 0 4px;font-size:13px;color:'+RED+'}'+
+   '.li{position:relative;padding:2px 0 2px 16px;break-inside:avoid}.li:before{content:"";position:absolute;left:3px;top:9px;width:6px;height:6px;background:'+RED+';border-radius:50%}'+
+   '.ln{padding:1px 0}.sp{height:6px}.foot{margin-top:18px;padding-top:8px;border-top:2px solid '+RED+';font-size:11px;color:#555;display:flex;justify-content:space-between}'+
+   '</style></head><body><div class="top"><div><div class="brand">BEBO <i>&amp;</i> MIKE</div><h1>'+esc(main||titulo)+'</h1></div><div class="meta">'+esc(sub)+'</div></div><div class="wrap">'+h+
+   '</div><div class="foot"><span>Bebo &amp; Mike Mitsubishi</span><span>'+esc(titulo)+'</span></div></body></html>';
+}
+function descargarPdf(){
+  var t=$('repTxt').value;if(!t){toast('Genera el reporte primero');return}
+  var titulo=($('repType').value==='cierre'?'Reporte de cierre ':'Reporte de inicio ')+($('repDate').value||today());
+  var f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  var d=f.contentWindow.document;d.open();d.write(reportePdfHtml(t,titulo));d.close();
+  setTimeout(function(){f.contentWindow.focus();f.contentWindow.print();setTimeout(function(){document.body.removeChild(f)},60000)},300);
+  toast('En el diálogo elige «Guardar como PDF»');
+}
+$('repPdf').onclick=descargarPdf;
 
 function invHtml(d){
   var L=['L','M','M','J','V'],nm=['nuevos','seg','prop','agend'],lab=['Nuevos contactos','Seguimientos','Llamadas propuestas','Llamadas agendadas'];
