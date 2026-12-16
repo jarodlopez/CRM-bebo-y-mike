@@ -1035,7 +1035,7 @@ function pdfTabla(d){
     if(x.comentario)det.push('Comentario: '+esc(x.comentario));
     if(x.proxAccion||x.proximo)det.push('Próximo paso: '+esc(x.proxAccion||'Seguimiento')+(x.proximo?' ('+esc(x.proximo)+')':''));
     h+='<tr class="'+(x.perdido?'lost':'')+'"><td>'+esc(x.fecha||'—')+'</td><td><b>'+esc(x.nombre)+'</b></td><td><span class="tg'+(x.tipo!=='Nuevo'?' re':'')+'">'+esc(x.tipo)+'</span></td>'+
-     '<td>'+esc(x.gestion)+'<div class="rs">'+(x.respondio?'Respondió':'Sin respuesta')+'</div>'+(det.length?'<div class="dd">'+det.join('<br>')+'</div>':'')+'</td><td><span class="et'+(x.perdido?' pe':'')+'">'+esc(x.etapa)+'</span></td></tr>';
+     '<td>'+esc(x.gestion)+'<div class="rs">'+(x.perdido?'Contactado · cierre negativo':x.respondio?'Respondió':'Sin respuesta')+'</div>'+(det.length?'<div class="dd">'+det.join('<br>')+'</div>':'')+'</td><td><span class="et'+(x.perdido?' pe':'')+'">'+esc(x.etapa)+'</span></td></tr>';
   });
   return h+'</tbody></table>';
 }

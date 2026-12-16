@@ -957,11 +957,13 @@ export function createApi({ fs, db, getEmail }) {
     // negocios perdidos del día: se marcaron Perdido hoy o se contactaron hoy y están en Perdido
     const perdidosLista = () => orden.filter((id) => (perdidosDia[id] || (contactados[id] && etapaDe(id) === 'Perdido')) && etapaDe(id) === 'Perdido');
     const perdidosMemo = perdidosLista(), perdidosIds = () => perdidosMemo; // no cambia durante el reporte
+    // un lead que se cerró como perdido hoy también es un contacto del día (cierre negativo), aunque no tenga llamada registrada
+    const trabajados = Object.keys(contactados).concat(perdidosIds().filter((id) => !contactados[id]));
     const out = ['🌙 *CIERRE DE GESTIÓN | ' + asesor.toUpperCase() + '*', '*' + cliente + ' – ' + dmy(day) + '*', '',
       'Buenas tardes, equipo. Comparto el resumen de la gestión realizada durante el día:', '',
       '📊 *Gestión del día*',
       '- Leads nuevos recibidos: ' + nuevos,
-      '- Leads trabajados: ' + Object.keys(contactados).length + ' (nuevos del mes: ' + Object.keys(contactados).filter(esNuevoMes).length + ' · reactivación: ' + Object.keys(contactados).filter((id) => !esNuevoMes(id)).length + ')',
+      '- Leads trabajados: ' + trabajados.length + ' (nuevos del mes: ' + trabajados.filter(esNuevoMes).length + ' · reactivación: ' + trabajados.filter((id) => !esNuevoMes(id)).length + ')',
       '- Respondieron: ' + Object.keys(contactados).filter((id) => exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Sin respuesta: ' + Object.keys(contactados).filter((id) => !exitoDe(id) && perdidosIds().indexOf(id) === -1).length + ' · Negocios perdidos: ' + perdidosIds().length,
       '- Gestiones: ' + Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'Llamada').length, 0) + ' llamadas · ' +
         Object.keys(contactados).reduce((n, id) => n + intentos[id].filter((a) => a.canal === 'WhatsApp').length, 0) + ' WhatsApp · ' +
@@ -1027,7 +1029,7 @@ export function createApi({ fs, db, getEmail }) {
     const perd = perdidosIds(), esPerd = {}; perd.forEach((id) => { esPerd[id] = 1; });
     out.push('❌ *NEGOCIOS PERDIDOS* (' + perd.length + ')', '');
     if (!perd.length) out.push('Ninguno hoy.');
-    perd.forEach((id) => out.push(contactados[id] ? lineaLead(id, false) : '- ' + nombreDe(id) + marca(id) + ': Marcado como perdido, sin contacto hoy.' + (comentarioDe(id) ? ' Comentario: ' + comentarioDe(id) + '.' : '')));
+    perd.forEach((id) => out.push(contactados[id] ? lineaLead(id, false) : '- ' + nombreDe(id) + marca(id) + ': Cierre negativo, marcado como perdido hoy.' + (comentarioDe(id) ? ' Comentario: ' + comentarioDe(id) + '.' : '')));
     out.push('');
     const trab = Object.keys(contactados).filter((id) => !esPerd[id]);
     const conExito = trab.filter(exitoDe), sinExito = trab.filter((id) => !exitoDe(id));
@@ -1060,7 +1062,7 @@ export function createApi({ fs, db, getEmail }) {
         const perdido = perdidosIds().indexOf(id) !== -1, mm = MOT.exec(str(l.historial));
         const motivo = perdido ? (mm ? mm[1].replace(/[.\s]+$/, '') : '') : '';
         const com = comentarioDe(id).split(' / ').filter((x) => !/^Motivo de pérdida:/i.test(x)).join(' / ');
-        return { f, fecha: f ? dmy(f) : '', nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : 'Sin llamada ni mensaje',
+        return { f, fecha: f ? dmy(f) : '', nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : (perdido ? 'Cierre del negocio (perdido)' : 'Sin llamada ni mensaje'),
           respondio: !!exitoDe(id), etapa: l.etapa, perdido, motivo: perdido ? (motivo || (com ? '' : 'No registrado')) : '', comentario: com,
           proximo: l.proximo ? dmy(l.proximo) : '', proxAccion: str(l.proxAccion) };
       }).sort((x, y) => (x.f || '9999').localeCompare(y.f || '9999') || x.nombre.localeCompare(y.nombre));

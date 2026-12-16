@@ -81,6 +81,13 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
     await api.getReport('cierre', undefined, { usuario: 'all' });
     assert.strictEqual(api.ultimoDetalle.filas.find((x) => x.nombre === 'Perdido Uno').motivo, 'Precio muy alto');
     const fs = api.ultimoDetalle.filas.map((x) => x.f); assert.deepStrictEqual(fs, fs.slice().sort((x, y) => (x || '9999').localeCompare(y || '9999')));
+    // un perdido sin llamada registrada también cuenta como contacto del día
+    const sp = await api.createLead({ nombre: 'Perdido Sin Llamada', whatsapp: '505888' });
+    await api.updateLead(sp.id, { etapa: 'Perdido' });
+    const r4 = await api.getReport('cierre', undefined, { usuario: 'all' });
+    const nTrab = +/Leads trabajados: (\d+)/.exec(r4)[1], nTrab3 = +/Leads trabajados: (\d+)/.exec(r3)[1];
+    assert.ok(nTrab === nTrab3 + 1 && r4.includes('Perdido Sin Llamada: Cierre negativo') && !/sin contacto hoy/.test(r4), r4);
+    assert.ok(api.ultimoDetalle.filas.find((x) => x.nombre === 'Perdido Sin Llamada').gestion.includes('perdido'));
     console.log('detalle PDF OK');
   }
   await api.deleteLeads([pl.id]);
