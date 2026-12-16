@@ -1153,8 +1153,13 @@ function descargarPdf(){
   var t=$('repTxt').value;if(!t){toast('Genera el reporte primero');return}
   var cierre=$('repType').value==='cierre',dia=$('repDate').value||today();
   var dmyP=dia.split('-').reverse().join('-'),titulo=(cierre?'Cierre de gestión ':'Inicio de gestión ')+dmyP; // el nombre del archivo PDF sale del título
-  (cierre?run('getUltimoDetalle'):Promise.resolve(null)).catch(function(){return null}).then(function(d0){
-    var det=d0&&d0.day===dia?d0:null;
+  function detalle(){return run('getUltimoDetalle').then(function(d0){
+    if(d0&&d0.day===dia)return d0;
+    // no hay detalle de esa fecha en memoria: se arma de nuevo (una sola consulta del día)
+    return run('getReport','cierre',dia,{asesor:$('repName').value,equipo:$('repTeam').value,usuario:$('repWho').value}).then(function(){return run('getUltimoDetalle')}).then(function(d1){return d1&&d1.day===dia?d1:null});
+  })}
+  (cierre?detalle():Promise.resolve(null)).catch(function(){return null}).then(function(det){
+    if(cierre&&!det)toast('No se pudo armar el detalle de leads; pulsa Generar y vuelve a intentar');
     var f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
     var d=f.contentWindow.document;d.open();d.write(reportePdfHtml(t,titulo,det));d.close();
     var img=d.getElementById('lg'),lanzado=false;
