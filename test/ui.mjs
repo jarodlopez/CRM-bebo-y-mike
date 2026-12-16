@@ -133,14 +133,15 @@ try {
   // el botón PDF real debe llevar la tabla de detalle (datos que vienen de window.api, no de core directo)
   await pg.click('#repPdf'); await pg.waitForSelector('iframe', { state: 'attached' }); await pg.waitForTimeout(500);
   const ifr = await pg.evaluate(() => { const f = document.querySelector('iframe'); return f.contentDocument.documentElement.outerHTML; });
-  ok(/Detalle · /.test(ifr) && /Canal: /.test(ifr) && /Ingresó: /.test(ifr) && /Leads del /.test(ifr), 'el botón PDF genera la tabla de detalle por fecha con canal');
+  ok(/Negocios perdidos|Leads que respondieron|Sin respuesta/.test(ifr) && /Canal: /.test(ifr) && /Ingresó: /.test(ifr) && /Leads del /.test(ifr), 'el botón PDF genera la tabla de detalle por fecha con canal');
   ok(/<title>Cierre de gestión \d{2}-\d{2}-\d{4}<\/title>/.test(ifr), 'el PDF se llama «Cierre de gestión» con la fecha');
   await pg.evaluate(() => { document.querySelectorAll('iframe').forEach((f) => f.remove()); });
   const det = { day: '2026-12-16', filas: [
     { f: '2026-11-02', fecha: '02/11/2026', fechaHora: '11/02/2026 5:55pm', origen: 'Pagada', canal: 'Correo electrónico', nombre: 'Ana Vieja', tipo: 'Reactivación', gestion: 'Llamada, WhatsApp', respondio: true, etapa: 'Perdido', perdido: true, motivo: 'Compró en otro dealer', comentario: '', proximo: '', proxAccion: '' },
     { f: '2026-12-15', fecha: '15/12/2026', nombre: 'Luis Nuevo', tipo: 'Nuevo', gestion: 'Buzón de voz', respondio: false, etapa: 'Nuevo', perdido: false, motivo: '', comentario: '', proximo: '17/12/2026', proxAccion: 'Llamar' }] };
-  const pdfD = await pg.evaluate(([x, d]) => reportePdfHtml(x, 'Reporte', d), ['\ud83c\udf19 *CIERRE DE GESTIÓN | JAROD*\n*Bebo & Mike – 16/12/2026*\n\n\u274c *NEGOCIOS PERDIDOS* (1)\n\n- Ana Vieja: texto largo.\n\n\u2705 *LEADS QUE RESPONDIERON* (0)\n\nNinguno hoy.\n\n\ud83d\udcc8 *Resultados*\n- Total: 1', det]);
-  ok(pdfD.indexOf('Luis Nuevo') < pdfD.indexOf('Ana Vieja') && /Compró en otro dealer/.test(pdfD) && /Reactivación/.test(pdfD) && /Negocio perdido/.test(pdfD) && !/texto largo/.test(pdfD) && /Canal: Pagada · Correo electrónico/.test(pdfD) && /Ingresó: 11\/02\/2026 5:55pm/.test(pdfD) && /Leads del 02\/11\/2026/.test(pdfD) && /Reactivación: <b>1<\/b> \(leads del 02\/11\/2026\)/.test(pdfD) && /Resultados/.test(pdfD), 'PDF con tabla de leads ordenada por fecha, tipo, pérdida y motivo');
+  const pdfD = await pg.evaluate(([x, d]) => reportePdfHtml(x, 'Reporte', d), ['\ud83c\udf19 *CIERRE DE GESTIÓN | JAROD*\n*Bebo & Mike – 16/12/2026*\n\n\u274c *NEGOCIOS PERDIDOS* (1)\n\n- Ana Vieja: texto largo.\n\n\u2705 *LEADS QUE RESPONDIERON* (0)\n\nNinguno hoy.\n\n\ud83d\udcc6 *Acumulado del mes*\n- Leads gestionados: 40\n\n\ud83d\udcc8 *Resultados*\n- Total: 1', det]);
+  ok(pdfD.indexOf('Ana Vieja') < pdfD.indexOf('Luis Nuevo') && /Negocios perdidos/.test(pdfD) && /Sin respuesta/.test(pdfD) && /Compró en otro dealer/.test(pdfD) && /Reactivación/.test(pdfD) && /Negocio perdido/.test(pdfD) && !/texto largo/.test(pdfD) && /Canal: Pagada · Correo electrónico/.test(pdfD) && /Ingresó: 11\/02\/2026 5:55pm/.test(pdfD) && /Leads del 02\/11\/2026/.test(pdfD) && /Resultados/.test(pdfD), 'PDF: leads clasificados en perdidos / respondieron / sin respuesta y agrupados por fecha de ingreso');
+  ok(!/Acumulado del mes/i.test(pdfD) && !/Leads gestionados: 40/.test(pdfD), 'el PDF ya no incluye el acumulado del mes');
   await pg.click('#pullBtn'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('al día')");
   ok((await pg.innerText('#toast')).includes('al día'), 'Traer de Invicta responde: ' + await pg.innerText('#toast'));
   await pg.waitForTimeout(5000);

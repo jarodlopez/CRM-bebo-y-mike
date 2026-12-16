@@ -1087,20 +1087,19 @@ function pdfIc(e){
 function sinEmoji(t){return String(t||'').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu,'').replace(/[ \t]+$/gm,'').replace(/ {2,}/g,' ')}
 function pdfTabla(d){
   var f=d.filas||[];if(!f.length)return '';
-  var per=f.filter(function(x){return x.perdido}).length;
-  function rango(a){var k=a.filter(function(x){return x.f}).map(function(x){return x.f}).sort();return k.length?(k[0]===k[k.length-1]?'leads del '+a.filter(function(x){return x.f})[0].fecha:'leads del '+a.filter(function(x){return x.f===k[0]})[0].fecha+' al '+a.filter(function(x){return x.f===k[k.length-1]})[0].fecha):'sin fecha'}
+  function rango(a){var k=a.filter(function(x){return x.f});if(!k.length)return 'sin fecha de ingreso';k=k.slice().sort(function(x,y){return x.f<y.f?-1:x.f>y.f?1:0});return k[0].f===k[k.length-1].f?'leads del '+k[0].fecha:'leads del '+k[0].fecha+' al '+k[k.length-1].fecha}
   function fila(x){
     var det=[];
     if(x.perdido)det.push('<b class="rd">Negocio perdido.</b> Motivo: '+(x.motivo?esc(x.motivo):'ver comentario'));
     if(x.comentario)det.push('Comentario: '+esc(x.comentario));
     if(x.proxAccion||x.proximo)det.push('Próximo paso: '+esc(x.proxAccion||'Seguimiento')+(x.proximo?' ('+esc(x.proximo)+')':''));
     var canal=[x.origen,x.canal].filter(function(v){return v}).join(' · ');
-    return '<tr class="'+(x.perdido?'lost':'')+'"><td><b>'+esc(x.nombre)+'</b><div class="rs">Ingresó: '+esc(x.fechaHora||x.fecha||'—')+'</div><div class="rs">Canal: '+esc(canal||'No registrado')+'</div></td>'+
-     '<td>'+esc(x.gestion)+'<div class="rs">'+(x.perdido?'Contactado · cierre negativo':x.respondio?'Respondió':'Sin respuesta')+'</div>'+(det.length?'<div class="dd">'+det.join('<br>')+'</div>':'')+'</td><td><span class="et'+(x.perdido?' pe':'')+'">'+esc(x.etapa)+'</span></td></tr>';
+    return '<tr class="'+(x.perdido?'lost':'')+'"><td><b>'+esc(x.nombre)+'</b> <span class="tg'+(x.tipo!=='Nuevo'?' re':'')+'">'+(x.tipo==='Nuevo'?'Nuevo del mes':'Reactivación')+'</span><div class="rs">Ingresó: '+esc(x.fechaHora||x.fecha||'—')+'</div><div class="rs">Canal: '+esc(canal||'No registrado')+'</div></td>'+
+     '<td>'+esc(x.gestion)+(x.perdido?'':'<div class="rs">'+(x.respondio?'Respondió':'Sin respuesta')+'</div>')+(det.length?'<div class="dd">'+det.join('<br>')+'</div>':'')+'</td><td><span class="et'+(x.perdido?' pe':'')+'">'+esc(x.etapa)+'</span></td></tr>';
   }
-  function grupo(arr,titulo,sub){
+  function grupo(arr,titulo,ico){
     if(!arr.length)return '';
-    var h='<h2>'+pdfIc('📋')+esc(titulo)+' <small>'+arr.length+' leads · '+esc(sub)+'</small></h2><table class="dt"><thead><tr><th>Lead · fecha de ingreso · canal</th><th>Gestión del día</th><th style="width:78px">Estatus</th></tr></thead><tbody>',cur=null;
+    var h='<h2>'+pdfIc(ico)+esc(titulo)+' <small>'+arr.length+' lead'+(arr.length===1?'':'s')+' · '+esc(rango(arr))+', agrupados por fecha de ingreso</small></h2><table class="dt"><thead><tr><th>Lead · fecha de ingreso · canal</th><th>Gestión del día</th><th style="width:78px">Estatus</th></tr></thead><tbody>',cur=null;
     arr.forEach(function(x){
       var k=x.f||'';
       if(k!==cur){cur=k;var n=arr.filter(function(y){return (y.f||'')===k}).length;h+='<tr class="gd"><td colspan="3">'+(k?'Leads del '+esc(x.fecha):'Sin fecha de ingreso')+' <span>('+n+')</span></td></tr>'}
@@ -1108,9 +1107,10 @@ function pdfTabla(d){
     });
     return h+'</tbody></table>';
   }
-  var nue=f.filter(function(x){return x.tipo==='Nuevo'}),rea=f.filter(function(x){return x.tipo!=='Nuevo'});
-  return '<div class="rsm">Leads gestionados: <b>'+f.length+'</b> · Nuevos del mes: <b>'+nue.length+'</b> · Reactivación: <b>'+rea.length+'</b>'+(rea.length?' ('+rango(rea)+')':'')+' · Perdidos: <b>'+per+'</b></div>'+
-    grupo(nue,'Detalle · Leads nuevos del mes',rango(nue)+', agrupados por fecha de ingreso')+grupo(rea,'Detalle · Reactivación',rango(rea)+', agrupados por fecha de ingreso');
+  var per=f.filter(function(x){return x.perdido}),res=f.filter(function(x){return !x.perdido&&x.respondio}),sin=f.filter(function(x){return !x.perdido&&!x.respondio});
+  var rea=f.filter(function(x){return x.tipo!=='Nuevo'}).length;
+  return '<div class="rsm">Leads gestionados: <b>'+f.length+'</b> · Negocios perdidos: <b>'+per.length+'</b> · Respondieron: <b>'+res.length+'</b> · Sin respuesta: <b>'+sin.length+'</b> · Reactivación: <b>'+rea+'</b> · Nuevos del mes: <b>'+(f.length-rea)+'</b></div>'+
+    grupo(per,'Negocios perdidos','❌')+grupo(res,'Leads que respondieron','✅')+grupo(sin,'Sin respuesta','📵');
 }
 function reportePdfHtml(texto,titulo,detalle){
   var RED='#E10600',BLK='#111111';
@@ -1121,6 +1121,7 @@ function reportePdfHtml(texto,titulo,detalle){
   L.forEach(function(raw){
     var t=raw.replace(/\s+$/,'');
     var m=/^(\S+)\s+\*([^*]+)\*\s*(.*)$/.exec(t),emo=m&&!/^[A-Za-z0-9¿¡"(\-]/.test(m[1]);
+    if(emo&&/^Acumulado del mes/i.test(m[2])){skip=true;return}
     if(emo){skip=!!(detalle&&SKIP.test(m[2]));if(skip){if(!tabla){tabla=true;h+=pdfTabla(detalle)}return}}
     else if(skip){if(/^\*[^*]+\*$/.test(t.trim())||/^Acumulado|^Total de contactos|^Quedo atento/.test(t)){skip=false}else return}
     if(!t.trim()){h+='<div class="sp"></div>';return}
