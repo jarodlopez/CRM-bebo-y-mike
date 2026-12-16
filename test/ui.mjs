@@ -128,7 +128,13 @@ try {
   const t = await pg.inputValue('#repTxt');
   ok(t.includes('AGENDAMIENTOS DEL DÍA') && t.includes('Hilux') && t.includes('20-12-2026 3:30 PM'), 'cierre de gestión con agendamiento, vehículo y fecha de cita');
   const pdfH = await pg.evaluate((x) => reportePdfHtml(x, 'Reporte'), t);
-  ok(pdfH.includes('BEBO') && pdfH.includes('#E10600') && pdfH.includes('Hilux') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: rojo y negro, sin logo de Kodialabs');
+  ok(/Bebo &amp; Mike/.test(pdfH) && pdfH.includes('logo-bm.png') && pdfH.includes('#E10600') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: logo de Bebo y Mike, rojo y negro, sin Kodialabs');
+  ok(!/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/u.test(pdfH.replace(/<style>[\s\S]*?<\/style>/, '')), 'el PDF no lleva emojis');
+  const det = { day: '2026-12-16', filas: [
+    { f: '2026-11-02', fecha: '02/11/2026', nombre: 'Ana Vieja', tipo: 'Reactivación', gestion: 'Llamada, WhatsApp', respondio: true, etapa: 'Perdido', perdido: true, motivo: 'Compró en otro dealer', comentario: '', proximo: '', proxAccion: '' },
+    { f: '2026-12-15', fecha: '15/12/2026', nombre: 'Luis Nuevo', tipo: 'Nuevo', gestion: 'Buzón de voz', respondio: false, etapa: 'Nuevo', perdido: false, motivo: '', comentario: '', proximo: '17/12/2026', proxAccion: 'Llamar' }] };
+  const pdfD = await pg.evaluate(([x, d]) => reportePdfHtml(x, 'Reporte', d), ['\ud83c\udf19 *CIERRE DE GESTIÓN | JAROD*\n*Bebo & Mike – 16/12/2026*\n\n\u274c *NEGOCIOS PERDIDOS* (1)\n\n- Ana Vieja: texto largo.\n\n\u2705 *LEADS QUE RESPONDIERON* (0)\n\nNinguno hoy.\n\n\ud83d\udcc8 *Resultados*\n- Total: 1', det]);
+  ok(pdfD.indexOf('Ana Vieja') < pdfD.indexOf('Luis Nuevo') && /Compró en otro dealer/.test(pdfD) && /Reactivación/.test(pdfD) && /Negocio perdido/.test(pdfD) && !/texto largo/.test(pdfD) && /Resultados/.test(pdfD), 'PDF con tabla de leads ordenada por fecha, tipo, pérdida y motivo');
   await pg.click('#pullBtn'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('al día')");
   ok((await pg.innerText('#toast')).includes('al día'), 'Traer de Invicta responde: ' + await pg.innerText('#toast'));
   await pg.waitForTimeout(5000);

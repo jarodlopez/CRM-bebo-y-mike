@@ -74,6 +74,15 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
   const r3 = await api.getReport('cierre', undefined, { usuario: 'all' });
   assert.ok(/NEGOCIOS PERDIDOS\* \(1\)/.test(r3) && r3.includes('Perdido Uno') && r3.includes('Comentario: Compró en otro lado') && r3.includes('Negocios perdidos: 1'), r3);
   assert.ok(!/LEADS QUE RESPONDIERON[^]*Perdido Uno[^]*SIN RESPUESTA/.test(r3), 'el perdido no se repite en respondieron');
+  {
+    const det = api.ultimoDetalle, fp = det.filas.find((x) => x.nombre === 'Perdido Uno');
+    assert.ok(det.day === h && fp && fp.perdido && fp.etapa === 'Perdido' && fp.gestion.includes('Contestó') && fp.respondio, JSON.stringify(fp));
+    await api.addNote(pl.id, 'Motivo de pérdida: Precio muy alto');
+    await api.getReport('cierre', undefined, { usuario: 'all' });
+    assert.strictEqual(api.ultimoDetalle.filas.find((x) => x.nombre === 'Perdido Uno').motivo, 'Precio muy alto');
+    const fs = api.ultimoDetalle.filas.map((x) => x.f); assert.deepStrictEqual(fs, fs.slice().sort((x, y) => (x || '9999').localeCompare(y || '9999')));
+    console.log('detalle PDF OK');
+  }
   await api.deleteLeads([pl.id]);
   await api.updateLead(c1.id, { asistencia: 'SI ✅' });
   assert.ok((await api.getReport('cierre', undefined, { usuario: 'all' })).includes('Asistieron: 1'));

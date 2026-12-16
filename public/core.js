@@ -1052,6 +1052,20 @@ export function createApi({ fs, db, getEmail }) {
     }
     out.push('', '📈 *Resultados*', '- Total de citas agendadas: ' + vivo.length, '- Ventas concretadas: ' + Object.keys(ventas).length, '',
       'Total de contactos gestionados: ' + orden.length, '', 'Quedo atento a cualquier comentario. ¡Gracias por el apoyo!');
+    // detalle estructurado para el PDF (los datos ya están en memoria: no genera lecturas)
+    {
+      const MOT = /Motivo de pérdida:\s*([^\n]*)/i;
+      const filas = orden.filter((id) => leadById.get(id)).map((id) => {
+        const l = leadById.get(id), f = fechaToKey(l.fecha) || '', que = quehizo(id);
+        const perdido = perdidosIds().indexOf(id) !== -1, mm = MOT.exec(str(l.historial));
+        const motivo = perdido ? (mm ? mm[1].replace(/[.\s]+$/, '') : '') : '';
+        const com = comentarioDe(id).split(' / ').filter((x) => !/^Motivo de pérdida:/i.test(x)).join(' / ');
+        return { f, fecha: f ? dmy(f) : '', nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : 'Sin llamada ni mensaje',
+          respondio: !!exitoDe(id), etapa: l.etapa, perdido, motivo: perdido ? (motivo || (com ? '' : 'No registrado')) : '', comentario: com,
+          proximo: l.proximo ? dmy(l.proximo) : '', proxAccion: str(l.proxAccion) };
+      }).sort((x, y) => (x.f || '9999').localeCompare(y.f || '9999') || x.nombre.localeCompare(y.nombre));
+      api.ultimoDetalle = { day, filas };
+    }
     return out.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
