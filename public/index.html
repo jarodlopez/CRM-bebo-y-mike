@@ -1115,15 +1115,17 @@ function pdfTabla(d){
 function reportePdfHtml(texto,titulo,detalle){
   var RED='#E10600',BLK='#111111';
   function inl(t){return esc(t).replace(/\*([^*]+)\*/g,'<b>$1</b>')}
-  var L=sinEmoji0(texto).split('\n'),h='',main='',sub='',first=true,skip=false,tabla=false;
+  var L=sinEmoji0(texto).split('\n'),h='',main='',sub='',first=true,skip=false,tabla=false,acum=null;
+  function acumBox(){var a=acum;acum=null;return a&&a.length?'<div class="rsm"><b>Acumulado del mes</b> · '+a.map(inl).join(' · ')+'</div>':''}
   function sinEmoji0(t){return String(t||'').replace(/\r/g,'')}
   var SKIP=/^(NEGOCIOS PERDIDOS|LEADS QUE RESPONDIERON|SIN RESPUESTA)/i;
   L.forEach(function(raw){
     var t=raw.replace(/\s+$/,'');
     var m=/^(\S+)\s+\*([^*]+)\*\s*(.*)$/.exec(t),emo=m&&!/^[A-Za-z0-9¿¡"(\-]/.test(m[1]);
-    if(emo&&/^Acumulado del mes/i.test(m[2])){skip=true;return}
+    if(emo&&/^Acumulado del mes/i.test(m[2])){skip=true;acum=[];return}
+    if(emo&&acum){h+=acumBox();}
     if(emo){skip=!!(detalle&&SKIP.test(m[2]));if(skip){if(!tabla){tabla=true;h+=pdfTabla(detalle)}return}}
-    else if(skip){if(/^\*[^*]+\*$/.test(t.trim())||/^Acumulado|^Total de contactos|^Quedo atento/.test(t)){skip=false}else return}
+    else if(skip){if(/^\*[^*]+\*$/.test(t.trim())||/^Acumulado|^Total de contactos|^Quedo atento/.test(t)){skip=false}else{if(acum&&/^\s*-\s/.test(t))acum.push(sinEmoji(t.replace(/^\s*-\s/,'')).trim());return}}
     if(!t.trim()){h+='<div class="sp"></div>';return}
     if(first){first=false;main=sinEmoji(m?m[2]:t.replace(/\*/g,'')).trim();return}
     if(!sub&&/^\*[^*]+\*$/.test(t)){sub=t.replace(/\*/g,'');return}
@@ -1133,6 +1135,7 @@ function reportePdfHtml(texto,titulo,detalle){
     if(/^\s*-\s/.test(t)){h+='<div class="li">'+inl(t.replace(/^\s*-\s/,''))+'</div>';return}
     h+='<div class="ln" style="padding-left:'+(Math.min(8,(/^\s*/.exec(t)[0].length))*5)+'px">'+inl(t.trim())+'</div>';
   });
+  if(acum)h+=acumBox();
   var logo=location.origin+'/logo-bm.png';
   return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>'+
    '@page{size:A4;margin:14mm 14mm 16mm}*{box-sizing:border-box}body{margin:0;font:12.5px/1.5 Arial,Helvetica,sans-serif;color:'+BLK+';-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
