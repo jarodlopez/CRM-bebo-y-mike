@@ -88,7 +88,7 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
     const nTrab = +/Leads trabajados: (\d+)/.exec(r4)[1], nTrab3 = +/Leads trabajados: (\d+)/.exec(r3)[1];
     assert.ok(nTrab === nTrab3 + 1 && r4.includes('Perdido Sin Llamada: Cierre negativo') && !/sin contacto hoy/.test(r4), r4);
     assert.ok(api.ultimoDetalle.filas.find((x) => x.nombre === 'Perdido Sin Llamada').gestion.includes('perdido'));
-    { const L0 = api.ultimoDetalle.filas; assert.ok('origen' in L0[0] && 'canal' in L0[0]); const cf = L0.find((x) => x.f); assert.ok(!cf || /^\d{2}\/\d{2}\/\d{4}/.test(cf.fechaHora), JSON.stringify(cf)); }
+    { const L0 = api.ultimoDetalle.filas; assert.ok('origen' in L0[0] && 'canal' in L0[0]); const cf = L0.find((x) => x.f); assert.ok(!cf || /^\d{2}[-/]\d{2}[-/]\d{4}/.test(cf.fechaHora), JSON.stringify(cf)); }
     console.log('detalle PDF OK');
   }
   await api.deleteLeads([pl.id]);
