@@ -78,6 +78,7 @@ try {
   await pg.click('#cqStop').catch(() => {}); await pg.click('#cqExit'); await pg.evaluate(() => { S.cq = null; renderCola(); }); await pg.waitForSelector('.qr');
   await pg.locator('.qr').first().click(); await pg.waitForSelector('#att');
   ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Hoy toca:'), 'contacto hoy: 0 intentos y muestra solo lo que toca hoy');
+  await pg.click('[data-copy="tplTxt"]'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('Mensaje copiado')", null, { timeout: 4000 }); ok(true, 'botón «Copiar mensaje» de la ficha del lead');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
   ok(/^Hola \w+, ¿cómo estás\? Espero que estés bien\. Soy Jarod de Bebo & Mike Mitsubishi\. Te escribo/.test(wa) && !/Stars|\(/.test(wa) && /otro horario/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
   const area = await pg.inputValue('#tplTxt');

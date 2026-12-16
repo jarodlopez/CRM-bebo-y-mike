@@ -482,6 +482,7 @@ function openLead(id){
   '</div>'+
   '<div class="acts">'+
     (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a><a class="btn" href="tel:+'+ph+'">'+svgi('phone')+'Llamar</a>':'')+
+    '<button class="btn" data-copy="tplTxt">'+svgi('wa')+'Copiar mensaje</button>'+
     (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">'+svgi('mail')+'Correo</a>':'')+
     '</div>'+
   '<div class="acts dec"><button class="btn ok" data-ag="Confirmación de cita">'+svgi('check')+'Se agendó</button><button class="btn bad" data-ag="Perdido">'+svgi('no')+'No agendó</button></div>'+
@@ -511,7 +512,7 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
-  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp'+(l.etapa==='Nuevo'?(esDia3(l.id)?' · seguimiento del día 3 (el que toca hoy)':' · primer contacto'):'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
+  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp'+(l.etapa==='Nuevo'?(esDia3(l.id)?' · seguimiento del día 3 (el que toca hoy)':' · primer contacto'):'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
   pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
@@ -534,6 +535,10 @@ $('dBody').addEventListener('click',function(e){
     (motivo?run('addNote',cid,'Motivo de pérdida: '+motivo).then(replaceLead):Promise.resolve()).then(function(){return saveLead(cid,{etapa:etapa},true)}).then(function(){if(etapa==='Confirmación de cita')toast('Agendado: completa vehículo de interés y fecha de la cita');else cqDone(cid)});
     return;
   }
+});
+$('dBody').addEventListener('click',function(e){
+  var cb=e.target.closest('[data-copy]');
+  if(cb){var ta=$(cb.dataset.copy),l=byId(S.cur);copyTxt(ta?ta.value:(l?waTexto(waActual(l),l):''),cb.dataset.copy==='callTxt'?'Guion copiado':'Mensaje copiado');return}
 });
 $('dBody').addEventListener('click',function(e){
   e={target:e.target.closest('button')||e.target};
