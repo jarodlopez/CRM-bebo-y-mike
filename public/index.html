@@ -465,6 +465,7 @@ function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
   return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike Mitsubishi').replace(/\{cliente\}/g,'Bebo & Mike Mitsubishi').replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
 function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
   if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');return v.split('Bebo & Mike Mitsubishi').join('{cliente}').split('Bebo & Mike').join('{cliente}')}
+function cpb(v,m){return v?' <button type="button" class="cp" data-cpv="'+esc(v)+'" data-cpm="'+m+'">copiar</button>':''}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
@@ -477,7 +478,8 @@ function openLead(id){
   function F(lbl,inner,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><label>'+lbl+'</label>'+inner+'</div>'}
   $('dBody').innerHTML=
   '<div class="hl">'+
-    '<div><small>Teléfono</small><b>'+esc(phone(l)||'—')+'</b></div><div><small>Correo</small><b>'+esc(l.correo||'—')+'</b></div>'+
+    '<div style="grid-column:1/-1"><small>Nombre'+cpb(l.nombre,'Nombre copiado')+'</small><b>'+esc(l.nombre||'—')+'</b></div>'+
+    '<div><small>Teléfono'+cpb(phone(l),'Teléfono copiado')+'</small><b>'+esc(phone(l)||'—')+'</b></div><div><small>Correo'+cpb(l.correo,'Correo copiado')+'</small><b>'+esc(l.correo||'—')+'</b></div>'+
     '<div><small>Propietario</small><b>'+esc(owner(l))+'</b></div><div><small>Último contacto</small><b>'+esc(l.ultimoContacto||'—')+'</b></div>'+
   '</div>'+
   '<div class="acts">'+
@@ -537,6 +539,8 @@ $('dBody').addEventListener('click',function(e){
   }
 });
 $('dBody').addEventListener('click',function(e){
+  var cv=e.target.closest('[data-cpv]');
+  if(cv){copyTxt(cv.dataset.cpv,cv.dataset.cpm);return}
   var cb=e.target.closest('[data-copy]');
   if(cb){var ta=$(cb.dataset.copy),l=byId(S.cur);copyTxt(ta?ta.value:(l?waTexto(waActual(l),l):''),cb.dataset.copy==='callTxt'?'Guion copiado':'Mensaje copiado');return}
 });

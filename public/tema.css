@@ -378,3 +378,5 @@ body.pub .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);b
 
 .ctl-sec{margin:20px 0 10px;font:600 12px/1 var(--sans,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .metas-d{margin-top:14px}.metas-d summary{cursor:pointer;color:var(--mut);font-size:13px}.metas-d .metas{margin-top:8px}
+
+.hl .cp{border:0;background:none;color:var(--mut);font:600 11px var(--sans,inherit);text-transform:none;letter-spacing:0;margin-left:8px;cursor:pointer;text-decoration:underline;padding:0}.hl .cp:hover{color:#111}
