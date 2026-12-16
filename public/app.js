@@ -32,9 +32,9 @@ window.kbSave = (k) => setDoc(doc(db, 'kb', 'guia'), { json: JSON.stringify(k), 
 const LEAD_FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre'];
-window.bandejaLoad = async () => {
-  const [b, l] = await Promise.all([getDocs(collection(db, 'bandeja')), getDocs(collection(db, 'leads'))]);
-  const ids = new Set(l.docs.map((d) => d.id));
+window.bandejaLoad = async (idsConocidos) => { // idsConocidos: ids de leads ya cargados (evita leer de nuevo toda la colección)
+  const [b, l] = await Promise.all([getDocs(collection(db, 'bandeja')), idsConocidos ? null : getDocs(collection(db, 'leads'))]);
+  const ids = idsConocidos ? new Set(idsConocidos) : new Set(l.docs.map((d) => d.id));
   return b.docs.map((d) => ({ ...d.data(), id: d.id, cargado: ids.has(d.id) }));
 };
 const hoyKey = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };

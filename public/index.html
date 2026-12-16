@@ -186,7 +186,7 @@ function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+
 function badgeReact(){var n=S.leads.filter(function(l){return l.etapa==='Reactivación'}).length,sp=document.querySelector('nav [data-v=react] span');if(sp)sp.textContent='Reactivación'+(n?' ('+n+')':'')}
 function badgeBandeja(){
   if(!window.bandejaLoad)return;
-  window.bandejaLoad().then(function(b){
+  window.bandejaLoad(S.leads.map(function(l){return l.id})).then(function(b){
     var n=b.filter(function(x){return !x.cargado}).length,btn=document.querySelector('nav [data-v=bandeja] span');
     if(btn)btn.textContent='Bandeja'+(n?' ('+n+' nuevos)':'');
   }).catch(function(){});

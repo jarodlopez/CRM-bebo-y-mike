@@ -278,6 +278,7 @@ export function createApi({ fs, db, getEmail }) {
 
   const api = {
     async getBootstrap() {
+      pasados.clear();
       await loadLeads();
       const movidos = await barridoReactivacion();
       return {
@@ -689,7 +690,7 @@ export function createApi({ fs, db, getEmail }) {
       await ensureLeads(); // la caché se mantiene al día con cada cambio; recargar todo en cada consulta hacía lenta la vista
       const hoy = dayKey(new Date());
       desde = desde || hoy.substring(0, 8) + '01'; hasta = hasta || hoy;
-      const logs = await logsBetween(desde, hasta);
+      const logs = opts && opts.logs ? opts.logs.filter((x) => x.day >= desde && x.day <= hasta) : await logsBetween(desde, hasta); // opts.logs: bitácora ya leída (publicar los 4 periodos con una sola lectura)
       const leadsAll = Array.from(cache.values());
       // «Recibido» = el día en que el lead entró al CRM (se lo entregaron al equipo), aunque se haya creado semanas antes; sin ese dato se usa la fecha de creación
       const entrada = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
@@ -757,7 +758,8 @@ export function createApi({ fs, db, getEmail }) {
       const token = await tokenVista(true), hoy = dayKey(new Date());
       const rangos = { hoy: hoy, '7': addDays(hoy, -6), '30': addDays(hoy, -29), mes: hoy.substring(0, 8) + '01' };
       const periodos = {};
-      for (const k of Object.keys(rangos)) periodos[k] = await api.getResumenCliente(rangos[k], hoy, { publico: true });
+      const logs = await logsBetween(Object.keys(rangos).map((k) => rangos[k]).sort()[0], hoy);
+      for (const k of Object.keys(rangos)) periodos[k] = await api.getResumenCliente(rangos[k], hoy, { publico: true, logs });
       // lista de solo lectura para la dueña: nombre, teléfono, canal y estatus (sin correo ni historial), lo más reciente primero
       const ent = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
       // historial de notas y gestiones (lo más reciente primero, máx. 10 líneas de 200 caracteres por lead)
@@ -829,9 +831,26 @@ export function createApi({ fs, db, getEmail }) {
     return { mes, dias, agendDia };
   }
 
-  async function logsBetween(from, to) {
+  // La bitácora de días ya cerrados no cambia (cada acción se registra con el día en que ocurre): se lee una vez y se reutiliza.
+  // Solo se consulta en vivo desde «hoy». «Recargar» (getBootstrap) y los 10 minutos vacían esta memoria.
+  const pasados = new Map();
+  let pasadosTs = 0;
+  async function leerLogs(from, to) {
     const snap = await getDocs(query(logCol(), where('day', '>=', from), where('day', '<=', to)));
-    return snap.docs.map((d) => d.data()).sort((a, b) => a.ts - b.ts);
+    return snap.docs.map((d) => d.data());
+  }
+  async function logsBetween(from, to) {
+    const hoy = dayKey(new Date());
+    if (Date.now() - pasadosTs > 600000) { pasados.clear(); pasadosTs = Date.now(); }
+    let docs;
+    if (from >= hoy) docs = await leerLogs(from, to);
+    else {
+      const ayer = addDays(hoy, -1), corte = to < ayer ? to : ayer, k = from + '|' + corte;
+      if (!pasados.has(k)) { if (pasados.size > 30) pasados.clear(); pasados.set(k, leerLogs(from, corte).catch((e) => { pasados.delete(k); throw e; })); }
+      docs = await pasados.get(k);
+      if (to >= hoy) docs = docs.concat(await leerLogs(hoy, to));
+    }
+    return docs.slice().sort((a, b) => a.ts - b.ts);
   }
 
   const newAgg = () => ({ intentos: 0, llamadas: 0, whatsapp: 0, emails: 0, leads: {}, contactados: {}, agend: 0 });
@@ -900,7 +919,8 @@ export function createApi({ fs, db, getEmail }) {
     const esNuevoMes = (id) => { const l = leadById.get(id), f = l && fechaToKey(l.fecha); return !f || f.substring(0, 7) === day.substring(0, 7); };
 
     // negocios perdidos del día: se marcaron Perdido hoy o se contactaron hoy y están en Perdido
-    const perdidosIds = () => orden.filter((id) => (perdidosDia[id] || (contactados[id] && etapaDe(id) === 'Perdido')) && etapaDe(id) === 'Perdido');
+    const perdidosLista = () => orden.filter((id) => (perdidosDia[id] || (contactados[id] && etapaDe(id) === 'Perdido')) && etapaDe(id) === 'Perdido');
+    const perdidosMemo = perdidosLista(), perdidosIds = () => perdidosMemo; // no cambia durante el reporte
     const out = ['🌙 *CIERRE DE GESTIÓN | ' + asesor.toUpperCase() + '*', '*' + cliente + ' – ' + dmy(day) + '*', '',
       'Buenas tardes, equipo. Comparto el resumen de la gestión realizada durante el día:', '',
       '📊 *Gestión del día*',
