@@ -32,7 +32,6 @@
     <div class="grp">
       <button data-v="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Inicio</span></button>
       <button data-v="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Resumen</span></button>
-      <button data-v="pipe"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>Pipeline</span></button>
       <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
       <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
       <button data-v="react"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span></button>
@@ -69,10 +68,6 @@
   <section id="v-home" class="hide"><div id="homeBody"></div></section>
   <section id="v-dash" class="hide"><div class="filters" id="dashFilters"></div><div id="dashBody"></div></section>
 
-  <section id="v-pipe" class="hide">
-    <div class="filters" id="pipeFilters"></div>
-    <div class="kanban" id="kanban"></div>
-  </section>
 
   <section id="v-cola" class="hide"><div class="filters" id="colaFilters"></div><div id="colaBody"></div></section>
 
@@ -111,6 +106,7 @@
   </section>
 
   <section id="v-list" class="hide">
+    <div class="vmode" id="vmode"><button type="button" data-lm="tabla"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Tabla</button><button type="button" data-lm="pipe"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg>Pipeline de trabajo</button></div>
     <div class="filters" id="listFilters"></div>
     <div class="bulk" id="bulk">
       <b id="bulkN">0</b> seleccionados
@@ -118,11 +114,13 @@
       <select id="bulkStage"><option value="">Mover a etapa…</option></select>
       <select id="bulkAct"><option value="">Registrar gestión…</option></select>
       <button class="btn s" id="bulkApply">Aplicar</button>
+      <button class="btn s p" id="bulkEdit">Edición masiva…</button>
       <button class="btn s" id="bulkClear">Limpiar</button>
       <button class="btn s bad" id="bulkDel">Eliminar</button>
     </div>
-    <div class="tw"><table id="tbl"></table></div>
-    <div class="pager" id="pager"></div>
+    <div id="wTabla"><div class="tw"><table id="tbl"></table></div>
+    <div class="pager" id="pager"></div></div>
+    <div id="wPipe" class="hide"><div class="kanban" id="kanban"></div></div>
   </section>
 </main>
 </div>
@@ -139,11 +137,18 @@
   <textarea id="pasteData" rows="12" placeholder="Fecha de creación&#9;Nombre&#9;Correo electrónico&#9;…"></textarea>
   <div class="mact"><span class="user" id="pasteInfo"></span><div class="sp"></div><button class="btn" id="pasteCancel" type="button">Cancelar</button><button class="btn p" id="pasteOk" type="button">Cargar leads</button></div>
 </div></div>
+<div class="modal hide" id="beModal"><div class="mbox" style="width:min(600px,100%)">
+  <h3>Edición masiva</h3>
+  <p class="user" id="beInfo"></p>
+  <div class="be-grid" id="beGrid"></div>
+  <div class="mact"><span class="user" id="beSum"></span><div class="sp"></div><button class="btn" id="beCancel" type="button">Cancelar</button><button class="btn p" id="beOk" type="button">Aplicar cambios</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
 var S = {leads:[], stages:[], owners:[], priorities:[], presets:{}, view:'home', sel:{}, page:0, perPage:50,
   sort:{k:'fecha', d:-1}, fl:{q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',from:'',to:''}, cur:null};
+S.lmode=null;
 var $ = function(id){return document.getElementById(id)};
 var esc = function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 
@@ -175,7 +180,7 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 var LOADED=0,DIA='';
 function load(){
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
-  ['home','guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['home','guia','bandeja','dash','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
@@ -234,8 +239,7 @@ function sel(k,label,arr){
   return '<select data-f="'+k+'"><option value="">'+label+': todos</option>'+arr.map(function(v){return '<option'+(S.fl[k]===v?' selected':'')+'>'+esc(v)+'</option>'}).join('')+'</select>';
 }
 function buildFilters(){
-  $('listFilters').innerHTML=filtersHtml('list',true);
-  $('pipeFilters').innerHTML=filtersHtml('pipe',false);
+  $('listFilters').innerHTML=filtersHtml('list',S.lmode!=='pipe');
   $('dashFilters').innerHTML=dateHtml()+'<button class="btn s" data-clear>Limpiar</button>';
   ['bulkOwner','bulkStage','bulkAct'].forEach(function(id){var s=$(id);s.length=1});
   QUICK.forEach(function(q,i){$('bulkAct').add(new Option(q[2],String(i)))});
@@ -244,7 +248,7 @@ function buildFilters(){
 }
 document.addEventListener('input',function(e){var f=e.target.dataset&&e.target.dataset.f;if(!f)return;S.fl[f]=e.target.value;S.page=0;
   if(f==='q'){clearTimeout(window._q);window._q=setTimeout(render,200)}else{buildFiltersKeep();render()}});
-function buildFiltersKeep(){$('listFilters').innerHTML=filtersHtml('list',true);$('pipeFilters').innerHTML=filtersHtml('pipe',false);$('dashFilters').innerHTML=dateHtml()+'<button class="btn s" data-clear>Limpiar</button>'}
+function buildFiltersKeep(){$('listFilters').innerHTML=filtersHtml('list',S.lmode!=='pipe');$('dashFilters').innerHTML=dateHtml()+'<button class="btn s" data-clear>Limpiar</button>'}
 document.addEventListener('click',function(e){if(e.target.dataset&&e.target.dataset.clear!==undefined){S.fl={q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',tipo:'',from:'',to:''};S.page=0;buildFilters();render()}});
 
 // «nuevo» = registrado este mes; antes de este mes se trabaja como Reactivación (igual que en la hoja y en la cola)
@@ -268,9 +272,10 @@ function filtered(ignoreStage){
 
 // ---------- vistas ----------
 function render(){
-  ['home','guia','bandeja','dash','pipe','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  if(S.view==='pipe'){S.view='list';S.lmode='pipe'}
+  ['home','guia','bandeja','dash','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
-  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='pipe')renderPipe();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderList();
+  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
 }
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
 
@@ -309,6 +314,18 @@ function dueList(){
   return r.map(function(l){return '<div class="bar" style="cursor:pointer" onclick="openLead(\''+l.id+'\')"><span class="l" style="width:auto;flex:1"><b>'+esc(l.nombre)+'</b></span><span class="n" style="width:auto;color:var(--bad)">'+esc(l.proximo)+'</span></div>'}).join('');
 }
 
+function renderLeads(){
+  if(!S.lmode)S.lmode=lsGet('lead_mode')==='pipe'?'pipe':'tabla';
+  var pipe=S.lmode==='pipe';
+  $('wTabla').classList.toggle('hide',pipe);$('wPipe').classList.toggle('hide',!pipe);
+  var bs=document.querySelectorAll('#vmode [data-lm]');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].dataset.lm===S.lmode);
+  if(pipe)renderPipe();else renderList();
+}
+$('vmode').addEventListener('click',function(e){
+  var b=e.target.closest('[data-lm]');if(!b||b.dataset.lm===S.lmode)return;
+  S.lmode=b.dataset.lm;lsSet('lead_mode',S.lmode);if(S.lmode==='pipe')S.fl.etapa='';
+  buildFiltersKeep();renderLeads();
+});
 function renderPipe(){
   var rows=filtered(true),by={};
   S.stages.forEach(function(s){by[s]=[]});
@@ -316,11 +333,12 @@ function renderPipe(){
   var t=today();
   $('kanban').innerHTML=S.stages.filter(function(s){return s!==REACT}).map(function(s){
     var arr=by[s].sort(function(a,b){return b._t-a._t}),show=arr.slice(0,40);
-    return '<div class="col" data-stage="'+esc(s)+'"><h4><span>'+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
-      show.map(function(l){return '<div class="k" draggable="true" data-id="'+l.id+'"><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+
+    return '<div class="col" data-stage="'+esc(s)+'"><h4><span><input type="checkbox" class="kcol" title="Seleccionar toda la columna"'+(arr.length&&arr.every(function(x){return S.sel[x.id]})?' checked':'')+'> '+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
+      show.map(function(l){return '<div class="k'+(S.sel[l.id]?' sel':'')+'" draggable="true" data-id="'+l.id+'"><input type="checkbox" class="kcb"'+(S.sel[l.id]?' checked':'')+'><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+
         (l.proximo?'<div class="'+(l.proximo<=t?'due':'user')+'">Seguimiento: '+esc(l.proximo)+'</div>':'')+'</div>'}).join('')+
-      (arr.length>40?'<div class="user" style="text-align:center">+'+(arr.length-40)+' más (usa filtros o la vista Leads)</div>':'')+'</div>';
+      (arr.length>40?'<div class="user" style="text-align:center">+'+(arr.length-40)+' más (usa filtros o la vista Tabla)</div>':'')+'</div>';
   }).join('');
+  updBulk();
 }
 var dragId=null;
 $('kanban').addEventListener('dragstart',function(e){var k=e.target.closest('.k');if(k){dragId=k.dataset.id;e.dataTransfer.setData('text/plain',dragId)}});
@@ -331,7 +349,11 @@ $('kanban').addEventListener('drop',function(e){
   if(!c||!dragId)return;var l=byId(dragId);if(!l||l.etapa===c.dataset.stage)return;
   saveLead(l.id,{etapa:c.dataset.stage});dragId=null;
 });
-$('kanban').addEventListener('click',function(e){var k=e.target.closest('.k');if(k)openLead(k.dataset.id)});
+$('kanban').addEventListener('click',function(e){
+  var t=e.target;
+  if(t.classList.contains('kcol')){var st=t.closest('.col').dataset.stage;S.leads.forEach(function(l){});filtered(true).forEach(function(l){if(l.etapa===st){if(t.checked)S.sel[l.id]=1;else delete S.sel[l.id]}});renderPipe();return}
+  if(t.classList.contains('kcb')){var kk=t.closest('.k'),id=kk.dataset.id;if(t.checked)S.sel[id]=1;else delete S.sel[id];kk.classList.toggle('sel',t.checked);updBulk();return}
+  var k=t.closest('.k');if(k)openLead(k.dataset.id)});
 
 var COLS=[['nombre','Nombre'],['fecha','Creado'],['cargado','Cargado'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['vehiculo','Vehículo'],['asistencia','Asistencia'],['cierre','Cierre - Pago'],['proximo','Seguimiento']];
 function renderList(){
@@ -357,7 +379,7 @@ $('tbl').addEventListener('click',function(e){
 });
 $('pager').addEventListener('click',function(e){if(e.target.id==='pp'){S.page--;renderList()}if(e.target.id==='pn'){S.page++;renderList()}});
 function updBulk(){var n=Object.keys(S.sel).length;$('bulk').classList.toggle('on',n>0);$('bulkN').textContent=n}
-$('bulkClear').onclick=function(){S.sel={};renderList()};
+$('bulkClear').onclick=function(){S.sel={};renderLeads()};
 function eliminar(ids,etq){
   if(!ids.length)return Promise.resolve();
   if(!confirm('¿Eliminar '+etq+'?\nEsta acción no se puede deshacer. En la hoja de Invicta se vacía su fila.'))return Promise.resolve();
@@ -387,8 +409,47 @@ $('bulkApply').onclick=function(){
     });
   }).then(function(){
     S.sel={};$('bulkOwner').value='';$('bulkStage').value='';$('bulkAct').value='';
-    toast(ids.length+' leads actualizados');b.disabled=false;b.textContent='Aplicar';renderList();
+    toast(ids.length+' leads actualizados');b.disabled=false;b.textContent='Aplicar';renderLeads();
   }).catch(function(){b.disabled=false;b.textContent='Aplicar'});
+};
+
+// ---------- edición masiva (todos los campos de selección) ----------
+function beCampos(){
+  var yn=[['','No'],['Sí','Sí']];
+  function pares(a){return (a||[]).map(function(x){return [x,x]})}
+  return [['etapa','Etapa',pares(S.stages),false],['propietario','Propietario',[['Unassigned','Sin asignar']].concat(pares(S.owners.filter(function(o){return o!=='Unassigned'&&o!=='Sin asignar'}))),false],
+    ['prioridad','Prioridad',pares(S.priorities),true],['canal','Canal',pares(S.op.canal),true],['formulario','Fuente',pares(S.op.fuente),true],
+    ['asistencia','Asistencia',pares(S.op.asistencia),true],['cierre','Cierre - Pago',pares(S.op.cierre),true],['reactivado','¿Lead reactivado?',yn,false]];
+}
+function bePatch(){
+  var patch={},sel=document.querySelectorAll('#beGrid select');
+  for(var i=0;i<sel.length;i++){var v=sel[i].value;if(v==='')continue;patch[sel[i].dataset.k]=(v==='__vacio'?'':v==='__no'?'':v)}
+  return patch;
+}
+function beSum(){
+  var n=Object.keys(S.sel).length,c=Object.keys(bePatch()).length;
+  $('beSum').textContent=c?c+' campo'+(c===1?'':'s')+' · '+n+' leads':'Elige al menos un campo';
+}
+$('bulkEdit').onclick=function(){
+  var n=Object.keys(S.sel).length;if(!n){toast('Selecciona leads primero');return}
+  $('beInfo').textContent='Se aplicará a los '+n+' leads seleccionados. Deja «No cambiar» en lo que no quieras tocar.';
+  $('beGrid').innerHTML=beCampos().map(function(c){
+    var o='<option value="">— No cambiar —</option>'+c[2].map(function(x){return '<option value="'+esc(x[0]===''?'__no':x[0])+'">'+esc(noEmo(x[1]))+'</option>'}).join('')+(c[3]?'<option value="__vacio">(Vaciar este campo)</option>':'');
+    return '<label class="be-f"><span>'+esc(c[1])+'</span><select data-k="'+c[0]+'">'+o+'</select></label>'}).join('');
+  beSum();$('beModal').classList.remove('hide');
+};
+$('beGrid').addEventListener('change',beSum);
+$('beCancel').onclick=function(){$('beModal').classList.add('hide')};
+$('beOk').onclick=function(){
+  var ids=Object.keys(S.sel),patch=bePatch(),ks=Object.keys(patch);
+  if(!ids.length||!ks.length){toast('Elige al menos un campo a cambiar');return}
+  var etq={etapa:'Etapa',propietario:'Propietario',prioridad:'Prioridad',canal:'Canal',formulario:'Fuente',asistencia:'Asistencia',cierre:'Cierre - Pago',reactivado:'¿Reactivado?'};
+  if(!confirm('Vas a cambiar en '+ids.length+' leads:\n'+ks.map(function(k){return '• '+etq[k]+' → '+(patch[k]===''?'(vacío)':noEmo(patch[k]))}).join('\n')+'\n\n¿Aplicar?'))return;
+  var b=$('beOk');b.disabled=true;b.textContent='Aplicando…';
+  run('bulkUpdate',ids,patch).then(function(){
+    ids.forEach(function(id){var l=byId(id);if(l)ks.forEach(function(k){l[k]=patch[k]})});
+    S.sel={};S.ctlT=0;$('beModal').classList.add('hide');toast(ids.length+' leads actualizados');buildFilters();render();
+  }).catch(function(){}).then(function(){b.disabled=false;b.textContent='Aplicar cambios'});
 };
 
 // ---------- detalle ----------
@@ -609,7 +670,7 @@ $('dBody').addEventListener('click',function(e){
 function refreshView(){render()}
 function saveLead(id,patch,keepOpen){
   var l=byId(id),prev={};Object.keys(patch).forEach(function(k){prev[k]=l[k];l[k]=patch[k]});
-  if(S.view==='pipe')renderPipe();
+  if(S.view==='list'&&S.lmode==='pipe')renderPipe();
   return run('updateLead',id,patch).then(function(n){replaceLead(n);toast('Guardado');if(keepOpen)openLead(id);render()})
     .catch(function(){Object.keys(prev).forEach(function(k){l[k]=prev[k]});render()});
 }
@@ -1166,7 +1227,7 @@ $('pasteOk').onclick=function(){
   var b=$('pasteOk');b.disabled=true;b.textContent='Cargando…';
   importar(t).then(function(){$('pasteModal').classList.add('hide')}).catch(function(e){alert('No se pudo cargar: '+(e&&e.message||e))}).then(function(){b.disabled=false;b.textContent='Cargar leads'});
 };
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){$('pasteModal').classList.add('hide');$('dClose').click()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');$('dClose').click()}});
 </script>
 <script src="vista.js"></script>
 <script src="kb.js"></script>

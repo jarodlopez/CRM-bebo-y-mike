@@ -406,3 +406,12 @@ body.pub .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);b
 .tk-i.venc .tk-d{color:#c0392b;font-weight:600}.tk-i.done{opacity:.55}.tk-i.done .tk-n,.tk-i.done .tk-t{text-decoration:line-through}
 .tk-x{border:0;background:none;font-size:18px;line-height:1;color:var(--dim);cursor:pointer}.tk-x:hover{color:#c0392b}
 .tk-f.hide{display:none}
+
+/* leads: tabla / pipeline y edición masiva */
+.vmode{display:inline-flex;background:#eef0f3;border-radius:10px;padding:3px;gap:2px;margin-bottom:12px}
+.vmode button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:7px 14px;border-radius:8px;font:600 13px var(--sans,inherit);color:var(--mut);cursor:pointer}
+.vmode button .ic{width:15px;height:15px}.vmode button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.k{position:relative}.k .kcb{position:absolute;top:10px;right:10px;margin:0}.k.sel{border-color:var(--brand,#c7fd1c);box-shadow:0 0 0 2px rgba(199,253,28,.45)}.k b{padding-right:22px}
+.col h4 .kcol{margin:0 4px 0 0;vertical-align:-2px}
+.be-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}.be-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}.be-f span{font-weight:600}
+@media(max-width:560px){.be-grid{grid-template-columns:1fr}}
