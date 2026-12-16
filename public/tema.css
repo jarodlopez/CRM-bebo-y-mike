@@ -395,3 +395,14 @@ body.pub .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);b
 .hm-ag{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line2,#eef0f3);cursor:pointer}.hm-ag:first-of-type{border-top:0}.hm-ag b{font-size:12px;min-width:62px}.hm-ag span{font-size:13px;font-weight:600;display:block}.hm-ag small{display:block;color:var(--dim);font-size:11.5px}
 .hm-dot{width:8px;height:8px;border-radius:50%;background:#f5b942;margin-top:6px;flex:none}.hm-dot.r{background:#ff6b6b}
 @media(max-width:1000px){.hm-grid{grid-template-columns:1fr}.hm-board{grid-template-columns:1fr}}
+
+/* tareas del lead */
+.tk{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;margin-bottom:12px}
+.tk-h{display:flex;justify-content:space-between;align-items:center}.tk-h b{font-size:13px}
+.tk-f{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}.tk-f input[id=tkNota]{flex:1;min-width:140px}.tk-f select,.tk-f input{height:34px}
+.tk-e{margin-top:6px;font-size:12px}
+.tk-i{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line2,#eef0f3);font-size:12.5px;flex-wrap:wrap}.tk-i:first-of-type{margin-top:8px}
+.tk-t{display:inline-flex;align-items:center;gap:5px;font-weight:600}.tk-t .ic{width:14px;height:14px}.tk-d{color:var(--mut)}.tk-n{flex:1;min-width:80px;color:var(--text,#111)}
+.tk-i.venc .tk-d{color:#c0392b;font-weight:600}.tk-i.done{opacity:.55}.tk-i.done .tk-n,.tk-i.done .tk-t{text-decoration:line-through}
+.tk-x{border:0;background:none;font-size:18px;line-height:1;color:var(--dim);cursor:pointer}.tk-x:hover{color:#c0392b}
+.tk-f.hide{display:none}

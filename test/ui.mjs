@@ -82,6 +82,8 @@ try {
   ok((await pg.innerText('#att .att-n')).includes('0 intentos') && (await pg.innerText('#att')).includes('Hoy toca:'), 'contacto hoy: 0 intentos y muestra solo lo que toca hoy');
   await pg.click('[data-copy="tplTxt"]'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('Mensaje copiado')", null, { timeout: 4000 }); ok(true, 'botón «Copiar mensaje» de la ficha del lead');
   await pg.click('[data-cpv][data-cpm="Correo copiado"]'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('Correo copiado')", null, { timeout: 4000 }); ok(!!(await pg.$('[data-cpm="Nombre copiado"]')) && !!(await pg.$('[data-cpm="Teléfono copiado"]')), 'copiar nombre, teléfono y correo del lead');
+  await pg.click('#tkAdd'); await pg.fill('#tkNota', 'mandar fotos'); await pg.selectOption('#tkTipo', 'WhatsApp'); await pg.click('#tkSave'); await pg.waitForSelector('.tk-i'); ok((await pg.innerText('#tkBox')).includes('mandar fotos') && (await pg.innerText('#tkBox')).includes('Hoy'), 'tareas: añadir WhatsApp para hoy en la ficha del lead');
+  await pg.check('[data-tkdone]'); await pg.waitForSelector('.tk-i.done'); await pg.click('[data-tkdel]'); await pg.waitForSelector('.tk-e'); ok(true, 'tareas: marcar hecha y quitar');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
   ok(/^Hola \w+, ¿cómo estás\? Espero que estés bien\. Soy Jarod de Bebo & Mike Mitsubishi\. Te escribo/.test(wa) && !/Stars|\(/.test(wa) && /otro horario/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
   const area = await pg.inputValue('#tplTxt');

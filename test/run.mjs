@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -305,4 +305,23 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const t2 = (await a4.regenerarVistaPublica()).token; assert.notStrictEqual(t2, t1);
   assert.ok(!fs.store.data.publico[t1] && !fs.store.data.publico[t1 + '_l0'] && fs.store.data.publico[t2] && fs.store.data.publico[t2 + '_l0'], 'al regenerar el enlace viejo (y sus trozos) deja de funcionar');
   console.log('enlace público OK');
+}
+
+// --- tareas manuales: solo base de datos (nada a la hoja), sin lecturas extra
+{
+  const fs2 = fs; const api2 = createApi({ fs: fs2, db: {}, getEmail: () => 'jarod@x.com' });
+  const l = await api2.createLead({ nombre: 'Con Tarea', whatsapp: '505444', correo: 'c@x.com' });
+  const hoyT = dayKey(new Date()), ayerT = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); })();
+  await assert.rejects(api2.addTarea(l.id, { tipo: 'Visita', fecha: hoyT }), /no válido/);
+  const a = await api2.addTarea(l.id, { tipo: 'WhatsApp', fecha: ayerT, nota: 'mandar fotos' });
+  assert.strictEqual(a.tareas.length, 1); assert.strictEqual(a.tareas[0].hecha, false);
+  assert.ok(!('tareas' in sheetLead(a)) && !JSON.stringify(sheetLead(a)).includes('mandar fotos'), 'las tareas no van a la hoja');
+  assert.strictEqual(fs2.store.data.leads[l.id].tareas.length, 1, 'se guarda en el documento del lead');
+  const cola = await api2.getCola(), it = cola.items.find((x) => x.id === l.id);
+  assert.ok(it.vencido && /Tarea: WhatsApp · mandar fotos/.test(it.paso) && it.sugerencia === 'WhatsApp', JSON.stringify(it)); // tarea atrasada: sube como vencida
+  const b = await api2.setTarea(l.id, a.tareas[0].id, true); assert.strictEqual(b.tareas[0].hecha, true);
+  assert.ok(!(await api2.getCola()).items.find((x) => x.id === l.id).vencido, 'tarea hecha ya no cuenta');
+  const c2 = await api2.deleteTarea(l.id, a.tareas[0].id); assert.strictEqual(c2.tareas.length, 0);
+  await api2.deleteLeads([l.id]);
+  console.log('tareas OK');
 }

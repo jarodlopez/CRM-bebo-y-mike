@@ -168,6 +168,8 @@ export function createApi({ fs, db, getEmail }) {
     FIELDS.forEach((k) => { o[k] = str(d[k]); });
     o.etapa = normStage(o.etapa);
     NUMS.forEach((k) => { o[k] = Number(d[k]) || 0; });
+    // tareas manuales: viven dentro del documento del lead (cero lecturas extra) y NO se mandan a la hoja de Google (ver sheetLead)
+    o.tareas = Array.isArray(d.tareas) ? d.tareas.filter((t) => t && t.id).map((t) => ({ id: str(t.id), tipo: str(t.tipo), fecha: str(t.fecha), hora: str(t.hora), nota: str(t.nota), hecha: !!t.hecha, por: str(t.por) })) : [];
     return o;
   }
 
@@ -319,6 +321,38 @@ export function createApi({ fs, db, getEmail }) {
       changeOps(before, after, p).forEach((o) => ops.push(o));
       await commit(ops);
       cache.set(after.id, after);
+      return after;
+    },
+
+    /** Tareas manuales del lead (llamada, WhatsApp o email) con fecha: se guardan en el mismo documento del lead, sin leer nada más y sin tocar la hoja. */
+    async addTarea(id, t) {
+      await ensureLeads();
+      const l = getLead(id), tipo = str(t && t.tipo);
+      if (TIPOS.indexOf(tipo) === -1) throw new Error('Tipo de tarea no válido');
+      const fecha = /^\d{4}-\d{2}-\d{2}$/.test(str(t.fecha)) ? str(t.fecha) : dayKey(new Date());
+      const hora = /^\d{2}:\d{2}$/.test(str(t.hora)) ? str(t.hora) : '';
+      const nueva = { id: nuevoToken().substring(0, 10), tipo, fecha, hora, nota: str(t.nota).trim().replace(/\n/g, ' ').substring(0, 200), hecha: false, por: me() };
+      // máx. 40 tareas por lead: si se pasa, se descartan las ya hechas más viejas
+      let tareas = (l.tareas || []).concat([nueva]);
+      while (tareas.length > 40) { const i = tareas.findIndex((x) => x.hecha); tareas.splice(i === -1 ? 0 : i, 1); }
+      await commit([['update', doc(db, 'leads', l.id), { tareas }]]);
+      const after = Object.assign({}, l, { tareas }); cache.set(after.id, after);
+      return after;
+    },
+    async setTarea(id, tid, hecha) {
+      await ensureLeads();
+      const l = getLead(id);
+      if (!(l.tareas || []).some((x) => x.id === tid)) throw new Error('Tarea no encontrada');
+      const tareas = l.tareas.map((x) => (x.id === tid ? Object.assign({}, x, { hecha: !!hecha }) : x));
+      await commit([['update', doc(db, 'leads', l.id), { tareas }]]);
+      const after = Object.assign({}, l, { tareas }); cache.set(after.id, after);
+      return after;
+    },
+    async deleteTarea(id, tid) {
+      await ensureLeads();
+      const l = getLead(id), tareas = (l.tareas || []).filter((x) => x.id !== tid);
+      await commit([['update', doc(db, 'leads', l.id), { tareas }]]);
+      const after = Object.assign({}, l, { tareas }); cache.set(after.id, after);
       return after;
     },
 
@@ -664,11 +698,13 @@ export function createApi({ fs, db, getEmail }) {
           pasos.push({ dia: m.dia, hecho });
         });
         const fk = fechaToKey(l.fecha), nuevoMes = !fk || fk.substring(0, 7) === hoy.substring(0, 7); // registrado este mes = nuevo; antes = reactivación del mes
-        const vencido = !!l.proximo && l.proximo <= hoy, futuro = !!l.proximo && l.proximo > hoy;
+        const tarea = (l.tareas || []).filter((x) => !x.hecha && x.fecha <= hoy).sort((a, b) => (a.fecha + a.hora < b.fecha + b.hora ? -1 : 1))[0];
+        const vencido = (!!l.proximo && l.proximo <= hoy) || (!!tarea && tarea.fecha < hoy), futuro = !!l.proximo && l.proximo > hoy;
         let toca = !!sig && sig.desdeDia <= hoy && !futuro;
         const atraso = toca ? diasEntre(sig.desdeDia, hoy) : 0;
         let paso = toca ? 'Día ' + sig.m.dia + ': ' + sig.ac.t : '', sugerencia = toca ? sig.ac.s : '';
-        if (vencido && !toca) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
+        if (tarea) { toca = true; paso = 'Tarea: ' + tarea.tipo + (tarea.nota ? ' · ' + tarea.nota : ''); sugerencia = tarea.tipo === 'Llamada' ? 'Llamar' : tarea.tipo === 'Email' ? 'Email' : 'WhatsApp'; }
+        else if (vencido && !toca) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
         if (!toca) paso = futuro ? 'Contacto programado para ' + l.proximo : sig ? 'Próximo: día ' + sig.m.dia + ' (' + sig.desdeDia + ')' : 'Cadencia completa';
         const grupo = exito ? 'exito' : toca ? (delHoy.length ? 'sinexito' : 'pendiente') : delHoy.length ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,

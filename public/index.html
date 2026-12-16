@@ -467,6 +467,29 @@ function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
   return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike Mitsubishi').replace(/\{cliente\}/g,'Bebo & Mike Mitsubishi').replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
 function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
   if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');return v.split('Bebo & Mike Mitsubishi').join('{cliente}').split('Bebo & Mike').join('{cliente}')}
+/* ---------- tareas manuales del lead (solo base de datos; no viajan a la hoja) ---------- */
+function tkFecha(f){var t=today(),m=new Date();m.setDate(m.getDate()+1);var p=String(f||'').split('-');return f<t?'Vencida · '+p[2]+'/'+p[1]:f===t?'Hoy':f===ymd(m)?'Mañana':p[2]+'/'+p[1]+'/'+p[0]}
+function tkLista(l){return (l.tareas||[]).slice().sort(function(a,b){return (a.hecha-b.hecha)||((a.fecha+a.hora)<(b.fecha+b.hora)?-1:1)})}
+function tkHtml(l){
+  var L=tkLista(l),h='<div class="tk-h"><b>Tareas</b><button type="button" class="btn s" id="tkAdd">+ Añadir tarea</button></div>'+
+   '<div class="tk-f hide" id="tkForm"><select id="tkTipo"><option>Llamada</option><option>WhatsApp</option><option>Email</option></select>'+
+   '<input type="date" id="tkFecha" value="'+today()+'"><input type="time" id="tkHora" title="Hora (opcional)"><input id="tkNota" placeholder="Nota (opcional)" maxlength="200">'+
+   '<button type="button" class="btn p s" id="tkSave">Guardar</button><button type="button" class="btn s" id="tkCancel">Cancelar</button></div>';
+  if(!L.length)return h+'<div class="user tk-e">Sin tareas. Añade una llamada, WhatsApp o email con su fecha.</div>';
+  return h+L.map(function(x){var ico=x.tipo==='Llamada'?'phone':x.tipo==='Email'?'mail':'wa',venc=!x.hecha&&x.fecha<today();
+    return '<div class="tk-i'+(x.hecha?' done':'')+(venc?' venc':'')+'"><input type="checkbox" data-tkdone="'+esc(x.id)+'"'+(x.hecha?' checked':'')+' title="Marcar como hecha"><span class="tk-t">'+svgi(ico)+esc(x.tipo)+'</span><span class="tk-d">'+tkFecha(x.fecha)+(x.hora?' · '+esc(x.hora):'')+'</span><span class="tk-n">'+esc(x.nota||'')+'</span><button type="button" class="tk-x" data-tkdel="'+esc(x.id)+'" title="Quitar" aria-label="Quitar">×</button></div>'}).join('');
+}
+function tkRefresh(n){replaceLead(n);var b=$('tkBox');if(b&&S.cur===n.id)b.innerHTML=tkHtml(byId(n.id));if(S.view==='home')renderHome();if(S.view==='cola')renderCola()}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('#tkBox');if(!b)return;
+  var id=S.cur,t=e.target.closest('button,input');if(!t)return;
+  if(t.id==='tkAdd'){$('tkForm').classList.toggle('hide');$('tkNota').focus();return}
+  if(t.id==='tkCancel'){$('tkForm').classList.add('hide');return}
+  if(t.id==='tkSave'){t.disabled=true;run('addTarea',id,{tipo:$('tkTipo').value,fecha:$('tkFecha').value,hora:$('tkHora').value,nota:$('tkNota').value}).then(function(n){tkRefresh(n);toast('Tarea añadida')}).catch(function(){t.disabled=false});return}
+  if(t.dataset.tkdone){run('setTarea',id,t.dataset.tkdone,t.checked).then(tkRefresh);return}
+  if(t.dataset.tkdel){run('deleteTarea',id,t.dataset.tkdel).then(function(n){tkRefresh(n);toast('Tarea quitada')})}
+});
+
 function cpb(v,m){return v?' <button type="button" class="cp" data-cpv="'+esc(v)+'" data-cpm="'+m+'">copiar</button>':''}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
@@ -484,6 +507,7 @@ function openLead(id){
     '<div><small>Teléfono'+cpb(phone(l),'Teléfono copiado')+'</small><b>'+esc(phone(l)||'—')+'</b></div><div><small>Correo'+cpb(l.correo,'Correo copiado')+'</small><b>'+esc(l.correo||'—')+'</b></div>'+
     '<div><small>Propietario</small><b>'+esc(owner(l))+'</b></div><div><small>Último contacto</small><b>'+esc(l.ultimoContacto||'—')+'</b></div>'+
   '</div>'+
+  '<div class="tk" id="tkBox">'+tkHtml(l)+'</div>'+
   '<div class="acts">'+
     (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a><a class="btn" href="tel:+'+ph+'">'+svgi('phone')+'Llamar</a>':'')+
     '<button class="btn" data-copy="tplTxt">'+svgi('wa')+'Copiar mensaje</button>'+
@@ -742,6 +766,11 @@ function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?
 function saludo(){var h=new Date().getHours();return h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches'}
 function fechaLarga(){var d=new Date(),D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];return D[d.getDay()].charAt(0).toUpperCase()+D[d.getDay()].slice(1)+', '+d.getDate()+' de '+M[d.getMonth()]}
 function horaCita(v){var m=/[T ](\d{2}):(\d{2})/.exec(String(v||''));return m?((+m[1]%12)||12)+':'+m[2]+' '+(+m[1]>=12?'PM':'AM'):'Sin hora'}
+function tkCard(){
+  var t=today(),arr=[];S.leads.forEach(function(l){(l.tareas||[]).forEach(function(x){if(!x.hecha&&x.fecha<=t)arr.push({l:l,x:x})})});
+  arr.sort(function(a,b){return (a.x.fecha+a.x.hora)<(b.x.fecha+b.x.hora)?-1:1});
+  return '<div class="card" style="margin-top:14px"><h3>Tareas'+(arr.length?' ('+arr.length+')':'')+'</h3>'+(arr.length?arr.slice(0,8).map(function(a){return '<div class="hm-ag" data-open="'+esc(a.l.id)+'"><span class="hm-dot'+(a.x.fecha<t?' r':'')+'"></span><div><span>'+esc(a.l.nombre)+'</span><small>'+esc(a.x.tipo)+' · '+tkFecha(a.x.fecha)+(a.x.nota?' · '+esc(a.x.nota):'')+'</small></div></div>'}).join(''):'<div class="user">No tienes tareas para hoy.</div>')+'</div>';
+}
 function renderHome(){
   var el=$('homeBody');if(!el)return;
   if(!el.innerHTML)el.innerHTML='<div class="user">Cargando…</div>';
@@ -763,6 +792,7 @@ function renderHome(){
       '<div class="hm-grid"><div class="card"><div class="hm-top"><h3>Leads que requieren atención</h3><button class="btn s" data-go="cola">Abrir la cola</button></div>'+
         '<div class="hm-board">'+col('Vencidos','rj',venc)+col('Por contactar hoy','am',hoyL)+col('Con éxito hoy','vd',exi)+'</div></div>'+
       '<div class="hm-side"><div class="card"><h3>Hoy</h3>'+(citas.length?citas.slice(0,8).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><b>'+horaCita(l.citaFecha)+'</b><div><span>'+esc(l.nombre)+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa)+'</small></div></div>'}).join(''):'<div class="user">No hay citas programadas para hoy.</div>')+'</div>'+
+        tkCard()+
         '<div class="card" style="margin-top:14px"><h3>Tu foco</h3>'+(pend.length?pend.slice(0,4).map(function(i){return '<div class="hm-ag" data-open="'+esc(i.id)+'"><span class="hm-dot'+(i.vencido||i.atraso>0?' r':'')+'"></span><div><span>'+esc(i.nombre)+'</span><small>'+(i.atraso>0?'Atrasado '+i.atraso+(i.atraso===1?' día':' días')+' · ':'')+esc(String(i.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||i.paso)+'</small></div></div>'}).join(''):'<div class="user">Sin pendientes. Buen trabajo.</div>')+'</div></div></div>';
   }).catch(function(e){el.innerHTML='<div class="user">No se pudo cargar el inicio: '+esc(e&&e.message||e)+'</div>'});
 }
