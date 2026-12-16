@@ -1118,10 +1118,12 @@ function pdfTabla(d){
     });
     return h+'</tbody></table>';
   }
-  var per=f.filter(function(x){return x.perdido}),res=f.filter(function(x){return !x.perdido&&x.respondio}),sin=f.filter(function(x){return !x.perdido&&!x.respondio});
+  var nh=f.filter(function(x){return x.nuevoHoy}),r0=f.filter(function(x){return !x.nuevoHoy});
+  var per=r0.filter(function(x){return x.perdido}),res=r0.filter(function(x){return !x.perdido&&x.respondio}),sin=r0.filter(function(x){return !x.perdido&&!x.respondio});
+  var tper=f.filter(function(x){return x.perdido}).length,tres=f.filter(function(x){return !x.perdido&&x.respondio}).length,tsin=f.length-tper-tres;
   var rea=f.filter(function(x){return x.tipo!=='Nuevo'}).length;
-  return '<div class="rsm">Leads gestionados: <b>'+f.length+'</b> · Negocios perdidos: <b>'+per.length+'</b> · Respondieron: <b>'+res.length+'</b> · Sin respuesta: <b>'+sin.length+'</b> · Reactivación: <b>'+rea+'</b> · Nuevos del mes: <b>'+(f.length-rea)+'</b>'+(f.some(function(x){return x.nuevoHoy})?' · Nuevos de hoy (en verde): <b>'+f.filter(function(x){return x.nuevoHoy}).length+'</b>':'')+'</div>'+
-    grupo(per,'Negocios perdidos','❌')+grupo(res,'Leads que respondieron','✅')+grupo(sin,'Sin respuesta','📵');
+  return '<div class="rsm">Leads gestionados: <b>'+f.length+'</b> · Negocios perdidos: <b>'+tper+'</b> · Respondieron: <b>'+tres+'</b> · Sin respuesta: <b>'+tsin+'</b> · Reactivación: <b>'+rea+'</b> · Nuevos del mes: <b>'+(f.length-rea)+'</b>'+(nh.length?' · Nuevos de hoy: <b>'+nh.length+'</b>':'')+'</div>'+
+    grupo(nh,'Leads nuevos de hoy','⭐')+grupo(per,'Negocios perdidos','❌')+grupo(res,'Leads que respondieron','✅')+grupo(sin,'Sin respuesta','📵');
 }
 function reportePdfHtml(texto,titulo,detalle){
   var RED='#E10600',BLK='#111111';
