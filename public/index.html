@@ -1105,7 +1105,7 @@ function pdfTabla(d){
     if(x.comentario)det.push('Comentario: '+esc(x.comentario));
     if(x.proxAccion||x.proximo)det.push('Próximo paso: '+esc(x.proxAccion||'Seguimiento')+(x.proximo?' ('+esc(x.proximo)+')':''));
     var canal=[x.origen,x.canal].filter(function(v){return v}).join(' · ');
-    return '<tr class="'+(x.perdido?'lost':'')+'"><td><b>'+esc(x.nombre)+'</b> <span class="tg'+(x.tipo!=='Nuevo'?' re':'')+'">'+(x.tipo==='Nuevo'?'Nuevo del mes':'Reactivación')+'</span><div class="rs">Ingresó: '+esc(x.fechaHora||x.fecha||'—')+'</div><div class="rs">Canal: '+esc(canal||'No registrado')+'</div></td>'+
+    return '<tr class="'+(x.perdido?'lost':x.nuevoHoy?'nw':'')+'"><td><b>'+esc(x.nombre)+'</b> <span class="tg'+(x.nuevoHoy?' nh':x.tipo!=='Nuevo'?' re':'')+'">'+(x.nuevoHoy?'Nuevo de hoy':x.tipo==='Nuevo'?'Nuevo del mes':'Reactivación')+'</span><div class="rs">Ingresó: '+esc(x.fechaHora||x.fecha||'—')+'</div><div class="rs">Canal: '+esc(canal||'No registrado')+'</div></td>'+
      '<td>'+esc(x.gestion)+(x.perdido?'':'<div class="rs">'+(x.respondio?'Respondió':'Sin respuesta')+'</div>')+(det.length?'<div class="dd">'+det.join('<br>')+'</div>':'')+'</td><td><span class="et'+(x.perdido?' pe':'')+'">'+esc(x.etapa)+'</span></td></tr>';
   }
   function grupo(arr,titulo,ico){
@@ -1120,7 +1120,7 @@ function pdfTabla(d){
   }
   var per=f.filter(function(x){return x.perdido}),res=f.filter(function(x){return !x.perdido&&x.respondio}),sin=f.filter(function(x){return !x.perdido&&!x.respondio});
   var rea=f.filter(function(x){return x.tipo!=='Nuevo'}).length;
-  return '<div class="rsm">Leads gestionados: <b>'+f.length+'</b> · Negocios perdidos: <b>'+per.length+'</b> · Respondieron: <b>'+res.length+'</b> · Sin respuesta: <b>'+sin.length+'</b> · Reactivación: <b>'+rea+'</b> · Nuevos del mes: <b>'+(f.length-rea)+'</b></div>'+
+  return '<div class="rsm">Leads gestionados: <b>'+f.length+'</b> · Negocios perdidos: <b>'+per.length+'</b> · Respondieron: <b>'+res.length+'</b> · Sin respuesta: <b>'+sin.length+'</b> · Reactivación: <b>'+rea+'</b> · Nuevos del mes: <b>'+(f.length-rea)+'</b>'+(f.some(function(x){return x.nuevoHoy})?' · Nuevos de hoy (en verde): <b>'+f.filter(function(x){return x.nuevoHoy}).length+'</b>':'')+'</div>'+
     grupo(per,'Negocios perdidos','❌')+grupo(res,'Leads que respondieron','✅')+grupo(sin,'Sin respuesta','📵');
 }
 function reportePdfHtml(texto,titulo,detalle){
@@ -1158,7 +1158,7 @@ function reportePdfHtml(texto,titulo,detalle){
    '.li{position:relative;padding:2px 0 2px 16px;break-inside:avoid}.li:before{content:"";position:absolute;left:3px;top:9px;width:6px;height:6px;background:'+RED+';border-radius:50%}'+
    '.ln{padding:1px 0}.sp{height:6px}'+
    'table.dt{width:100%;border-collapse:collapse;font-size:11px;margin-top:4px}.dt th{background:'+BLK+';color:#fff;text-align:left;padding:5px 7px;font-size:10px;text-transform:uppercase;letter-spacing:.04em}.dt td{padding:6px 7px;border-bottom:1px solid #ddd;vertical-align:top}'+
-   '.dt tr{break-inside:avoid}.dt tr.gd td{background:#e9e9e9;font-weight:700;font-size:10.5px;padding:4px 7px;border-bottom:1px solid #bbb}.dt tr.gd span{font-weight:400;color:#555}.rsm{margin:12px 0 2px;padding:8px 10px;border:1px solid #ddd;border-left:5px solid '+BLK+';font-size:12px}.dt tr.lost td{background:#fdecea}.dt .rs{color:#555;font-size:10.5px}.dt .dd{margin-top:3px;font-size:10.5px;color:#222}.rd{color:'+RED+'}'+
+   '.dt tr{break-inside:avoid}.dt tr.gd td{background:#e9e9e9;font-weight:700;font-size:10.5px;padding:4px 7px;border-bottom:1px solid #bbb}.dt tr.gd span{font-weight:400;color:#555}.rsm{margin:12px 0 2px;padding:8px 10px;border:1px solid #ddd;border-left:5px solid '+BLK+';font-size:12px}.dt tr.lost td{background:#fdecea}.dt tr.nw td{background:#eaf6ec}.tg.nh{background:#2e7d32;color:#fff}.dt .rs{color:#555;font-size:10.5px}.dt .dd{margin-top:3px;font-size:10.5px;color:#222}.rd{color:'+RED+'}'+
    '.tg{display:inline-block;padding:1px 6px;border-radius:9px;background:#eee;font-size:10px;font-weight:700}.tg.re{background:'+BLK+';color:#fff}.et{font-size:10.5px;font-weight:700}.et.pe{color:'+RED+'}'+
    '.foot{margin-top:18px;padding-top:8px;border-top:2px solid '+RED+';font-size:11px;color:#555;display:flex;justify-content:space-between}'+
    '</style></head><body><div class="top"><div class="lg"><img id="lg" src="'+logo+'" alt="Bebo y Mike Auto"></div><div class="tt"><div class="brand">Bebo &amp; Mike Mitsubishi</div><h1>'+esc(main||titulo)+'</h1></div><div class="meta">'+esc(sub)+'</div></div><div class="wrap">'+h+

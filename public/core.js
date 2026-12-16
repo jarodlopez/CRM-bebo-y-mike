@@ -1060,12 +1060,15 @@ export function createApi({ fs, db, getEmail }) {
     // detalle estructurado para el PDF (los datos ya están en memoria: no genera lecturas)
     {
       const MOT = /Motivo de pérdida:\s*([^\n]*)/i;
-      const filas = orden.filter((id) => leadById.get(id)).map((id) => {
+      // los leads nuevos recibidos hoy aparecen siempre en el detalle, aunque todavía no tengan gestión
+      const nuevosHoy = Array.from(leadById.values()).filter((l) => fechaToKey(l.fecha) === day).map((l) => l.id);
+      const ids = orden.concat(nuevosHoy.filter((id) => !tocados[id]));
+      const filas = ids.filter((id) => leadById.get(id)).map((id) => {
         const l = leadById.get(id), f = fechaToKey(l.fecha) || '', que = quehizo(id);
         const perdido = perdidosIds().indexOf(id) !== -1, mm = MOT.exec(str(l.historial));
         const motivo = perdido ? (mm ? mm[1].replace(/[.\s]+$/, '') : '') : '';
         const com = comentarioDe(id).split(' / ').filter((x) => !/^Motivo de pérdida:/i.test(x)).join(' / ');
-        return { f, fecha: f ? dmy(f) : '', fechaHora: f ? dmy(f) + ((/\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha)) || [''])[0] ? ' ' + /\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha))[0] : '') : str(l.fecha), origen: str(l.origen), canal: str(l.canal), nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : (perdido ? 'Cierre del negocio (perdido)' : 'Sin llamada ni mensaje'),
+        return { f, fecha: f ? dmy(f) : '', fechaHora: f ? dmy(f) + ((/\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha)) || [''])[0] ? ' ' + /\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha))[0] : '') : str(l.fecha), origen: str(l.origen), canal: str(l.canal), nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : (perdido ? 'Cierre del negocio (perdido)' : tocados[id] ? 'Sin llamada ni mensaje' : 'Sin gestión aún'), nuevoHoy: fechaToKey(l.fecha) === day,
           respondio: !!exitoDe(id), etapa: l.etapa, perdido, motivo: perdido ? (motivo || (com ? '' : 'No registrado')) : '', comentario: com,
           proximo: l.proximo ? dmy(l.proximo) : '', proxAccion: str(l.proxAccion) };
       }).sort((x, y) => (x.f || '9999').localeCompare(y.f || '9999') || x.nombre.localeCompare(y.nombre));
