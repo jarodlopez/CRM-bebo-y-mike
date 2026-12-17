@@ -67,6 +67,11 @@ try {
   ok((await pg.locator('.qr .cq-n b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
   ok((await pg.locator('.qr b').first().innerText()) === 'Ana Pérez', 'la cola va por fecha de creación (la más reciente primero)');
   ok((await pg.locator('.qr .cq-c').first().innerText()).includes('12/08/2026'), 'la cola muestra la fecha de creación');
+  ok(/último contacto/i.test(await pg.locator('.cq-h').first().innerText()) && (await pg.locator('.qr .cq-u').count()) === totQ, 'la cola tiene la columna Último contacto');
+  ok((await pg.locator('.qr .cq-u .chip.nt').count()) >= 1, 'los leads que nunca se han gestionado salen como «Sin tocar»');
+  await pg.click('#colaFilters [data-sin]'); await pg.waitForTimeout(300);
+  const solo = await pg.locator('.qr').count(); ok(solo >= 1 && solo <= totQ && (await pg.locator('.qr .cq-u .chip.nt').count()) === solo, 'filtro «Sin tocar» deja solo los no gestionados');
+  await pg.click('#colaFilters [data-sin]'); await pg.waitForTimeout(300);
   await pg.click('#cqStart'); await pg.waitForSelector('#dTask:not(.hide)');
   ok((await pg.innerText('#dTask')).includes('TAREA 1 DE 2'), 'iniciar cola abre la tarea 1 de 2');
   await pg.click('#cqSkip'); await pg.waitForFunction("document.querySelector('#dTask').textContent.includes('TAREA 2 DE 2')");

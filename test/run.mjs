@@ -117,6 +117,7 @@ assert.deepStrictEqual([it.grupo, it.hoy, it.sugerencia, it.dia], ['sinexito', 1
 const i2 = await api.registrarIntento(q.id, 'Llamada', 'No contestó'); assert.match(i2.aviso, /2 intentos hoy/);
 await api.registrarIntento(q.id, 'WhatsApp', 'Sin respuesta');
 cola = await api.getCola(); it = cola.items.find((x) => x.id === q.id);
+assert.strictEqual(it.ultimo, dayKey(new Date()), 'la cola indica el último contacto');
 assert.deepStrictEqual([it.grupo, it.hoy, it.detalle], ['completo', 3, '2 llamadas (Buzón de voz, No contestó), 1 WhatsApp (Sin respuesta)']);
 const i4 = await api.registrarIntento(q.id, 'Email', 'Respondió');
 assert.match(i4.aviso, /con éxito/); assert.strictEqual(i4.intentosDia, 4);

@@ -870,6 +870,14 @@ function renderHome(){
 }
 document.addEventListener('click',function(e){var o=e.target.closest&&e.target.closest('#homeBody [data-open]');if(o)openLead(o.dataset.open)});
 
+/* «Último contacto» de la cola: la fecha en que se gestionó por última vez, o «Sin tocar» si nunca se ha gestionado */
+function ultCell(i){
+  var u=String(i.ultimo||'').trim();
+  if(!u)return '<span class="chip nt">Sin tocar</span>';
+  var k=/^\d{4}-\d{2}-\d{2}/.test(u)?u.substring(0,10):'',rel='';
+  if(k){var d=Math.round((new Date(today()+'T00:00:00')-new Date(k+'T00:00:00'))/86400000);rel=d<=0?'Hoy':d===1?'Ayer':'Hace '+d+' días'}
+  return esc(fechaCreado(u))+(rel?'<small>'+rel+'</small>':'');
+}
 function renderCola(){
   $('colaFilters').innerHTML='';
   $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
@@ -878,15 +886,15 @@ function renderCola(){
     var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente+c.cuenta.sinexito,['pendiente','sinexito']],['exito','Con éxito hoy','check','ex',c.cuenta.exito,['exito']],['completo','Sin respuesta hoy','ban','cp',c.cuenta.completo,['completo']],['aldia','Sin tarea hoy','clock','',c.cuenta.aldia,['aldia']]];
     S.colaItems=c.items;S.colaTipos=c.tipos||{};
     var tf=S.colaTipo||'',its0=c.items;
-    $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button></div>';
+    $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button><button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Sin tocar ('+c.items.filter(function(i){return !i.ultimo&&(!tf||i.tipo===tf)}).length+')</button></div>';
     var h=cqBanner(c)+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
     h+='</div><div class="cq-note">'+svg('flag')+'<span>Primero los <b>leads nuevos del mes</b>; los de meses anteriores van como <b>Reactivación</b>. Cada lead muestra solo lo que le toca hoy; lo atrasado sube. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
     G.forEach(function(g){
-      var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&(!tf||i.tipo===tf)});
+      var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&(!tf||i.tipo===tf)&&(!S.colaSin||!i.ultimo)});
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
       if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
-      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
+      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
       its.slice(0,100).forEach(function(i){
         var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
         var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
@@ -897,6 +905,7 @@ function renderCola(){
           '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
           '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
           '<div class="cq-t">'+(i.telefono?svg('phone')+esc(i.telefono):'<span class="dim">—</span>')+'</div>'+
+          '<div class="cq-u">'+ultCell(i)+'</div>'+
           '<div class="cq-a"><b>'+i.dia+'</b></div>'+
           '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
           '<div class="cq-go">'+svg('chev')+'</div></div>';
@@ -906,7 +915,7 @@ function renderCola(){
     $('colaBody').innerHTML=h;
   });
 }
-$('colaFilters').addEventListener('click',function(e){var b=e.target.closest('[data-ct]');if(!b)return;S.colaTipo=b.dataset.ct;renderCola()});
+$('colaFilters').addEventListener('click',function(e){if(e.target.closest('[data-sin]')){S.colaSin=!S.colaSin;renderCola();return}var b=e.target.closest('[data-ct]');if(!b)return;S.colaTipo=b.dataset.ct;renderCola()});
 $('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0)S.cq.i=k;openLead(q.dataset.id)}});
 // ---------- cola como tareas (estilo HubSpot): se entra y van pasando al finalizar ----------
 function cqPendientes(){return (S.colaItems||[]).filter(function(i){return (i.grupo==='pendiente'||i.grupo==='sinexito')&&(!S.colaTipo||i.tipo===S.colaTipo)}).map(function(i){return i.id})}

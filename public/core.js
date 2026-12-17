@@ -711,7 +711,7 @@ export function createApi({ fs, db, getEmail }) {
         if (!toca) paso = futuro ? 'Contacto programado para ' + l.proximo : sig ? 'Próximo: día ' + sig.m.dia + ' (' + sig.desdeDia + ')' : 'Cadencia completa';
         const grupo = exito ? 'exito' : toca ? (delHoy.length ? 'sinexito' : 'pendiente') : delHoy.length ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-          proximo: l.proximo, proxAccion: l.proxAccion, vencido, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
+          proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
           sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy) };
       });
       // primero seguimientos vencidos, luego los leads NUEVOS del mes (prioridad), después lo atrasado de días anteriores y por fecha de creación (la más reciente arriba)
