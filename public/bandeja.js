@@ -1,4 +1,4 @@
-// Bandeja: leads que manda la hoja de Google Sheets. Escoges cuáles cargar al CRM.
+// Respaldo de la hoja (antes «Bandeja»): leads que manda la hoja de Google Sheets. Escoges cuáles cargar al CRM.
 (function(){
 var rows=[],sel={},q='',busy=false;
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -17,7 +17,7 @@ function detalle(r){
 function draw(){
   var el=document.getElementById('bjBody'),v=vis(),n=Object.keys(sel).length;
   document.getElementById('bjN').textContent=n;
-  el.innerHTML=!rows.length?'<p>La bandeja está vacía. Activa el script de la hoja para que mande los leads.</p>':
+  el.innerHTML=!rows.length?'<p>El respaldo está vacío. Activa el script de la hoja para que mande los leads.</p>':
     '<div class="tw"><table class="kb-tb"><tr><th></th><th>Nombre</th><th>Teléfono</th><th>Correo</th><th>Fecha</th><th>Canal / Fuente</th><th>Vehículo</th><th>Agendamiento</th><th>Estatus</th><th>Vendedor</th><th>Cita</th><th>Asistencia</th><th>Cierre</th><th>Notas</th></tr>'+
     v.map(function(r){return '<tr class="bj-r" data-open="'+esc(r.id)+'"><td>'+(r.cargado?'<span title="Ya está en el CRM">En CRM</span>':'<input type="checkbox" data-bj="'+esc(r.id)+'"'+(sel[r.id]?' checked':'')+'>')+
       '</td><td><b>'+esc(r.nombre)+'</b><br><small>'+esc(r.pestana)+'</small></td><td>'+esc(r.telefono||r.whatsapp)+'</td><td>'+esc(r.correo)+'</td><td>'+esc(r.fecha)+'</td><td>'+esc([r.canal,r.origen||r.fuente||r.formulario].filter(Boolean).join(' / '))+'</td><td>'+esc(r.vehiculo)+
@@ -26,7 +26,7 @@ function draw(){
 function load(){
   document.getElementById('bjBody').innerHTML='<p>Cargando…</p>';
   return window.bandejaLoad().then(function(r){rows=r.sort(function(a,b){return a.cargado-b.cargado||String(b.fecha).localeCompare(String(a.fecha))});sel={};draw()})
-    .catch(function(e){document.getElementById('bjBody').innerHTML='<p>No se pudo leer la bandeja: '+esc(e.message)+'</p>'});
+    .catch(function(e){document.getElementById('bjBody').innerHTML='<p>No se pudo leer el respaldo de la hoja: '+esc(e.message)+'</p>'});
 }
 window.renderBandeja=function(){
   var el=document.getElementById('v-bandeja');

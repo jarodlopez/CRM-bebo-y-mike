@@ -53,7 +53,7 @@ try {
   const SH = process.env.SHOTS; // SHOTS=carpeta → guarda capturas de las vistas
   const shot = async (n) => { if (SH) await pg.screenshot({ path: path.join(SH, n + '.png') }); };
   if (SH) { for (const [w, h, t] of [[1400, 860, 'pc'], [420, 900, 'movil']]) { await pg.setViewportSize({ width: w, height: h });
-    for (const v of ['home', 'dash', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.click('nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
+    for (const v of ['home', 'dash', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.click(v === 'bandeja' ? '#bkBtn' : 'nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
     await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row'); await pg.click('tr.row'); await pg.waitForTimeout(300); await shot(t + '-lead'); await pg.click('#dClose'); await pg.click('nav [data-v=dash]'); }
     await pg.setViewportSize({ width: 420, height: 900 }); }
 
@@ -188,6 +188,9 @@ try {
   await pg.fill('#rfQ', ''); await pg.selectOption('#rfM', '');
   await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^rx/.test(l.id)); render(); });
   ok((await pg.locator('nav [data-v=pipe]').count()) === 0, 'el menú ya no tiene Pipeline aparte');
+  ok((await pg.locator('nav [data-v=bandeja]').count()) === 0 && /Respaldo de la hoja/.test(await pg.innerText('#bkBtn')), 'la Bandeja ya no está en el menú: ahora es «Respaldo de la hoja», discreta al pie');
+  await pg.click('#bkBtn'); await pg.waitForSelector('#v-bandeja:not(.hide)'); ok((await pg.innerText('#vTitle')).includes('Respaldo de la hoja'), 'el respaldo de la hoja abre su pantalla');
+  await pg.click('nav [data-v=list]');
   await pg.click('nav [data-v=list]'); await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col');
   ok(!(await pg.locator('.col h4').allInnerTexts()).some((t) => t.includes('Reactivación')), 'el pipeline no muestra la columna Reactivación');
   ok(await pg.isHidden('#tbl') && await pg.isVisible('#kanban'), 'Leads: el modo Pipeline de trabajo oculta la tabla');

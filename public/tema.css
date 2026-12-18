@@ -429,3 +429,8 @@ body.pub .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);b
 .cc-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}.cc-f span{font-weight:600}.cc-f select{width:100%}
 .cc-go{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px}.cc-go b{font-size:18px}.cc-go .btn{margin-left:auto}
 .cq-sec+.cq-kpis{margin-top:16px}
+
+/* «Respaldo de la hoja» (antes Bandeja): enlace discreto al pie del menú */
+.bk-link{display:flex;align-items:center;gap:8px;width:100%;margin-bottom:10px;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--dim,#7b8794);font:500 12px var(--sans,inherit);cursor:pointer;text-align:left}
+.bk-link svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bk-link:hover,.bk-link.on{background:#eef0f3;color:var(--ink)}

@@ -40,11 +40,11 @@
       <button data-v="cli"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
       <button data-v="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
       <button data-v="inv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte Invicta</span></button>
-      <button data-v="bandeja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg><span>Bandeja</span></button>
       <button data-v="guia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M9 7h7"/></svg><span>Guía</span></button>
     </div>
   </nav>
   <div class="sfoot">
+    <button type="button" class="bk-link" id="bkBtn" title="Leads que manda la hoja de Google, para cargarlos al CRM"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg><span>Respaldo de la hoja</span></button>
     <span class="user" id="user"></span>
     <button class="btn s" id="logoutBtn">Salir</button>
     <div class="pw">Powered by <img src="kodialabs-logo-oscuro.png" alt="kodialabs"></div>
@@ -195,8 +195,8 @@ function badgeReact(){var n=S.leads.filter(function(l){return l.etapa==='Reactiv
 function badgeBandeja(){
   if(!window.bandejaLoad)return;
   window.bandejaLoad(S.leads.map(function(l){return l.id})).then(function(b){
-    var n=b.filter(function(x){return !x.cargado}).length,btn=document.querySelector('nav [data-v=bandeja] span');
-    if(btn)btn.textContent='Bandeja'+(n?' ('+n+' nuevos)':'');
+    var n=b.filter(function(x){return !x.cargado}).length,btn=document.querySelector('#bkBtn span');
+    if(btn)btn.textContent='Respaldo de la hoja'+(n?' ('+n+' nuevos)':'');
   }).catch(function(){});
 }
 // al volver a la pestaña tras un rato, trae de nuevo los datos para no ver información vieja
@@ -275,8 +275,10 @@ function render(){
   if(S.view==='pipe'){S.view='list';S.lmode='pipe'}
   ['home','guia','bandeja','dash','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
+  $('bkBtn').classList.toggle('on',S.view==='bandeja');if(S.view==='bandeja')$('vTitle').textContent='Respaldo de la hoja';
   if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
 }
+$('bkBtn').addEventListener('click',function(){S.view='bandeja';render()});
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
 
 function countBy(arr,fn){var o={};arr.forEach(function(l){var k=fn(l)||'(vacío)';o[k]=(o[k]||0)+1});return Object.keys(o).map(function(k){return [k,o[k]]}).sort(function(a,b){return b[1]-a[1]})}
