@@ -936,7 +936,10 @@ export function createApi({ fs, db, getEmail }) {
     await ensureLeads();
     const asesor = str(opts.asesor || CONFIG.AGENT_NAME).trim();
     const p = day.split('-'), dow = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
-    const lunes = addDays(day, -((dow + 6) % 7)), domingo = addDays(lunes, 6), hoy = dayKey(new Date());
+    const hoy = dayKey(new Date());
+    // por defecto lunes a domingo de la semana de esa fecha; con opts.hasta se arma un rango libre (máx. 62 días)
+    const personal = !!(opts.hasta && /^\d{4}-\d{2}-\d{2}$/.test(opts.hasta) && opts.hasta >= day);
+    const lunes = personal ? day : addDays(day, -((dow + 6) % 7)), domingo = personal ? (opts.hasta > addDays(day, 61) ? addDays(day, 61) : opts.hasta) : addDays(lunes, 6);
     const hasta = domingo < hoy ? domingo : hoy;
     const logs = (await logsBetween(lunes, hasta)).filter((x) => opts.usuario === 'all' || x.user === me());
     const leadById = cache;
@@ -975,7 +978,7 @@ export function createApi({ fs, db, getEmail }) {
     const porEtapa = {}; todos.forEach((l) => { porEtapa[l.etapa] = (porEtapa[l.etapa] || 0) + 1; });
     const nGest = tot.Llamada + tot.WhatsApp + tot.Email;
     return {
-      asesor, cliente: CONFIG.CLIENT_NAME, lunes, hasta, rango: dmy(lunes) + ' al ' + dmy(hasta),
+      asesor, cliente: CONFIG.CLIENT_NAME, lunes, hasta, personal, rango: dmy(lunes) + ' al ' + dmy(hasta),
       tot, nGest, promedio: dias.length ? Math.round((nGest / dias.length) * 10) / 10 : 0,
       dias: dias.map((d) => ({ k: d.k, dn: d.dn, fecha: d.fecha, leads: Object.keys(d.ids).length, Llamada: d.Llamada, WhatsApp: d.WhatsApp, Email: d.Email })),
       nuevosSem: todos.filter((l) => { const f = fechaToKey(l.fecha); return f && f >= lunes && f <= hasta; }).length,

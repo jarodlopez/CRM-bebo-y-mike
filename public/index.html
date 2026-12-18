@@ -85,7 +85,8 @@
   <section id="v-rep" class="hide">
     <div class="filters">
       <select id="repType"><option value="inicio">Inicio de gestión</option><option value="cierre">Cierre de gestión</option><option value="semanal">Reporte semanal (solo números)</option></select>
-      <input type="date" id="repDate">
+      <input type="date" id="repDate" title="Fecha (en el reporte semanal: cualquier día de la semana, o el día de inicio si pones «hasta»)">
+      <input type="date" id="repDate2" class="hide" title="Hasta (opcional): deja vacío para la semana completa">
       <input id="repName" placeholder="Tu nombre" title="Nombre que aparece en el reporte" style="width:130px">
       <input id="repTeam" placeholder="Equipo" title="Nombre del equipo" style="width:130px">
       <select id="repWho"><option value="me">Solo mi actividad</option><option value="all">Toda la actividad</option></select>
@@ -1172,14 +1173,14 @@ function renderRep(){
   if(!$('repDate').value)$('repDate').value=ymd(new Date());
   if(!renderRep.init){renderRep.init=1;$('repType').value=new Date().getHours()<12?'inicio':'cierre';$('repPhone').value=lsGet('rep_phone')||'';$('repName').value=lsGet('rep_name')||'Jarod';$('repTeam').value=lsGet('rep_team')||'Stars Team';$('repWho').value=lsGet('rep_who')||'me';}
 }
-function repModo(){var sem=$('repType').value==='semanal';$('repTxt').classList.toggle('hide',sem);$('repHint').classList.toggle('hide',sem);$('repDash').classList.toggle('hide',!sem)}
+function repModo(){var sem=$('repType').value==='semanal';$('repDate2').classList.toggle('hide',!sem);$('repTxt').classList.toggle('hide',sem);$('repHint').classList.toggle('hide',sem);$('repDash').classList.toggle('hide',!sem)}
 $('repType').addEventListener('change',repModo);
 function pbEstilo(){if(!$('pbCss')){var s=document.createElement('style');s.id='pbCss';s.textContent=PB_CSS;document.head.appendChild(s)}}
 $('repGen').onclick=function(){
   var b=$('repGen');b.disabled=true;b.textContent='Generando…';
   if($('repType').value==='semanal'){
     pbEstilo();repModo();
-    run('getSemanal',$('repDate').value,{asesor:$('repName').value,usuario:$('repWho').value}).then(function(d){S.sem=d;$('repTxt').value=d.texto;$('repDash').innerHTML=semanalHtml(d,'logo-bm.png');b.disabled=false;b.textContent='Generar'})
+    run('getSemanal',$('repDate').value,{asesor:$('repName').value,usuario:$('repWho').value,hasta:$('repDate2').value}).then(function(d){S.sem=d;$('repTxt').value=d.texto;$('repDash').innerHTML=semanalHtml(d,'logo-bm.png');b.disabled=false;b.textContent='Generar'})
       .catch(function(){b.disabled=false;b.textContent='Generar'});
     return;
   }
@@ -1260,13 +1261,13 @@ var PB_CSS='.pb{--r:#a6192e;--n:#2d3e50;--g:#9aa9b9;--ok:#1a7f4b;background:#ece
 '.pb-sub{margin:10px 0 0;font-size:12px;color:#5b6b7b}.pb-sub b{color:#2d3e50}.pb-vacio{color:#8794a3;font-size:12px;padding:8px 0}'+
 '@media(max-width:820px){.pb{padding:8px}.pb-k,.s4,.s5,.s7,.s8{grid-column:span 12}.pb-k{grid-column:span 6}.pb-h{flex-wrap:wrap}}';
 function pbColumnas(d){
-  var W=560,H=230,L=30,T=22,B=34,iw=W-L-8,ih=H-T-B,n=d.dias.length||1,mx=1;
+  var W=560,H=230,L=30,T=22,B=34,iw=W-L-8,ih=H-T-B,n=d.dias.length||1,mx=1,largo=n>10;
   d.dias.forEach(function(x){mx=Math.max(mx,x.Llamada+x.WhatsApp+x.Email)});
   var step=mx<=4?1:mx<=10?2:mx<=20?5:mx<=60?10:mx<=150?25:50,top=Math.ceil(mx/step)*step,bw=Math.min(54,iw/n*.55),o='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Gestiones por día">';
   for(var g=0;g<=top;g+=step){var y=T+ih-ih*g/top;o+='<line x1="'+L+'" x2="'+(W-8)+'" y1="'+y+'" y2="'+y+'" stroke="#e6e9ed"/><text x="'+(L-6)+'" y="'+(y+4)+'" font-size="10" fill="#8794a3" text-anchor="end">'+g+'</text>'}
   d.dias.forEach(function(x,i){
     var cx=L+iw/n*(i+.5),y0=T+ih,tot=x.Llamada+x.WhatsApp+x.Email;
-    [['Llamada','#a6192e'],['WhatsApp','#2d3e50'],['Email','#9aa9b9']].forEach(function(c){var v=x[c[0]];if(!v)return;var hh=ih*v/top;y0-=hh;o+='<rect x="'+(cx-bw/2)+'" y="'+y0+'" width="'+bw+'" height="'+hh+'" fill="'+c[1]+'"/>'+(hh>14?'<text x="'+cx+'" y="'+(y0+hh/2+4)+'" font-size="10.5" fill="#fff" text-anchor="middle">'+v+'</text>':'')});
+    [['Llamada','#a6192e'],['WhatsApp','#2d3e50'],['Email','#9aa9b9']].forEach(function(c){var v=x[c[0]];if(!v)return;var hh=ih*v/top;y0-=hh;o+='<rect x="'+(cx-bw/2)+'" y="'+y0+'" width="'+bw+'" height="'+hh+'" fill="'+c[1]+'"/>'+(hh>14&&!largo?'<text x="'+cx+'" y="'+(y0+hh/2+4)+'" font-size="10.5" fill="#fff" text-anchor="middle">'+v+'</text>':'')});
     o+='<text x="'+cx+'" y="'+(y0-5)+'" font-size="12" font-weight="600" fill="#2d3e50" text-anchor="middle">'+(tot||'')+'</text><text x="'+cx+'" y="'+(H-16)+'" font-size="11" fill="#5b6b7b" text-anchor="middle">'+x.dn+'</text><text x="'+cx+'" y="'+(H-3)+'" font-size="10" fill="#8794a3" text-anchor="middle">'+x.fecha+'</text>';
   });
   return o+'</svg><div class="pb-lg"><span><i style="background:#a6192e"></i>Llamadas</span><span><i style="background:#2d3e50"></i>WhatsApp</span><span><i style="background:#9aa9b9"></i>Emails</span></div>';
@@ -1286,7 +1287,7 @@ function pbBarras(arr,lab,val,color){
 function semanalHtml(d,logo){
   var k=function(n,t,c){return '<div class="pb-t pb-k '+(c||'')+'"><b>'+n+'</b><span>'+t+'</span></div>'};
   var nm=d.nNuevoMes+d.nReact||1,fe=d.fechas.slice(0,10),extra=d.fechas.length>10?'<div class="pb-sub">+ '+(d.fechas.length-10)+' fechas más · '+d.fechas.slice(10).reduce(function(a,x){return a+x.n},0)+' leads</div>':'';
-  var o='<div class="pb"><div class="pb-h">'+(logo?'<img src="'+esc(logo)+'" alt="">':'')+'<div><h2>Reporte semanal de gestión</h2><small>'+esc(d.cliente)+' · '+esc(d.asesor)+'</small></div><div class="sp"></div><div class="rg">Semana<b>'+esc(d.rango)+'</b></div></div>'+
+  var o='<div class="pb"><div class="pb-h">'+(logo?'<img src="'+esc(logo)+'" alt="">':'')+'<div><h2>'+(d.personal?'Reporte de gestión':'Reporte semanal de gestión')+'</h2><small>'+esc(d.cliente)+' · '+esc(d.asesor)+'</small></div><div class="sp"></div><div class="rg">'+(d.personal?'Periodo':'Semana')+'<b>'+esc(d.rango)+'</b></div></div>'+
   '<div class="pb-g">'+k(d.nGest,'Gestiones totales')+k(d.nTrab,'Leads trabajados')+k(d.pctResp+'%','Tasa de respuesta','ok')+k(d.agend,'Citas agendadas','ok')+k(d.ventas,'Ventas concretadas','ok')+k(d.perdSem,'Perdidos de la semana','r')+'</div>'+
   '<div class="pb-g"><div class="pb-t s8"><h4>Gestiones por día</h4>'+pbColumnas(d)+'</div><div class="pb-t s4"><h4>Resultado de los leads trabajados</h4>'+pbDona(d)+
   '<div class="pb-sub" style="margin-top:14px"><b>Nuevos del mes vs reactivación</b></div><div class="pb-st"><i style="width:'+Math.round(d.nNuevoMes/nm*100)+'%;background:#2d3e50"></i><i style="width:'+Math.round(d.nReact/nm*100)+'%;background:#9aa9b9"></i></div><div class="pb-lg" style="margin:0"><span><i style="background:#2d3e50"></i>Nuevos del mes: '+d.nNuevoMes+'</span><span><i style="background:#9aa9b9"></i>Reactivación: '+d.nReact+'</span></div></div></div>'+
@@ -1340,6 +1341,36 @@ function reportePdfHtml(texto,titulo,detalle){
    '</style></head><body><div class="top"><div class="lg"><img id="lg" src="'+logo+'" alt="Bebo y Mike Auto"></div><div class="tt"><div class="brand">Bebo &amp; Mike Mitsubishi</div><h1>'+esc(main||titulo)+'</h1></div><div class="meta">'+esc(sub)+'</div></div><div class="wrap">'+h+
    '</div><div class="foot"><span>Bebo &amp; Mike Mitsubishi</span><span>'+esc(titulo)+'</span></div></body></html>';
 }
+
+/* PDF del reporte semanal: se descarga directo (sin diálogo de impresión). Las librerías se cargan solo al usarlo. */
+function cargaScript(src){return new Promise(function(ok,no){if(document.querySelector('script[data-lib="'+src+'"]'))return ok();var s=document.createElement('script');s.src=src;s.dataset.lib=src;s.onload=ok;s.onerror=function(){no(new Error(src))};document.head.appendChild(s)})}
+function pdfSemanal(titulo){
+  var b=$('repPdf'),txt=b.textContent;b.disabled=true;b.textContent='Creando PDF…';
+  var host=null;
+  function fin(){b.disabled=false;b.textContent=txt;if(host&&host.parentNode)host.parentNode.removeChild(host)}
+  Promise.all([cargaScript('vendor/html2canvas.min.js'),cargaScript('vendor/jspdf.umd.min.js')]).then(function(){
+    pbEstilo();
+    host=document.createElement('div');host.style.cssText='position:fixed;left:-12000px;top:0;width:1120px;background:#fff';
+    host.innerHTML='<style>'+PB_CSS+'.pb{padding:0;background:#fff}.pb-k,.s4,.s5,.s7,.s8{}.pb-k{grid-column:span 2!important}.s4{grid-column:span 4!important}.s8{grid-column:span 8!important}.s12{grid-column:span 12!important}.pb-h{flex-wrap:nowrap!important}</style>'+semanalHtml(S.sem,'logo-bm.png');
+    document.body.appendChild(host);
+    var imgs=[].slice.call(host.querySelectorAll('img')).filter(function(i){return !i.complete});
+    return Promise.all(imgs.map(function(i){return new Promise(function(r){i.onload=i.onerror=r})})).then(function(){
+      return window.html2canvas(host,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});
+    });
+  }).then(function(cv){
+    var J=window.jspdf.jsPDF,pdf=new J({orientation:'landscape',unit:'mm',format:'letter'}),pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight(),m=8,w=pw-m*2,hmm=cv.height*w/cv.width,avail=ph-m*2;
+    if(hmm<=avail*1.5){ // cabe en una sola hoja (se reduce un poco si hace falta)
+      var fw=hmm<=avail?w:avail*cv.width/cv.height,fh=hmm<=avail?hmm:avail;
+      pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',(pw-fw)/2,m,fw,fh)}
+    else{ // el tablero es más alto que una hoja: se corta en páginas
+      var pxPage=Math.floor(avail*cv.width/w),y=0,first=true;
+      while(y<cv.height){var hh=Math.min(pxPage,cv.height-y),c2=document.createElement('canvas');c2.width=cv.width;c2.height=hh;var cx=c2.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c2.width,hh);cx.drawImage(cv,0,y,cv.width,hh,0,0,cv.width,hh);
+        if(!first)pdf.addPage();first=false;pdf.addImage(c2.toDataURL('image/jpeg',.95),'JPEG',m,m,w,hh*w/cv.width);y+=hh}
+    }
+    pdf.setProperties({title:titulo});
+    pdf.save(titulo+'.pdf');toast('PDF descargado: '+titulo+'.pdf');fin();
+  }).catch(function(e){fin();toast('No se pudo crear el PDF: '+(e&&e.message||e))});
+}
 function descargarPdf(){
   var t=$('repTxt').value;if(!t){toast('Genera el reporte primero');return}
   var cierre=$('repType').value==='cierre',sem=$('repType').value==='semanal',dia=$('repDate').value||today();
@@ -1351,13 +1382,7 @@ function descargarPdf(){
   })}
   if(sem){
     if(!S.sem){toast('Pulsa Generar primero');return}
-    var f0=document.createElement('iframe');f0.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f0);
-    var d0=f0.contentWindow.document;d0.open();
-    d0.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>@page{size:letter landscape;margin:8mm}body{margin:0;background:#fff}'+PB_CSS+'.pb{padding:0;background:#fff}</style></head><body>'+semanalHtml(S.sem,location.origin+'/logo-bm.png')+'</body></html>');d0.close();
-    var im=d0.querySelector('img'),lz=false;
-    function pr(){if(lz)return;lz=true;f0.contentWindow.focus();f0.contentWindow.print();setTimeout(function(){document.body.removeChild(f0)},60000)}
-    if(im&&!im.complete){im.onload=im.onerror=function(){setTimeout(pr,100)};setTimeout(pr,3000)}else setTimeout(pr,300);
-    toast('En el diálogo elige «Guardar como PDF»');return;
+    pdfSemanal(titulo);return;
   }
   (cierre?detalle():Promise.resolve(null)).catch(function(){return null}).then(function(det){
     if(cierre&&!det)toast('No se pudo armar el detalle de leads; pulsa Generar y vuelve a intentar');
