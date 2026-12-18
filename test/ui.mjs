@@ -91,7 +91,7 @@ try {
   await pg.evaluate(() => { window.S && (window.S.cq = null); });
   await pg.click('nav [data-v=dash]'); await pg.click('nav [data-v=cola]'); await pg.waitForSelector('.cq-run', { timeout: 8000 });
   ok((await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se retoma si se pierde el estado (recarga)');
-  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#bkpBtn')]);
+  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#mmBtn').then(() => pg.click('#bkpBtn'))]);
   const bk = fs.readFileSync(await dl.path(), 'utf8');
   ok(/^\ufeffFecha de creación,Nombre,/.test(bk) && /Respaldo leads Bebo y Mike \d{4}-\d{2}-\d{2}\.csv/.test(dl.suggestedFilename()) && bk.split('\r\n').length > 2, 'respaldo CSV descargado con encabezados y leads');
   await pg.click('#cqStop'); await pg.waitForTimeout(300);
@@ -175,7 +175,7 @@ try {
   const pdfD = await pg.evaluate(([x, d]) => reportePdfHtml(x, 'Reporte', d), ['\ud83c\udf19 *CIERRE DE GESTIÓN | JAROD*\n*Bebo & Mike – 16/12/2026*\n\n\u274c *NEGOCIOS PERDIDOS* (1)\n\n- Ana Vieja: texto largo.\n\n\u2705 *LEADS QUE RESPONDIERON* (0)\n\nNinguno hoy.\n\n\ud83d\udcc6 *Acumulado del mes*\n- Leads gestionados: 40\n\n\ud83d\udcc8 *Resultados*\n- Total: 1', det]);
   ok(pdfD.indexOf('Leads nuevos de hoy') > 0 && pdfD.indexOf('Luis Nuevo') < pdfD.indexOf('Negocios perdidos</h2>') + 9999 && pdfD.search(/Leads nuevos de hoy[^]*Negocios perdidos/) > 0 && pdfD.indexOf('Luis Nuevo') < pdfD.indexOf('Ana Vieja') && /Negocios perdidos/.test(pdfD) && /Sin respuesta/.test(pdfD) && /Compró en otro dealer/.test(pdfD) && /Reactivación/.test(pdfD) && /Negocio perdido/.test(pdfD) && !/texto largo/.test(pdfD) && /Canal: Pagada · Correo electrónico/.test(pdfD) && /Ingresó: 11\/02\/2026 5:55pm/.test(pdfD) && /Leads del 02\/11\/2026/.test(pdfD) && /<tr class="nw">/.test(pdfD) && /Nuevo de hoy/.test(pdfD) && /Resultados/.test(pdfD), 'PDF: leads clasificados en perdidos / respondieron / sin respuesta y agrupados por fecha de ingreso');
   ok((pdfD.match(/Acumulado del mes/g) || []).length === 1 && /<div class="rsm"><b>Acumulado del mes<\/b> · Leads gestionados: 40/.test(pdfD) && pdfD.indexOf('Acumulado del mes') < pdfD.indexOf('Resultados') && !/<h2>[^]*Acumulado del mes/.test(pdfD.split('<table')[pdfD.split('<table').length - 1].split('Resultados')[0].replace(/[^]*<\/table>/, '')), 'el PDF muestra el acumulado del mes en una sola línea');
-  await pg.click('#pullBtn'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('al día')");
+  await pg.click('#mmBtn').then(() => pg.click('#pullBtn')); await pg.waitForFunction("document.getElementById('toast').textContent.includes('al día')");
   ok((await pg.innerText('#toast')).includes('al día'), 'Traer de Invicta responde: ' + await pg.innerText('#toast'));
   await pg.waitForTimeout(5000);
   ok((await pg.innerText('#sheetBtn')).startsWith('Hoja: al día'), 'envío automático a la hoja: ' + await pg.innerText('#sheetBtn'));
@@ -221,7 +221,7 @@ try {
   // pegar datos masivos y eliminar
   await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
   const nAntes = await pg.locator('tr.row').count();
-  await pg.click('#pasteBtn'); await pg.waitForSelector('#pasteModal:not(.hide)');
+  await pg.click('#mmBtn').then(() => pg.click('#pasteBtn')); await pg.waitForSelector('#pasteModal:not(.hide)');
   await pg.fill('#pasteData', 'Fecha de creación\tNombre\tCorreo electrónico\tOrigen\tFormulario\tCanal\tEtapa\tPropietario\tEtiquetas\tTeléfono\n' +
     '12/14/2026 7:54am\tPegado Uno\tp1@x.com\tPagada\tFormulario Octubre IBP opt\tCorreo electrónico\tRegistrado\tUnassigned\t\t17874750001\n' +
     '12/13/2026 5:32am\tPegado Dos\t\tPagada\t\tMessenger\tRegistrado\tUnassigned\tIntake,messenger_ads\t\n');

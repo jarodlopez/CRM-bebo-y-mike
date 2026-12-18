@@ -55,11 +55,13 @@
   <h1 id="vTitle">Resumen</h1>
   <div class="sp"></div>
   <button class="btn" id="reload">Recargar</button>
-  <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta todos los leads y el Reporte FDL">Hoja: conectar</button>
-  <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
-  <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hide">
-  <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
-  <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
+  <div class="mm"><button class="btn" id="mmBtn" aria-haspopup="true">Más &#9662;</button><div class="mm-pop hide" id="mmPop">
+    <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta todos los leads y el Reporte FDL">Hoja: conectar</button>
+    <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
+    <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hide">
+    <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
+    <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
+  </div></div>
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
 </header>
 
@@ -1343,6 +1345,8 @@ $('impFile').onchange=function(e){
   r.readAsText(f,'utf-8');
 };
 
+$('mmBtn').onclick=function(e){e.stopPropagation();$('mmPop').classList.toggle('hide')};
+document.addEventListener('click',function(){$('mmPop').classList.add('hide')});
 var BKP_COLS=[['Fecha de creación','fecha'],['Nombre','nombre'],['Correo electrónico','correo'],['Origen','origen'],['Formulario','formulario'],['Canal','canal'],['Etapa','etapa'],['Propietario','propietario'],['Etiquetas','etiquetas'],['Teléfono','telefono'],['Número de teléfono secundario','telefono2'],['Número de WhatsApp','whatsapp'],['Prioridad','prioridad'],['Último contacto','ultimoContacto'],['Próximo seguimiento','proximo'],['Historial','historial'],['CRM ID','id'],['Vehículo de interés','vehiculo'],['Fecha y hora de la cita','citaFecha'],['Próxima acción','proxAccion'],['Reactivación','reactivado'],['Asistencia','asistencia'],['Cierre - Pago','cierre'],['Cargado al CRM','cargado'],['Intentos','intentos'],['Tareas pendientes',function(l){return (l.tareas||[]).filter(function(t){return !t.hecha}).map(function(t){return (t.fecha||'')+' '+(t.tipo||'')+' '+(t.nota||'')}).join(' | ')}]];
 function bkpCsv(leads){
   function q(v){v=v==null?'':String(v);return /[",\n\r;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
