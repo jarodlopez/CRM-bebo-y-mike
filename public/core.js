@@ -842,13 +842,21 @@ export function createApi({ fs, db, getEmail }) {
     if (!colaCache || colaCache.gen === gen) colaCache = { day: hoy, t: Date.now(), v, gen };
     return v;
   };
-  let colaGen = 0;
+  let colaGen = 0, semCache = new Map();
+  const semFn = api.getSemanal;
+  api.getSemanal = async (dateStr, opts) => {
+    const k = [dateStr || '', (opts && opts.hasta) || '', (opts && opts.usuario) || '', (opts && opts.asesor) || '', dayKey(new Date())].join('|'), c = semCache.get(k), g = colaGen;
+    if (c && Date.now() - c.t < 120000) return c.v;
+    const v = await semFn(dateStr, opts);
+    if (g === colaGen) semCache.set(k, { t: Date.now(), v });
+    return v;
+  };
   ['getBootstrap', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     if (!fn) return;
     api[k] = async (...a) => {
-      colaGen++; colaCache = { gen: colaGen, t: 0 };
-      try { return await fn(...a); } finally { colaGen++; colaCache = { gen: colaGen, t: 0 }; }
+      colaGen++; colaCache = { gen: colaGen, t: 0 }; semCache = new Map();
+      try { return await fn(...a); } finally { colaGen++; colaCache = { gen: colaGen, t: 0 }; semCache = new Map(); }
     };
   });
 

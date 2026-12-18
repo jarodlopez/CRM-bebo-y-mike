@@ -49,6 +49,15 @@ try {
   ok((await pg.locator('#homeBody .cq-kpi').count()) === 4 && /requieren atención/i.test(await pg.innerText('#homeBody')), 'Inicio: saludo, 4 indicadores y tablero de atención');
   await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
   ok(/0\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')), 'KPI de llamadas: 0 / 30 al día');
+  await pg.waitForSelector('#rsBoard .rs-k', { timeout: 8000 }); await pg.waitForTimeout(1300);
+  ok((await pg.locator('#rsBoard .rs-k').count()) === 6 && (await pg.locator('#rsBoard .rs-c').count()) === 5 && /Gestiones por día/i.test(await pg.innerText('#rsBoard')), 'Resumen: tablero con 6 tarjetas de color y 5 de gráficas');
+  ok(await pg.evaluate(() => [...document.querySelectorAll('#rsBoard em[data-n]')].every((e) => e.textContent === e.dataset.n + (e.dataset.s || ''))), 'Resumen: los números animados terminan en su valor real');
+  const bg = await pg.evaluate(() => [...document.querySelectorAll('#rsBoard .rs-k')].map((e) => getComputedStyle(e).backgroundImage.includes('gradient')));
+  ok(bg.every(Boolean), 'Resumen: cada tarjeta tiene su color de fondo');
+  await pg.click('#dashFilters [data-preset=month]'); await pg.waitForFunction("/Periodo/.test(document.querySelector('#rsBoard .rs-bar b').textContent)"); await pg.waitForTimeout(1200);
+  ok(/Periodo 01-12-2026 al 18-12-2026/.test(await pg.innerText('#rsBoard .rs-bar b')), 'Resumen: el filtro «Este mes» cambia el tablero');
+  if (process.env.SHOTS) { const sp = (n) => pg.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); await sp('pc-resumen'); await pg.setViewportSize({ width: 390, height: 900 }); await pg.waitForTimeout(1300); await sp('movil-resumen'); await pg.setViewportSize({ width: 1400, height: 900 }); }
+  await pg.click('#dashFilters [data-clear]'); await pg.waitForTimeout(400);
   ok(/0\s*\/ 150 puntos del día/.test(await pg.innerText('#ctl')), 'KPI de puntos: 0 / 150 (30 llamadas × 5)');
   const SH = process.env.SHOTS; // SHOTS=carpeta → guarda capturas de las vistas
   const shot = async (n) => { if (SH) await pg.screenshot({ path: path.join(SH, n + '.png') }); };
