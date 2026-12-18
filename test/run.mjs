@@ -371,5 +371,42 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     await api2.deleteLeads([a1.id, a2.id]);
     console.log('semanal OK');
   }
+  {
+    // velocidad de respuesta: minutos desde que entra el lead hasta su primer intento
+    const v0 = (await api2.getSemanal(dayKey(new Date()), { usuario: 'all' })).velocidad;
+    const a1 = await api2.createLead({ nombre: 'Vel Uno', whatsapp: '507001', correo: 'v1@x.com' });
+    const a2 = await api2.createLead({ nombre: 'Vel Dos', whatsapp: '507002', correo: 'v2@x.com' });
+    await api2.registrarIntento(a1.id, 'Llamada', 'Contestó');
+    const v = (await api2.getSemanal(dayKey(new Date()), { usuario: 'all' })).velocidad;
+    assert.strictEqual(v.n - v0.n, 1, JSON.stringify(v)); assert.strictEqual(v.sinTocar - v0.sinTocar, 1, JSON.stringify(v));
+    assert.ok(v.mediana !== null && v.mediana <= 1 && v.pct15 > 0, JSON.stringify(v));
+    await api2.deleteLeads([a1.id, a2.id]);
+    console.log('velocidad OK');
+  }
+  {
+    // tiempo real: la primera foto reemplaza al getDocs; después llegan solo los cambios y recargar no lee nada
+    let emit = null, errf = null; const avisos = [];
+    const fsL = Object.assign({}, fs2, { onSnapshot: (c, next, err) => { emit = next; errf = err;
+      setTimeout(() => next({ docs: Object.entries(fs2.store.data.leads || {}).map(([id, d]) => ({ id, data: () => d })) }), 0); return () => {}; } });
+    let leadReads = 0; fsL.getDocs = (q) => { if ((q.name || q.col) === 'leads') leadReads++; return fs2.getDocs(q); };
+    const apiL = createApi({ fs: fsL, db: {}, getEmail: () => email, onLive: (c) => avisos.push(...c) });
+    const b0 = await apiL.getBootstrap();
+    const nLeads = Object.keys(fs2.store.data.leads || {}).length;
+    assert.strictEqual(b0.leads.length, nLeads, 'la primera foto trae todos los leads');
+    await apiL.getBootstrap(); assert.strictEqual(leadReads, 0, 'con el oyente vivo no se usa getDocs para los leads');
+    const ch = (tipo, id, d, pend) => ({ type: tipo, doc: { id, data: () => d, metadata: { hasPendingWrites: !!pend } } });
+    const vd = { nombre: 'En Vivo', etapa: 'Nuevo', fecha: '12/18/2026 9:00am', cargado: dayKey(new Date()) }; fs2.store.data.leads.vivo1 = vd;
+    emit({ docChanges: () => [ch('added', 'vivo1', vd), ch('modified', 'local1', { nombre: 'Mío', etapa: 'Ganado', cargado: dayKey(new Date()) }, true)] });
+    assert.ok((await apiL.getBootstrap()).leads.find((l) => l.id === 'vivo1'), 'el lead que entró en vivo ya está en memoria');
+    assert.strictEqual(avisos.length, 1, 'solo se avisa de cambios de otras personas'); assert.strictEqual(avisos[0].lead.nombre, 'En Vivo');
+    delete fs2.store.data.leads.vivo1;
+    emit({ docChanges: () => [ch('removed', 'vivo1', {})] });
+    assert.ok(!(await apiL.getBootstrap()).leads.find((l) => l.id === 'vivo1'), 'el lead borrado sale de memoria');
+    // si el oyente se cae, se vuelve al getDocs de siempre
+    errf(new Error('permiso')); let llamadas = 0;
+    fsL.onSnapshot = (c, next, err) => { llamadas++; setTimeout(() => err(new Error('sin red')), 0); return () => {}; };
+    const b2 = await apiL.getBootstrap(); assert.ok(llamadas === 1 && leadReads === 1 && b2.leads.length === nLeads, 'fallback a getDocs');
+    console.log('tiempo real OK');
+  }
   console.log('tareas OK');
 }

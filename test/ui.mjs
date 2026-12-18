@@ -20,7 +20,7 @@ export async function signInWithEmailAndPassword(a,email,pass){
 export async function signOut(){ user=null; ls.forEach(f=>f(null)) }
 export async function sendPasswordResetEmail(){}
 `;
-const FS = fs.readFileSync(path.join(ROOT, 'fake_fs.js'), 'utf8') + '\nexport function getFirestore(){return {}}\nglobalThis.__fs=store;\nexport async function getDoc(r){const d=(store.data[r.col]||{})[r.id];return {exists:()=>!!d,data:()=>d}}\nexport async function setDoc(){}\n';
+const FS = fs.readFileSync(path.join(ROOT, 'fake_fs.js'), 'utf8') + '\nexport function getFirestore(){return {}}\nexport const onSnapshot=undefined;\nglobalThis.__fs=store;\nexport async function getDoc(r){const d=(store.data[r.col]||{})[r.id];return {exists:()=>!!d,data:()=>d}}\nexport async function setDoc(){}\n';
 const CSV = 'Fecha de creación,Nombre,Correo electrónico,Origen,Canal,Etapa,Propietario,Etiquetas,Teléfono,Número de WhatsApp\n' +
   '12/08/2026 1:14am,Ana Pérez,ana@x.com,Meta,Facebook,Registrado,Unassigned,ad_id.1,505111,505111\n' +
   '12/07/2026 3:00pm,Luis Gómez,,Orgánica,,Por agendar,Mike,,505222,\n';
@@ -50,7 +50,9 @@ try {
   await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
   ok(/0\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')), 'KPI de llamadas: 0 / 30 al día');
   await pg.waitForSelector('#rsBoard .rs-k', { timeout: 8000 }); await pg.waitForTimeout(1300);
-  ok((await pg.locator('#rsBoard .rs-k').count()) === 6 && (await pg.locator('#rsBoard .rs-c').count()) === 5 && /Gestiones por día/i.test(await pg.innerText('#rsBoard')), 'Resumen: tablero con 6 tarjetas de color y 5 de gráficas');
+  ok((await pg.locator('#rsBoard .rs-k').count()) === 6 && (await pg.locator('#rsBoard .rs-c').count()) === 7 && /Gestiones por día/i.test(await pg.innerText('#rsBoard')), 'Resumen: tablero con 6 tarjetas de color y 7 de gráficas');
+  ok(/Velocidad de respuesta/i.test(await pg.innerText('#rsBoard .rs-vel')), 'Resumen: tarjeta de velocidad de respuesta');
+  ok(await pg.locator('#rsBoard .rs-camp').count() === 1, 'Resumen: reporte de campañas');
   ok(await pg.evaluate(() => [...document.querySelectorAll('#rsBoard em[data-n]')].every((e) => e.textContent === e.dataset.n + (e.dataset.s || ''))), 'Resumen: los números animados terminan en su valor real');
   const bg = await pg.evaluate(() => [...document.querySelectorAll('#rsBoard .rs-k')].map((e) => getComputedStyle(e).backgroundImage.includes('gradient')));
   ok(bg.every(Boolean), 'Resumen: cada tarjeta tiene su color de fondo');
@@ -274,6 +276,49 @@ try {
   await pg.locator('tr.row').first().click(); await pg.waitForSelector('#delBtn');
   await pg.click('#delBtn'); await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n - 1, nAntes, { timeout: 8000 });
   ok(true, 'eliminar desde el panel del lead');
+  // ---- contacto en un toque, velocidad, alertas, agenda, campañas, duplicados y cambios en vivo ----
+  await pg.evaluate(async () => { const n = await api.createLead({ nombre: 'Rápido Hoy', telefono: '+1787444' }); n._t = Date.now(); S.leads.unshift(n); });
+  await pg.click('nav [data-v=cola]'); await pg.waitForSelector('#colaBody .qr .qb', { timeout: 8000 });
+  ok(await pg.locator('#colaBody .qr', { hasText: 'Rápido Hoy' }).locator('.urg').count() === 1, 'cola: el lead que entró hoy sin contacto muestra cuánto lleva esperando');
+  ok(await pg.evaluate(() => !!document.querySelector('#colaBody .cq-sec .qr .urg') && document.querySelector('#colaBody .cq-sec .qr').contains(document.querySelector('#colaBody .cq-sec .qr .urg'))), 'cola: los recién entrados sin contacto van primero');
+  if (SH) { await shot('pc-cola-toque'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-cola-toque'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
+  const qid = await pg.evaluate(() => { const b = document.querySelector('#colaBody .qr .qb[data-qa=Llamada]'); b.addEventListener('click', (e) => e.preventDefault()); b.click(); return b.closest('.qr').dataset.id; });
+  await pg.waitForSelector('.qres [data-qres]');
+  const h0 = await pg.evaluate((id) => byId(id).historial, qid);
+  await pg.locator('.qres [data-qres]').first().click();
+  await pg.waitForFunction((a) => byId(a[0]).historial !== a[1], [qid, h0], { timeout: 8000 });
+  ok(/Llamada/.test(await pg.evaluate((id) => byId(id).historial.split('\n')[0], qid)), 'cola: llamar en un toque y anotar cómo salió registra el intento');
+  await pg.click('nav [data-v=home]'); await pg.waitForSelector('#homeBody .al, #homeBody .al-ok', { timeout: 8000 });
+  await pg.evaluate(() => { localStorage.removeItem('bkp_last'); }); await pg.click('nav [data-v=list]'); await pg.click('nav [data-v=home]');
+  await pg.waitForSelector('.al-i[data-al=bk]', { timeout: 8000 }); ok(true, 'Inicio: alerta de respaldo pendiente');
+  if (SH) { await shot('pc-alertas'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-alertas'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
+  const [dl2] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-albk]')]);
+  ok(/Respaldo leads/.test(dl2.suggestedFilename()) && await pg.locator('.al-i[data-al=bk]').count() === 0, 'Inicio: descargar el respaldo desde la alerta la quita');
+  const aid = await pg.evaluate(async () => { const l = S.leads.find((x) => x.etapa !== 'Perdido'); const n = await api.updateLead(l.id, { citaFecha: today() + 'T10:30', asistencia: '' }); replaceLead(n); return l.id; });
+  await pg.click('nav [data-v=agenda]'); await pg.waitForSelector('.ag-c[data-id="' + aid + '"]', { timeout: 8000 });
+  ok(/10:30 AM/.test(await pg.innerText('.ag-c[data-id="' + aid + '"]')) && await pg.locator('.ag-d.hoy .ag-c').count() >= 1, 'Agenda: la cita sale en el día de hoy con su hora');
+  await pg.click('.ag-c[data-id="' + aid + '"] [data-asis="SI ✅"]');
+  await pg.waitForSelector('.ag-c.as[data-id="' + aid + '"]', { timeout: 8000 });
+  ok(await pg.evaluate((id) => /^SI/.test(byId(id).asistencia), aid), 'Agenda: marcar Asistió guarda la asistencia');
+  if (SH) { await shot('pc-agenda'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-agenda'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
+  await pg.click('[data-ag="7"]'); ok(await pg.locator('.ag-c[data-id="' + aid + '"]').count() === 0, 'Agenda: pasar a la semana siguiente');
+  await pg.click('[data-ag=hoy]'); await pg.waitForSelector('.ag-c[data-id="' + aid + '"]');
+  await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#rsBoard .rs-camp', { timeout: 8000 });
+  await pg.click('[data-camp=canal]'); await pg.waitForFunction(() => /Canal/.test((document.querySelector('.rs-camp th') || {}).textContent || ''));
+  ok(true, 'Resumen: campañas por canal');
+  await pg.click('[data-camp=ad]'); await pg.waitForFunction(() => /Anuncio/.test((document.querySelector('.rs-camp th') || {}).textContent || ''));
+  if (SH) { await pg.locator('.rs-vel').scrollIntoViewIfNeeded(); await shot('pc-campanas'); }
+  await pg.click('#newBtn'); await pg.fill('#n_telefono', '+1787444'); await pg.click('#createBtn');
+  await pg.waitForSelector('#dupBox'); ok(/Rápido Hoy/.test(await pg.innerText('#dupBox')), 'crear lead: avisa que ya existe uno con ese teléfono');
+  if (SH) await shot('pc-duplicado');
+  await pg.fill('#n_telefono', '+1787999'); ok(await pg.locator('#dupBox').count() === 0, 'crear lead: cambiar el teléfono quita el aviso');
+  await pg.click('#dClose');
+  await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
+  const orig = await pg.evaluate(() => { const l = JSON.parse(JSON.stringify(S.leads[0])), o = l.nombre; l.nombre = 'Cambiado En Vivo'; window.dispatchEvent(new CustomEvent('leadsvivos', { detail: [{ tipo: 'modified', id: l.id, lead: l }] })); return [l.id, o]; });
+  await pg.waitForSelector('tr.row:has-text("Cambiado En Vivo")', { timeout: 5000 }); ok(true, 'cambios en vivo de otra persona se ven en Leads sin recargar');
+  await pg.evaluate((a) => { const l = JSON.parse(JSON.stringify(byId(a[0]))); l.nombre = a[1]; window.dispatchEvent(new CustomEvent('leadsvivos', { detail: [{ tipo: 'modified', id: l.id, lead: l }] })); }, orig);
+  await pg.click('nav [data-v=home]'); await pg.evaluate(() => { const l = JSON.parse(JSON.stringify(S.leads[0])); window.dispatchEvent(new CustomEvent('leadsvivos', { detail: [{ tipo: 'modified', id: l.id, lead: l }] })); });
+  await pg.waitForSelector('#liveBar', { timeout: 5000 }); await pg.click('#liveBar'); ok(await pg.locator('#liveBar').count() === 0, 'Inicio: aviso de cambios en vivo para actualizar cuando quieras');
   await pg.click('nav [data-v=cli]'); await pg.waitForSelector('.cl-k');
   ok((await pg.locator('.cl-k').count()) === 7, 'vista clienta: 7 indicadores (con llamadas y WhatsApp aparte)');
   const cb = await pg.textContent('#cliBody'); ok(cb.includes('del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');

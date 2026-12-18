@@ -154,7 +154,7 @@ export function sheetLead(l) {
 }
 
 // ---------- API ----------
-export function createApi({ fs, db, getEmail }) {
+export function createApi({ fs, db, getEmail, onLive }) {
   const { collection, doc, getDocs, query, where, writeBatch, increment } = fs;
   const leadsCol = () => collection(db, 'leads');
   const logCol = () => collection(db, 'log');
@@ -173,7 +173,41 @@ export function createApi({ fs, db, getEmail }) {
     return o;
   }
 
+  // Tiempo real: si el entorno trae onSnapshot, la PRIMERA foto reemplaza al getDocs (mismo costo) y después solo se
+  // cobran los leads que cambian. Mientras el oyente esté vivo, volver a "cargar" no lee nada: la memoria ya está al día.
+  // Si falla (sin permiso, sin red, sesión cerrada) se apaga y se vuelve al getDocs de siempre.
+  let live = null, alCambiar = () => {};
+  function startLive() {
+    return new Promise((resolve, reject) => {
+      let first = true;
+      const yo = live = { ok: false };
+      try {
+        yo.unsub = fs.onSnapshot(leadsCol(), (snap) => {
+          if (live !== yo) return;
+          if (first) {
+            first = false; cache.clear();
+            snap.docs.forEach((d) => cache.set(d.id, toLead(d.id, d.data())));
+            yo.ok = true; resolve(); return;
+          }
+          const out = [];
+          snap.docChanges().forEach((ch) => {
+            const id = ch.doc.id;
+            if (ch.type === 'removed') cache.delete(id); else cache.set(id, toLead(id, ch.doc.data()));
+            // los cambios hechos desde este mismo navegador ya los pintó la interfaz: solo se avisa de los de otras personas
+            if (!(ch.doc.metadata && ch.doc.metadata.hasPendingWrites)) out.push({ tipo: ch.type, id, lead: ch.type === 'removed' ? null : cache.get(id) });
+          });
+          if (out.length) { alCambiar(); if (onLive) onLive(out); }
+        }, (err) => {
+          if (live === yo) live = null;
+          if (first) { first = false; reject(err); }
+        });
+      } catch (e) { if (live === yo) live = null; reject(e); }
+    });
+  }
   async function loadLeads() {
+    if (live && live.ok) return;
+    if (live && live.p) { try { await live.p; return; } catch (e) { /* cae al getDocs */ } }
+    else if (fs.onSnapshot && !live) { const p = startLive(); if (live) live.p = p; try { await p; return; } catch (e) { /* cae al getDocs */ } }
     const snap = await getDocs(leadsCol());
     cache.clear();
     snap.docs.forEach((d) => cache.set(d.id, toLead(d.id, d.data())));
@@ -843,6 +877,7 @@ export function createApi({ fs, db, getEmail }) {
     return v;
   };
   let colaGen = 0, semCache = new Map();
+  alCambiar = () => { colaGen++; colaCache = { gen: colaGen, t: 0 }; semCache = new Map(); };
   const semFn = api.getSemanal;
   api.getSemanal = async (dateStr, opts) => {
     const k = [dateStr || '', (opts && opts.hasta) || '', (opts && opts.usuario) || '', (opts && opts.asesor) || '', dayKey(new Date())].join('|'), c = semCache.get(k), g = colaGen;
@@ -984,6 +1019,15 @@ export function createApi({ fs, db, getEmail }) {
     trabajados.forEach((id) => { const l = leadById.get(id), f = (l && fechaToKey(l.fecha)) || 'Sin fecha'; porIngreso[f] = (porIngreso[f] || 0) + 1; });
     const fechas = Object.keys(porIngreso).filter((f) => f !== 'Sin fecha').sort().reverse().concat(porIngreso['Sin fecha'] ? ['Sin fecha'] : []).map((f) => ({ f, fecha: f === 'Sin fecha' ? f : dmy(f), n: porIngreso[f] }));
     const porEtapa = {}; todos.forEach((l) => { porEtapa[l.etapa] = (porEtapa[l.etapa] || 0) + 1; });
+    // velocidad de respuesta: minutos entre que entra el lead y su primer intento de contacto (solo leads que entraron en el rango)
+    const primero = {}; logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && x.ts && (!primero[x.id] || x.ts < primero[x.id])) primero[x.id] = x.ts; });
+    const mins = []; let sinTocar = 0;
+    todos.forEach((l) => { const f = fechaToKey(l.fecha); if (!f || f < lunes || f > hasta) return; const t0 = fechaTs(l.fecha);
+      if (!primero[l.id]) { if (l.etapa !== 'Perdido') sinTocar++; return; }
+      if (t0 && primero[l.id] >= t0) mins.push(Math.round((primero[l.id] - t0) / 60000)); });
+    mins.sort((a, b) => a - b);
+    const velocidad = { n: mins.length, mediana: mins.length ? mins[Math.floor((mins.length - 1) / 2)] : null,
+      pct15: mins.length ? Math.round((mins.filter((m) => m <= 15).length / mins.length) * 100) : 0, sinTocar };
     const nGest = tot.Llamada + tot.WhatsApp + tot.Email;
     return {
       asesor, cliente: CONFIG.CLIENT_NAME, lunes, hasta, personal, rango: dmy(lunes) + ' al ' + dmy(hasta),
@@ -995,6 +1039,7 @@ export function createApi({ fs, db, getEmail }) {
       activos: activos.length, sinGestion: activos.filter((l) => !trab[l.id]).length,
       agend: Object.keys(agend).length, ventas: Object.keys(ventas).length, perdSem: Object.keys(perdSem).length,
       perdTotal: todos.filter((l) => l.etapa === 'Perdido').length, totalLeads: todos.length,
+      velocidad,
       citas: { total: citas.length, asist, noAs, porDef: citas.length - asist - noAs },
       fechas, etapas: CONFIG.STAGES.filter((e) => porEtapa[e]).map((e) => ({ e, n: porEtapa[e] }))
     };

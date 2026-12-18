@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, writeBatch, increment }
+import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, writeBatch, increment, onSnapshot }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { createApi } from "./core.js";
 import { createSheetSync } from "./sheet.js";
@@ -19,9 +19,11 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const core = createApi({
-  fs: { collection, doc, getDocs, query, where, writeBatch, increment },
+  fs: { collection, doc, getDocs, query, where, writeBatch, increment, onSnapshot },
   db,
-  getEmail: () => (auth.currentUser ? auth.currentUser.email : '')
+  getEmail: () => (auth.currentUser ? auth.currentUser.email : ''),
+  // cambios que hizo otra persona en los leads: la interfaz los recibe sin recargar
+  onLive: (cambios) => window.dispatchEvent(new CustomEvent('leadsvivos', { detail: JSON.parse(JSON.stringify(cambios)) }))
 });
 
 // Contenido de la guía de llamada: un solo documento kb/guia, guardado como texto JSON

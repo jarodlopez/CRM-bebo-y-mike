@@ -39,6 +39,7 @@
       <button data-v="dash" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Resumen</span></button>
       <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
       <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
+      <button data-v="agenda" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg><span>Agenda de citas</span></button>
       <button data-v="react" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span></button>
     </div>
     <div class="grp">
@@ -101,6 +102,7 @@
     <div class="user" id="repHint" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
   </section>
 
+  <section id="v-agenda" class="hide"><div id="agBody"></div></section>
   <section id="v-react" class="hide"><div id="reactBody"></div></section>
   <section id="v-cli" class="hide"><div id="cliBody"></div></section>
 
@@ -192,7 +194,7 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 var LOADED=0,DIA='';
 function load(){
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
-  ['home','guia','bandeja','dash','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['home','guia','bandeja','dash','list','cola','agenda','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
@@ -287,10 +289,10 @@ function filtered(ignoreStage){
 // ---------- vistas ----------
 function render(){
   if(S.view==='pipe'){S.view='list';S.lmode='pipe'}
-  ['home','guia','bandeja','dash','list','cola','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['home','guia','bandeja','dash','list','cola','agenda','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
   $('bkBtn').classList.toggle('on',S.view==='bandeja');if(S.view==='bandeja')$('vTitle').textContent='Respaldo de la hoja';
-  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
+  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='agenda')renderAgenda();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
 }
 $('bkBtn').addEventListener('click',function(){S.view='bandeja';render()});
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
@@ -333,8 +335,12 @@ function loadBoard(){
     if(tok!==S.rsTok||!$('rsBoard'))return;
     S.rsData=d;$('rsBoard').innerHTML=resumenHtml(d,who);animaNums($('rsBoard'));
     var s=$('rsWho');if(s)s.onchange=function(){lsSet('rep_who',this.value);loadBoard()};
+    var b=$('rsBoard');
+    b.onclick=function(e){var c=e.target.closest('[data-camp]');if(!c)return;S.campBy=c.dataset.camp;repintaCamp()};
+    b.onchange=function(e){var i=e.target.closest('.camp-g');if(!i)return;var G=campGastos(),v=Math.max(0,+i.value||0);if(v)G[i.dataset.ad]=v;else delete G[i.dataset.ad];lsSet('cc_gastos',JSON.stringify(G));repintaCamp()};
   }).catch(function(e){if($('rsBoard'))$('rsBoard').innerHTML='<div class="user">No se pudo cargar el tablero: '+esc(e&&e.message||e)+'</div>'});
 }
+function repintaCamp(){var o=document.querySelector('#rsBoard .rs-camp');if(o&&S.rsData){var t=document.createElement('div');t.innerHTML=campHtml(S.rsData);o.replaceWith(t.firstChild)}}
 function rsK(cls,key,n,suf,label,sub){return '<div class="rs-k '+cls+'"><span class="rs-i">'+svg(RS_ICO[key])+'</span><b><em data-k="'+key+'" data-n="'+n+'" data-s="'+(suf||'')+'">0'+(suf||'')+'</em></b><span class="rs-l">'+label+'</span><span class="rs-s">'+sub+'</span></div>'}
 function resumenHtml(d,who){
   var nm=d.nNuevoMes+d.nReact||1;
@@ -346,12 +352,58 @@ function resumenHtml(d,who){
     rsK('d','c',d.agend,'','Citas agendadas',d.citas.total+' citas en el periodo')+
     rsK('e','v',d.ventas,'','Ventas concretadas',d.ventas?'¡Buen cierre!':'Aún sin ventas')+
     rsK('f','p',d.perdSem,'','Perdidos del periodo',d.perdTotal+' perdidos en total')+'</div>'+
+  velHtml(d.velocidad)+campHtml(d)+
   '<div class="rs-g"><div class="rs-c t1 s8"><h4>Gestiones por día</h4>'+pbColumnas(d)+'</div>'+
     '<div class="rs-c t2 s4"><h4>Resultado de los leads trabajados</h4>'+pbDona(d)+'<div class="rs-m"><b>Nuevos del mes vs reactivación</b></div><div class="pb-st"><i style="width:'+Math.round(d.nNuevoMes/nm*100)+'%;background:#2d3e50"></i><i style="width:'+Math.round(d.nReact/nm*100)+'%;background:#9aa9b9"></i></div></div></div>'+
   '<div class="rs-g"><div class="rs-c t3 s4"><h4>Leads trabajados por fecha de ingreso</h4>'+pbBarras(d.fechas.slice(0,10),function(x){return x.fecha},function(x){return x.n},'#a6192e')+'</div>'+
     '<div class="rs-c t4 s4"><h4>Leads por etapa hoy</h4>'+pbBarras(d.etapas,function(x){return x.e},function(x){return x.n})+'</div>'+
     '<div class="rs-c t5 s4"><h4>Citas y base de leads</h4><div class="pb-3"><div><b><em data-k="as" data-n="'+d.citas.asist+'">0</em></b><span>Asistieron</span></div><div><b><em data-k="na" data-n="'+d.citas.noAs+'">0</em></b><span>No asistieron</span></div><div><b><em data-k="pd" data-n="'+d.citas.porDef+'">0</em></b><span>Por definir</span></div></div>'+
     '<div class="pb-3" style="margin-top:16px"><div><b><em data-k="ns" data-n="'+d.nuevosSem+'">0</em></b><span>Leads nuevos</span></div><div><b><em data-k="sg" data-n="'+d.sinGestion+'">0</em></b><span>Activos sin gestión (de '+d.activos+')</span></div><div><b><em data-k="pt" data-n="'+d.perdTotal+'">0</em></b><span>Perdidos totales (de '+d.totalLeads+')</span></div></div></div></div>';
+}
+function durTxt(m){if(m==null)return '—';if(m<60)return m+' min';if(m<1440)return Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':'');var dd=Math.round(m/1440);return dd+(dd===1?' día':' días')}
+function velHtml(v){
+  if(!v)return '';
+  var c=v.mediana==null?'':v.mediana<=15?'ok':v.mediana<=60?'md':'bad';
+  return '<div class="rs-c t2 rs-vel"><h4>'+svg('bolt')+' Velocidad de respuesta <small>leads que entraron en el periodo</small></h4><div class="pb-3">'+
+    '<div class="'+c+'"><b>'+durTxt(v.mediana)+'</b><span>Mediana hasta el primer contacto</span></div>'+
+    '<div><b><em data-k="p15" data-s="%" data-n="'+v.pct15+'">0</em></b><span>Contactados en 15 min o menos (de '+v.n+')</span></div>'+
+    '<div'+(v.sinTocar?' class="bad"':'')+'><b><em data-k="stq" data-n="'+v.sinTocar+'">0</em></b><span>Entraron y siguen sin contacto</span></div></div></div>';
+}
+/* campañas: conversión por anuncio o canal de los leads que ENTRARON en el periodo (sale de la memoria, sin lecturas) */
+var AGENDA_ET=['Confirmación de cita','En proceso de documentos','Ganado'];
+function campFilas(d,by){
+  var g={};
+  (S.leads||[]).forEach(function(l){
+    var m=/(\d+)\/(\d+)\/(\d{4})/.exec(String(l.fecha||''));if(!m)return;
+    var k=m[3]+'-'+('0'+m[1]).slice(-2)+'-'+('0'+m[2]).slice(-2);if(k<d.lunes||k>d.hasta)return;
+    var key=by==='canal'?(l.canal||l.origen||'Sin canal'):(adId(l)||'Sin anuncio');
+    var r=g[key]||(g[key]={key:key,forms:{},leads:0,cont:0,citas:0,ventas:0,perd:0});
+    r.leads++;if(l.formulario)r.forms[l.formulario]=(r.forms[l.formulario]||0)+1;
+    if(String(l.ultimoContacto||'').trim()||l.etapa!=='Nuevo')r.cont++;
+    if(AGENDA_ET.indexOf(l.etapa)!==-1||(l.citaFecha&&l.etapa!=='Perdido'))r.citas++;
+    if(l.etapa==='Ganado')r.ventas++;if(l.etapa==='Perdido')r.perd++;
+  });
+  return Object.keys(g).map(function(k){var r=g[k],f=Object.keys(r.forms).sort(function(a,b){return r.forms[b]-r.forms[a]});r.form=f[0]||'';return r})
+    .sort(function(a,b){return b.leads-a.leads});
+}
+function campGastos(){try{return JSON.parse(lsGet('cc_gastos')||'{}')||{}}catch(e){return {}}}
+function pct(a,b){return b?Math.round(a/b*100)+'%':'—'}
+function campHtml(d){
+  var by=S.campBy||'ad',rows=campFilas(d,by),G=campGastos(),T={leads:0,cont:0,citas:0,ventas:0,perd:0};
+  var h='<div class="rs-c t3 rs-camp"><h4>'+svg('trend')+' Campañas: de lead a venta <small>leads que entraron en el periodo</small>'+
+    '<span class="pills sm"><button type="button" class="pill'+(by==='ad'?' on':'')+'" data-camp="ad">Por anuncio</button><button type="button" class="pill'+(by==='canal'?' on':'')+'" data-camp="canal">Por canal</button></span></h4>';
+  if(!rows.length)return h+'<div class="cq-empty">No entraron leads en este periodo</div></div>';
+  h+='<div class="camp-w"><table class="camp"><thead><tr><th>'+(by==='ad'?'Anuncio':'Canal')+'</th><th>Leads</th><th>Contactados</th><th>Citas</th><th>% cita</th><th>Ventas</th><th>Perdidos</th>'+(by==='ad'?'<th>Gasto ($)</th><th>Costo por lead</th><th>Costo por cita</th>':'')+'</tr></thead><tbody>';
+  rows.forEach(function(r){
+    ['leads','cont','citas','ventas','perd'].forEach(function(k){T[k]+=r[k]});
+    var gs=by==='ad'&&r.key!=='Sin anuncio'?+G[r.key]||0:0;
+    h+='<tr><td><b>'+esc(by==='ad'&&r.key!=='Sin anuncio'?'…'+r.key.slice(-6):r.key)+'</b>'+(by==='ad'&&r.form?'<small>'+esc(r.form)+'</small>':'')+'</td>'+
+      '<td>'+r.leads+'</td><td>'+r.cont+' <span class="pc">'+pct(r.cont,r.leads)+'</span></td><td>'+r.citas+'</td><td><b>'+pct(r.citas,r.leads)+'</b></td><td>'+r.ventas+'</td><td>'+r.perd+'</td>'+
+      (by==='ad'?(r.key==='Sin anuncio'?'<td></td><td></td><td></td>':'<td><input type="number" min="0" step="1" class="camp-g" data-ad="'+esc(r.key)+'" value="'+(gs||'')+'" placeholder="0"></td><td>'+(gs?'$'+(gs/r.leads).toFixed(2):'—')+'</td><td>'+(gs&&r.citas?'$'+(gs/r.citas).toFixed(2):'—')+'</td>'):'')+'</tr>';
+  });
+  h+='</tbody><tfoot><tr><td>Total</td><td>'+T.leads+'</td><td>'+T.cont+' <span class="pc">'+pct(T.cont,T.leads)+'</span></td><td>'+T.citas+'</td><td><b>'+pct(T.citas,T.leads)+'</b></td><td>'+T.ventas+'</td><td>'+T.perd+'</td>'+(by==='ad'?'<td colspan="3"></td>':'')+'</tr></tfoot></table></div>'+
+    (by==='ad'?'<div class="dim camp-n">El gasto se guarda en este dispositivo. Escríbelo por anuncio y se calcula el costo por lead y por cita.</div>':'')+'</div>';
+  return h;
 }
 /* cuenta hacia el valor nuevo (desde el valor que tenía antes, para que se note el cambio al filtrar) */
 function animaNums(root){
@@ -884,6 +936,9 @@ document.addEventListener('click',function(e){var g=e.target.dataset&&e.target.d
 
 // ---------- cola del día ----------
 var SV={
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/>',
   trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
@@ -909,6 +964,80 @@ function tkCard(){
   arr.sort(function(a,b){return (a.x.fecha+a.x.hora)<(b.x.fecha+b.x.hora)?-1:1});
   return '<div class="card" style="margin-top:14px"><h3>Tareas'+(arr.length?' ('+arr.length+')':'')+'</h3>'+(arr.length?arr.slice(0,8).map(function(a){return '<div class="hm-ag" data-open="'+esc(a.l.id)+'"><span class="hm-dot'+(a.x.fecha<t?' r':'')+'"></span><div><span>'+esc(a.l.nombre)+'</span><small>'+esc(a.x.tipo)+' · '+tkFecha(a.x.fecha)+(a.x.nota?' · '+esc(a.x.nota):'')+'</small></div></div>'}).join(''):'<div class="user">No tienes tareas para hoy.</div>')+'</div>';
 }
+/* ---------- alertas dentro de la app (sin notificaciones push): salen de lo que ya está en memoria ---------- */
+var ACTIVOS=['Nuevo','Por agendar','Por reagendar'];
+function alertas(venc){
+  var t=today(),m=ymd(new Date(Date.now()+864e5)),lim=ymd(new Date(Date.now()-3*864e5)),A=[];
+  var cm=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===m&&l.etapa!=='Perdido'&&l.etapa!=='Ganado'&&String(l.ultimoContacto||'').substring(0,10)!==t});
+  if(cm.length)A.push({k:'cm',c:'a',i:'cal',t:cm.length+(cm.length===1?' cita de mañana sin confirmar':' citas de mañana sin confirmar'),s:'Nadie los ha contactado hoy. Confírmalas antes de que acabe el día.',L:cm});
+  if(venc.length)A.push({k:'ve',c:'r',i:'flag',t:venc.length+(venc.length===1?' seguimiento vencido':' seguimientos vencidos'),s:'La fecha de próximo seguimiento ya pasó.',L:venc.map(function(i){return byId(i.id)||i})});
+  var st=S.leads.filter(function(l){if(ACTIVOS.indexOf(l.etapa)===-1)return false;var u=String(l.ultimoContacto||'').substring(0,10),f=fKey(l.fecha);return u?u<lim:(f&&f<lim)});
+  if(st.length)A.push({k:'st',c:'a',i:'clock',t:st.length+(st.length===1?' lead activo lleva':' leads activos llevan')+' más de 3 días sin tocar',s:'Están en Nuevo, Por agendar o Por reagendar sin contacto reciente.',L:st.sort(function(a,b){return String(a.ultimoContacto||a.fecha).localeCompare(String(b.ultimoContacto||b.fecha))})});
+  var bk=lsGet('bkp_last');
+  if(!bk||bk<ymd(new Date(Date.now()-7*864e5)))A.push({k:'bk',c:'b',i:'copy',t:bk?'Hace más de una semana que no descargas un respaldo':'Aún no has descargado un respaldo de los leads',s:'Un CSV con todos los leads, por si acaso. Toma un segundo.',bk:1});
+  S.alertas=A;
+  if(!A.length)return '<div class="al-ok">'+svg('check')+'<span>Todo al día: no hay alertas.</span></div>';
+  return '<div class="al">'+A.map(function(a){return '<div class="al-i '+a.c+'" data-al="'+a.k+'"><span class="al-ic">'+svg(a.i)+'</span><div><b>'+esc(a.t)+'</b><small>'+esc(a.s)+'</small></div>'+
+    (a.bk?'<button type="button" class="btn s" data-albk="1">Descargar ahora</button>':'<button type="button" class="btn s" data-alv="'+a.k+'">Ver '+a.L.length+'</button>')+'</div>'}).join('')+'</div>';
+}
+function fKey(s){var m=/(\d+)\/(\d+)\/(\d{4})/.exec(String(s||''));return m?m[3]+'-'+('0'+m[1]).slice(-2)+'-'+('0'+m[2]).slice(-2):''}
+document.addEventListener('click',function(e){
+  if(!e.target.closest)return;
+  if(e.target.closest('[data-albk]')){$('bkpBtn').click();return}
+  var v=e.target.closest('[data-alv]');if(!v)return;
+  var it=v.closest('.al-i'),open=it.nextElementSibling&&it.nextElementSibling.classList.contains('al-l');
+  document.querySelectorAll('.al-l').forEach(function(x){x.remove()});
+  if(open)return;
+  var a=(S.alertas||[]).filter(function(x){return x.k===v.dataset.alv})[0];if(!a)return;
+  var d=document.createElement('div');d.className='al-l';
+  d.innerHTML=a.L.slice(0,12).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><span class="hm-dot'+(a.c==='r'?' r':'')+'"></span><div><span>'+esc(l.nombre||'(sin nombre)')+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa||'')+
+    (a.k==='cm'?' · cita '+esc(horaCita(l.citaFecha)):a.k==='ve'?' · seguimiento '+esc(l.proximo||''):' · último contacto '+esc(l.ultimoContacto||'nunca'))+'</small></div></div>'}).join('')+
+    (a.L.length>12?'<div class="dim" style="padding:6px 10px">y '+(a.L.length-12)+' más</div>':'');
+  it.parentNode.insertBefore(d,it.nextSibling);
+});
+/* ---------- agenda de citas: semana por vendedor con estado y acciones rápidas (sale de la memoria, sin lecturas) ---------- */
+S.ag={lunes:'',owner:lsGet('ag_owner')||''};
+function agLunes(k){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
+function agMas(k,n){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]+n);return ymd(d)}
+function agEstado(l){var a=String(l.asistencia||'').toLowerCase();if(/^s[ií]/.test(a))return ['as','Asistió'];if(/^no/.test(a))return ['na','No asistió'];if(/reagend/.test(a))return ['re','Reagendar'];
+  return String(l.citaFecha).substring(0,10)<today()?['sm','Sin marcar']:['pe','Pendiente']}
+function renderAgenda(){
+  var el=$('agBody');if(!el)return;
+  var ag=S.ag;if(!ag.lunes)ag.lunes=agLunes(today());
+  var dom=agMas(ag.lunes,6),t=today(),DN=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+  var todas=S.leads.filter(function(l){var k=String(l.citaFecha||'').substring(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(k)&&k>=ag.lunes&&k<=dom&&(l.etapa!=='Perdido'||l.asistencia)});
+  var owners={};todas.forEach(function(l){owners[owner(l)]=1});
+  var L=todas.filter(function(l){return !ag.owner||owner(l)===ag.owner}).sort(function(a,b){return String(a.citaFecha).localeCompare(String(b.citaFecha))});
+  var cnt={as:0,na:0,re:0,pe:0,sm:0};L.forEach(function(l){cnt[agEstado(l)[0]]++});
+  var p0=ag.lunes.split('-'),p1=dom.split('-');
+  var h='<div class="ag-bar"><div class="ag-nav"><button type="button" class="btn s" data-ag="-7" title="Semana anterior">&lsaquo;</button><button type="button" class="btn s" data-ag="hoy">Esta semana</button><button type="button" class="btn s" data-ag="7" title="Semana siguiente">&rsaquo;</button>'+
+    '<b>'+p0[2]+'/'+p0[1]+' al '+p1[2]+'/'+p1[1]+'/'+p1[0]+'</b></div>'+
+    '<label>Vendedor <select id="agOwner"><option value="">Todos</option>'+Object.keys(owners).sort().map(function(o){return '<option'+(o===ag.owner?' selected':'')+'>'+esc(o)+'</option>'}).join('')+(ag.owner&&!owners[ag.owner]?'<option selected>'+esc(ag.owner)+'</option>':'')+'</select></label></div>'+
+    '<div class="ag-k"><span><b>'+L.length+'</b> citas</span><span class="as"><b>'+cnt.as+'</b> asistieron</span><span class="na"><b>'+cnt.na+'</b> no asistieron</span><span class="re"><b>'+cnt.re+'</b> por reagendar</span><span class="pe"><b>'+cnt.pe+'</b> pendientes</span>'+(cnt.sm?'<span class="sm"><b>'+cnt.sm+'</b> sin marcar</span>':'')+'</div>'+
+    '<div class="ag-w">';
+  for(var i=0;i<7;i++){
+    var k=agMas(ag.lunes,i),dd=k.split('-'),its=L.filter(function(l){return String(l.citaFecha).substring(0,10)===k});
+    h+='<div class="ag-d'+(k===t?' hoy':'')+(k<t?' pas':'')+'"><div class="ag-dh"><b>'+DN[i]+'</b><span>'+dd[2]+'/'+dd[1]+'</span>'+(its.length?'<em>'+its.length+'</em>':'')+'</div>'+
+      (its.length?its.map(function(l){var e=agEstado(l);return '<div class="ag-c '+e[0]+'" data-id="'+esc(l.id)+'"><div class="ag-ct"><b>'+horaCita(l.citaFecha)+'</b><span class="ag-e">'+e[1]+'</span></div>'+
+        '<div class="ag-n">'+esc(l.nombre||'(sin nombre)')+'</div><small>'+esc(owner(l))+(l.vehiculo?' · '+esc(l.vehiculo):'')+'</small>'+
+        '<div class="ag-a"><button type="button" data-asis="SI ✅" class="'+(e[0]==='as'?'on ':'')+'y" title="Asistió">'+svg('check')+'</button><button type="button" data-asis="NO 🚫" class="'+(e[0]==='na'?'on ':'')+'n" title="No asistió">'+svg('ban')+'</button><button type="button" data-asis="Reagendar" class="'+(e[0]==='re'?'on ':'')+'r" title="Reagendar">'+svg('refresh')+'</button>'+
+        (phone(l)?'<a href="tel:+'+digits(phone(l))+'" title="Llamar">'+svg('phone')+'</a>':'')+'</div></div>'}).join(''):'<div class="ag-v">Sin citas</div>')+'</div>';
+  }
+  el.innerHTML=h+'</div>';
+  $('agOwner').onchange=function(){ag.owner=this.value;lsSet('ag_owner',ag.owner);renderAgenda()};
+}
+document.addEventListener('click',function(e){
+  if(!e.target.closest||!e.target.closest('#agBody'))return;
+  var n=e.target.closest('[data-ag]');
+  if(n){var v=n.dataset.ag;S.ag.lunes=v==='hoy'?agLunes(today()):agMas(S.ag.lunes,+v);renderAgenda();return}
+  var b=e.target.closest('[data-asis]'),c=e.target.closest('.ag-c');if(!c)return;
+  if(e.target.closest('a'))return;
+  if(b){var id=c.dataset.id,v2=b.classList.contains('on')?'':b.dataset.asis;
+    c.querySelectorAll('button').forEach(function(x){x.disabled=true});
+    run('updateLead',id,{asistencia:v2}).then(function(l){replaceLead(l);toast(v2?'Cita marcada: '+agEstado(l)[1]:'Estado de la cita borrado');renderAgenda();if(v2==='Reagendar')openLead(id)})
+      .catch(function(){c.querySelectorAll('button').forEach(function(x){x.disabled=false})});return}
+  openLead(c.dataset.id);
+});
 function renderHome(){
   var el=$('homeBody');if(!el)return;
   if(!el.innerHTML)el.innerHTML='<div class="user">Cargando…</div>';
@@ -925,6 +1054,7 @@ function renderHome(){
     function col(tit,cls,arr){return '<div class="hm-col '+cls+'"><div class="hm-ch"><b>'+tit+'</b><span>'+arr.length+'</span></div>'+
       (arr.length?arr.slice(0,6).map(card).join('')+(arr.length>6?'<button class="btn s" data-go="cola">y '+(arr.length-6)+' más en la cola</button>':''):'<div class="user">Nada por aquí</div>')+'</div>'}
     el.innerHTML='<div class="hm-hi"><small>'+fechaLarga()+'</small><h2>'+saludo()+(nom?', '+esc(nom):'')+'</h2><div class="user">Tienes <b>'+pend.length+'</b> leads por contactar hoy'+(citas.length?' y <b>'+citas.length+'</b> cita'+(citas.length===1?'':'s'):'')+'.</div></div>'+
+      alertas(venc)+
       '<div class="cq-kpis">'+kp('alert',venc.length,'Vencidos','Seguimientos que ya pasaron','cola','cp')+kp('clock',hoyL.length,'Por contactar hoy','En la cola del día','cola','sx')+
         kp('flag',citas.length,'Citas de hoy','Para confirmar y recibir','list','')+kp('phone',ll+' / '+ml,'Llamadas hoy','Meta mínima del día','dash','ex')+'</div>'+
       '<div class="hm-grid"><div class="card"><div class="hm-top"><h3>Leads que requieren atención</h3><button class="btn s" data-go="cola">Abrir la cola</button></div>'+
@@ -944,16 +1074,19 @@ function ultCell(i){
   if(k){var d=Math.round((new Date(today()+'T00:00:00')-new Date(k+'T00:00:00'))/86400000);rel=d<=0?'Hoy':d===1?'Ayer':'Hace '+d+' días'}
   return esc(fechaCreado(u))+(rel?'<small>'+rel+'</small>':'');
 }
+/* minutos que lleva esperando un lead que entró HOY y nadie ha contactado (-1 si no aplica) */
+function espera(i){if(i.ultimo||!i.ts)return -1;var d=new Date(i.ts),n=new Date();if(d.toDateString()!==n.toDateString())return -1;return Math.max(0,Math.round((n-d)/60000))}
+function esperaChip(i){var m=espera(i);if(m<0)return '';return ' <span class="urg '+(m>15?'r':m>=5?'a':'g')+'" title="Entró hoy y aún no se ha contactado">'+svg('clock')+'Entró hace '+durTxt(m)+'</span>'}
 function qrRow(i,gc){
         var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
         var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
         return '<div class="qr '+gc+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
-          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+
+          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+esperaChip(i)+
             (i.vencido?'<small class="due">'+svg('flag')+' Seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
           '<div class="cq-c">'+esc(String(i.fecha||'').replace(/\s.*$/,''))+(i.fecha&&/\s/.test(i.fecha)?'<small>'+esc(i.fecha.replace(/^\S+\s/,''))+'</small>':'')+'</div>'+
           '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
           '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
-          '<div class="cq-t">'+(i.telefono?svg('phone')+esc(i.telefono):'<span class="dim">—</span>')+'</div>'+
+          '<div class="cq-t">'+qaCell(i)+'</div>'+
           '<div class="cq-u">'+ultCell(i)+'</div>'+
           '<div class="cq-a"><b>'+i.dia+'</b></div>'+
           '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
@@ -1040,6 +1173,7 @@ function renderCola(){
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
       if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
       h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
+      if(g[0]==='pendiente'){var u=its.filter(function(i){return espera(i)>=0}).sort(function(a,b){return a.ts-b.ts});its=u.concat(its.filter(function(i){return espera(i)<0}))}
       its.slice(0,100).forEach(function(i){
         h+=qrRow(i,g[3]);
       });
@@ -1049,6 +1183,35 @@ function renderCola(){
   });
 }
 $('colaFilters').addEventListener('click',function(e){if(e.target.closest('[data-sin]')){S.colaSin=!S.colaSin;renderCola();return}var b=e.target.closest('[data-ct]');if(!b)return;S.colaTipo=b.dataset.ct;renderCola()});
+
+/* ---------- contacto en un toque desde la cola: WhatsApp / Llamar / Copiar, y anotar cómo salió ---------- */
+function qaCell(i){
+  var l=byId(i.id)||i,ph=digits(phone(l)||i.telefono);
+  if(!ph)return '<span class="dim">Sin teléfono</span>';
+  var msg=encodeURIComponent(waTexto(waActual(l),l));
+  return '<span class="tn">'+esc(i.telefono||phone(l))+'</span><span class="cqa">'+
+    '<a class="qb wa" data-qa="WhatsApp" href="https://wa.me/'+ph+'?text='+msg+'" target="_blank" rel="noopener" title="Abrir WhatsApp con el mensaje">'+svg('wa')+'</a>'+
+    '<a class="qb" data-qa="Llamada" href="tel:+'+ph+'" title="Llamar">'+svg('phone')+'</a>'+
+    '<button type="button" class="qb" data-qcopy="1" title="Copiar mensaje">'+svg('copy')+'</button></span>';
+}
+function qaRes(id,tipo){
+  document.querySelectorAll('.qres').forEach(function(x){x.remove()});
+  var row=document.querySelector('.qr[data-id="'+id.replace(/"/g,'')+'"]');if(!row)return;
+  var d=document.createElement('div');d.className='qres';d.dataset.id=id;d.dataset.tipo=tipo;
+  d.innerHTML='<span>'+(tipo==='Llamada'?'¿Cómo salió la llamada?':'¿Cómo salió el WhatsApp?')+'</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button type="button" class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-qres="'+esc(x)+'">'+esc(x)+'</button>'}).join('')+'<button type="button" class="btn s" data-qres="">Después</button>';
+  row.parentNode.insertBefore(d,row.nextSibling);
+}
+$('colaBody').addEventListener('click',function(e){
+  var qb=e.target.closest('.qb'),rb=e.target.closest('[data-qres]');
+  if(qb){e.stopPropagation();var row=qb.closest('.qr'),id=row&&row.dataset.id,l=byId(id);
+    if(qb.dataset.qcopy){if(l)copyTxt(waTexto(waActual(l),l),'Mensaje copiado');return}
+    setTimeout(function(){qaRes(id,qb.dataset.qa)},150);return}
+  if(rb){e.stopPropagation();var box=rb.closest('.qres');
+    if(!rb.dataset.qres){box.remove();return}
+    box.querySelectorAll('button').forEach(function(x){x.disabled=true});
+    run('registrarIntento',box.dataset.id,box.dataset.tipo,rb.dataset.qres).then(function(n){replaceLead(n);S.ctlT=0;toast(n.aviso||'Gestión registrada');if(S.cq&&S.cq.done&&S.cq.ids.indexOf(n.id)>=0){S.cq.done[n.id]=1;cqSave()}renderCola()}).catch(function(){box.querySelectorAll('button').forEach(function(x){x.disabled=false})});
+    return}
+},true);
 $('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0)S.cq.i=k;openLead(q.dataset.id)}});
 // ---------- cola como tareas (estilo HubSpot): se entra y van pasando al finalizar ----------
 function cqPendientes(){return (S.colaItems||[]).filter(function(i){return (i.grupo==='pendiente'||i.grupo==='sinexito')&&(!S.colaTipo||i.tipo===S.colaTipo)}).map(function(i){return i.id})}
@@ -1128,6 +1291,32 @@ function publicarVista(force){ // deja al día el resumen que lee la página pú
   return window.api.publicarVistaPublica().then(function(r){S.pubTok=r.token;return r}).catch(function(){S.pubT=0});
 }
 // con el CRM abierto, cada cambio vuelve a publicar el resumen (a los 30 s) para que la página pública siga al día
+/* cambios en vivo hechos por otra persona: se actualiza la memoria y se repinta la vista sin tocar el lead que tengas abierto */
+window.addEventListener('leadsvivos',function(e){
+  var ch=e.detail||[],n=0,abierto=0;
+  ch.forEach(function(c){
+    if(c.tipo==='removed'){var k=S.leads.length;S.leads=S.leads.filter(function(l){return l.id!==c.id});if(S.leads.length<k)n++;return}
+    var l=c.lead;if(!l)return;n++;
+    if(!replaceLead(l)){l._t=parseDate(l.fecha);S.leads.unshift(l)}
+    if(S.cur===l.id)abierto=1;
+  });
+  if(!n)return;
+  S.colaItems=null;S.colaCarga=0;
+  if(abierto)toast('Otra persona actualizó el lead que tienes abierto. Ciérralo y ábrelo para ver lo último.');
+  clearTimeout(S.liveT);S.liveT=setTimeout(liveRepinta,800);
+});
+function liveRepinta(){
+  var a=document.activeElement;
+  // no se repinta mientras escribes en la vista (buscador, gasto, etc.): se espera a que termines
+  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('main')&&!a.closest('#drawer')){clearTimeout(S.liveT);S.liveT=setTimeout(liveRepinta,3000);return}
+  // Leads y Agenda salen de la memoria (cero lecturas): se repintan solos. Inicio, Cola y Resumen leen el historial,
+  // así que ahí solo se avisa y la persona decide cuándo actualizar.
+  if(S.view==='list'||S.view==='agenda'){render();return}
+  if(['home','cola','dash'].indexOf(S.view)!==-1){var b=$('liveBar');if(!b){b=document.createElement('button');b.id='liveBar';b.type='button';document.body.appendChild(b);
+    b.onclick=function(){b.remove();render()}}
+    b.innerHTML=svg('refresh')+'<span>Otra persona hizo cambios. Toca para actualizar</span>'}
+}
+document.querySelector('nav').addEventListener('click',function(){var b=$('liveBar');if(b)b.remove()});
 window.addEventListener('datoscambiaron',function(){clearTimeout(S.pubD);S.pubD=setTimeout(function(){publicarVista(true)},30000)});
 function linkBox(){
   return '<div class="cl-link"><div><b>Enlace público</b><span>Cualquiera con este enlace ve esta pantalla, sin iniciar sesión. No muestra teléfonos ni correos y los nombres van abreviados.</span></div>'+
@@ -1207,10 +1396,26 @@ $('newBtn').onclick=function(){
 };
 $('dBody').addEventListener('click',function(e){if(e.target.id==='pasteGo')aplicarForm()});
 $('dBody').addEventListener('paste',function(e){if(e.target.id==='pasteBox')setTimeout(aplicarForm,50)});
+function duplicados(d){
+  var tel=[d.telefono,d.whatsapp].map(function(x){return digits(x).slice(-10)}).filter(function(x){return x.length>=7}),co=String(d.correo||'').trim().toLowerCase();
+  if(!tel.length&&!co)return [];
+  return S.leads.filter(function(l){
+    if(co&&String(l.correo||'').trim().toLowerCase()===co)return true;
+    return [l.telefono,l.whatsapp,l.telefono2].some(function(x){var t=digits(x).slice(-10);return t.length>=7&&tel.indexOf(t)!==-1});
+  });
+}
+$('dBody').addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-dupopen]');if(b)openLead(b.dataset.dupopen)});
+$('dBody').addEventListener('input',function(e){if(/^n_(telefono|whatsapp|correo)$/.test(e.target.id)){var c=$('createBtn');if(c)delete c.dataset.force;var x=$('dupBox');if(x)x.remove()}});
 $('dBody').addEventListener('click',function(e){
   if(e.target.id!=='createBtn')return;
   var d={};['nombre','telefono','whatsapp','correo','canal','formulario','vehiculo','propietario','notas'].forEach(function(k){d[k]=$('n_'+k).value});
   if(!d.nombre&&!d.telefono&&!d.whatsapp&&!d.correo){toast('Escribe al menos un dato de contacto');return}
+  var dup=e.target.dataset.force?[]:duplicados(d);
+  if(dup.length){var bx=$('dupBox');if(!bx){bx=document.createElement('div');bx.id='dupBox';e.target.parentNode.insertBefore(bx,e.target)}
+    bx.className='dup';bx.innerHTML='<b>'+svg('alert')+(dup.length===1?'Ya existe un lead con ese teléfono o correo':'Ya existen '+dup.length+' leads con ese teléfono o correo')+'</b>'+
+      dup.slice(0,4).map(function(l){return '<div class="dup-i"><div><span>'+esc(l.nombre||'(sin nombre)')+'</span><small>'+esc(l.etapa)+' · '+esc(owner(l))+' · creado '+esc(String(l.fecha||'').replace(/\s.*$/,''))+'</small></div><button type="button" class="btn s" data-dupopen="'+esc(l.id)+'">Abrir</button></div>'}).join('')+
+      '<small>Si es otra persona, pulsa de nuevo «Crear lead» para crearlo de todas formas.</small>';
+    e.target.dataset.force='1';return}
   e.target.disabled=true;
   run('createLead',d).then(function(n){n._t=Date.now();n.intentos=0;S.leads.unshift(n);toast('Lead creado');openLead(n.id);buildFilters();render()}).catch(function(){e.target.disabled=false});
 });
@@ -1533,7 +1738,8 @@ $('bkpBtn').onclick=function(){
   var b=new Blob([bkpCsv(S.leads)],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download='Respaldo leads Bebo y Mike '+ymd(new Date())+'.csv';
   document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
-  toast('Respaldo descargado: '+S.leads.length+' leads');
+  toast('Respaldo descargado: '+S.leads.length+' leads');lsSet('bkp_last',ymd(new Date()));
+  var al=document.querySelector('.al-i[data-al="bk"]');if(al)al.remove();
 };
 $('pasteBtn').onclick=function(){$('pasteData').value='';$('pasteInfo').textContent='';$('pasteModal').classList.remove('hide');$('pasteData').focus()};
 $('pasteCancel').onclick=function(){$('pasteModal').classList.add('hide')};
