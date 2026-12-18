@@ -422,3 +422,10 @@ body.pub .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);b
 .more-w{margin-top:2px}#moreBtn{display:inline-flex;align-items:center;gap:6px}#moreBtn .ic{width:14px;height:14px;transition:transform .15s}#moreBtn.on .ic{transform:rotate(90deg)}#moreBtn .user{font-weight:400;font-size:12px}
 .more{border:1px dashed var(--line);border-radius:10px;padding:12px;background:#fafbfc}.more.hide{display:none}
 #moreBtn{white-space:nowrap}
+
+/* cola personalizada */
+.cc{margin:0 0 12px}.cc-h{display:flex;align-items:center;gap:12px}.cc-h .btn .ic{transition:transform .15s}.cc-h .btn.on .ic{transform:rotate(90deg)}
+.cc-p{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.cc-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}.cc-f span{font-weight:600}.cc-f select{width:100%}
+.cc-go{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px}.cc-go b{font-size:18px}.cc-go .btn{margin-left:auto}
+.cq-sec+.cq-kpis{margin-top:16px}

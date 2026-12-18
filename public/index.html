@@ -69,7 +69,7 @@
   <section id="v-dash" class="hide"><div class="filters" id="dashFilters"></div><div id="dashBody"></div></section>
 
 
-  <section id="v-cola" class="hide"><div class="filters" id="colaFilters"></div><div id="colaBody"></div></section>
+  <section id="v-cola" class="hide"><div class="filters" id="colaFilters"></div><div id="ccBox"></div><div id="colaBody"></div></section>
 
   <section id="v-guia" class="hide"></section>
   <section id="v-bandeja" class="hide"></section>
@@ -883,27 +883,10 @@ function ultCell(i){
   if(k){var d=Math.round((new Date(today()+'T00:00:00')-new Date(k+'T00:00:00'))/86400000);rel=d<=0?'Hoy':d===1?'Ayer':'Hace '+d+' días'}
   return esc(fechaCreado(u))+(rel?'<small>'+rel+'</small>':'');
 }
-function renderCola(){
-  $('colaFilters').innerHTML='';
-  $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
-  return run('getCola').then(function(c){
-    var m=S.maxInt;
-    var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente+c.cuenta.sinexito,['pendiente','sinexito']],['exito','Con éxito hoy','check','ex',c.cuenta.exito,['exito']],['completo','Sin respuesta hoy','ban','cp',c.cuenta.completo,['completo']],['aldia','Sin tarea hoy','clock','',c.cuenta.aldia,['aldia']]];
-    S.colaItems=c.items;S.colaTipos=c.tipos||{};
-    var tf=S.colaTipo||'',its0=c.items;
-    $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button><button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Sin tocar ('+c.items.filter(function(i){return !i.ultimo&&(!tf||i.tipo===tf)}).length+')</button></div>';
-    var h=cqBanner(c)+'<div class="cq-kpis">';
-    G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
-    h+='</div><div class="cq-note">'+svg('flag')+'<span>Primero los <b>leads nuevos del mes</b>; los de meses anteriores van como <b>Reactivación</b>. Cada lead muestra solo lo que le toca hoy; lo atrasado sube. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
-    G.forEach(function(g){
-      var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&(!tf||i.tipo===tf)&&(!S.colaSin||!i.ultimo)});
-      h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
-      if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
-      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
-      its.slice(0,100).forEach(function(i){
+function qrRow(i,gc){
         var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
         var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
-        h+='<div class="qr '+g[3]+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
+        return '<div class="qr '+gc+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
           '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+
             (i.vencido?'<small class="due">'+svg('flag')+' Seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
           '<div class="cq-c">'+esc(String(i.fecha||'').replace(/\s.*$/,''))+(i.fecha&&/\s/.test(i.fecha)?'<small>'+esc(i.fecha.replace(/^\S+\s/,''))+'</small>':'')+'</div>'+
@@ -914,6 +897,89 @@ function renderCola(){
           '<div class="cq-a"><b>'+i.dia+'</b></div>'+
           '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
           '<div class="cq-go">'+svg('chev')+'</div></div>';
+}
+/* ---------- cola personalizada: se arma filtrando los leads que ya están en memoria (sin lecturas) ---------- */
+S.cc={mes:'',tipo:'',etapa:'',owner:'',ges:'',open:false};
+var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function leadMes(l){var m=/(\d+)\/(\d+)\/(\d{4})/.exec(String(l.fecha||''));return m?m[3]+'-'+('0'+m[1]).slice(-2):''}
+function mesTxt(k){var a=k.split('-');return MESES[+a[1]-1].charAt(0).toUpperCase()+MESES[+a[1]-1].slice(1)+' '+a[0]}
+function ccLeads(){
+  var f=S.cc,t=today();
+  return S.leads.filter(function(l){
+    if(f.etapa){if(l.etapa!==f.etapa)return false}else if(l.etapa==='Ganado'||l.etapa==='Perdido')return false;
+    if(f.mes&&leadMes(l)!==f.mes)return false;
+    if(f.tipo&&(f.tipo==='nuevo')!==esNuevoMes(l))return false;
+    if(f.owner&&owner(l)!==f.owner)return false;
+    if(f.ges==='sin'&&l.ultimoContacto)return false;
+    if(f.ges==='hoy'&&String(l.ultimoContacto||'').substring(0,10)===t)return false;
+    return true;
+  }).sort(function(a,b){return b._t-a._t});
+}
+function ccLabel(){
+  var f=S.cc,p=[];
+  p.push(f.mes?mesTxt(f.mes):'Todos los meses');
+  if(f.tipo)p.push(f.tipo==='nuevo'?'nuevos del mes':'reactivación');
+  if(f.etapa)p.push(f.etapa);
+  if(f.owner)p.push(f.owner);
+  if(f.ges)p.push(f.ges==='sin'?'sin tocar':'no gestionados hoy');
+  return p.join(' · ');
+}
+function renderCC(){
+  var b=$('ccBox');if(!b)return;
+  var f=S.cc,n=ccLeads().length,ms={};
+  S.leads.forEach(function(l){var k=leadMes(l);if(k)ms[k]=(ms[k]||0)+1});
+  var mk=Object.keys(ms).sort().reverse();
+  function sl(id,lbl,opts){return '<label class="cc-f"><span>'+lbl+'</span><select data-cc="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(f[id]===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></label>'}
+  b.innerHTML='<div class="cc"><div class="cc-h"><button type="button" class="btn s'+(f.open?' on':'')+'" id="ccTog">'+svg('chev')+'Crear cola con filtros</button>'+(S.cq&&S.cq.label?'<span class="user">Cola en curso: '+esc(S.cq.label)+'</span>':'')+'</div>'+
+   (f.open?'<div class="cc-p">'+
+     sl('mes','Mes de creación',[['','Todos los meses']].concat(mk.map(function(k){return [k,mesTxt(k)+' ('+ms[k]+')']})))+
+     sl('tipo','Tipo',[['','Todos'],['nuevo','Leads nuevos del mes'],['reactivacion','Reactivación']])+
+     sl('etapa','Etapa',[['','Todas las activas']].concat(S.stages.map(function(x){return [x,x]})))+
+     sl('owner','Propietario',[['','Todos'],['Sin asignar','Sin asignar']].concat(S.owners.filter(function(o){return o!=='Sin asignar'&&o!=='Unassigned'}).map(function(x){return [x,x]})))+
+     sl('ges','Gestión',[['','Todos'],['sin','Sin tocar nunca'],['hoy','No gestionados hoy']])+
+     '<div class="cc-go"><b>'+n+'</b> lead'+(n===1?'':'s')+' con estos filtros<button type="button" class="btn p" id="ccLoad"'+(n?'':' disabled')+'>Cargar a la cola</button></div></div>':'')+'</div>';
+}
+$('ccBox').addEventListener('click',function(e){
+  if(e.target.closest('#ccTog')){S.cc.open=!S.cc.open;renderCC();return}
+  if(e.target.closest('#ccLoad')){
+    var ls=ccLeads();if(!ls.length){toast('No hay leads con esos filtros');return}
+    var cap=300,ids=ls.slice(0,cap).map(function(l){return l.id});
+    S.cq={ids:ids,i:0,done:{},custom:1,label:ccLabel()};
+    if(ls.length>cap)toast('Se cargaron los primeros '+cap+' de '+ls.length+'; afina los filtros para el resto');
+    S.cc.open=false;renderCC();cqOpen();
+  }
+});
+$('ccBox').addEventListener('change',function(e){var k=e.target.dataset&&e.target.dataset.cc;if(!k)return;S.cc[k]=e.target.value;renderCC()});
+function ccList(){
+  var q=S.cq;if(!q||!q.custom)return '';
+  var map={};(S.colaItems||[]).forEach(function(i){map[i.id]=i});
+  var rows=q.ids.map(function(id){
+    var i=map[id]||{},l=byId(id);if(!l)return '';
+    return qrRow({id:id,nombre:l.nombre,tipo:esNuevoMes(l)?'nuevo':'reactivacion',fecha:l.fecha,etapa:l.etapa,propietario:l.propietario,telefono:phone(l),ultimo:l.ultimoContacto,
+      dia:i.dia!=null?i.dia:'—',sugerencia:i.sugerencia||'',atraso:i.atraso||0,paso:i.paso||'',vencido:i.vencido,proximo:l.proximo,proxAccion:l.proxAccion,detalle:i.detalle||''},'');
+  }).join('');
+  return '<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm">'+svg('flag')+'</span>Cola personalizada · '+esc(q.label)+'<em>'+q.ids.length+'</em></h3>'+
+    '<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>'+rows+'</div></div>';
+}
+function renderCola(){
+  $('colaFilters').innerHTML='';renderCC();
+  $('colaBody').innerHTML='<div class="user">Cargando cola…</div>';
+  return run('getCola').then(function(c){
+    var m=S.maxInt;
+    var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente+c.cuenta.sinexito,['pendiente','sinexito']],['exito','Con éxito hoy','check','ex',c.cuenta.exito,['exito']],['completo','Sin respuesta hoy','ban','cp',c.cuenta.completo,['completo']],['aldia','Sin tarea hoy','clock','',c.cuenta.aldia,['aldia']]];
+    S.colaItems=c.items;S.colaTipos=c.tipos||{};
+    var tf=S.colaTipo||'',its0=c.items;
+    $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button><button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Sin tocar ('+c.items.filter(function(i){return !i.ultimo&&(!tf||i.tipo===tf)}).length+')</button></div>';
+    var h=cqBanner(c)+ccList()+'<div class="cq-kpis">';
+    G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
+    h+='</div><div class="cq-note">'+svg('flag')+'<span>Primero los <b>leads nuevos del mes</b>; los de meses anteriores van como <b>Reactivación</b>. Cada lead muestra solo lo que le toca hoy; lo atrasado sube. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
+    G.forEach(function(g){
+      var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&(!tf||i.tipo===tf)&&(!S.colaSin||!i.ultimo)});
+      h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
+      if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
+      h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
+      its.slice(0,100).forEach(function(i){
+        h+=qrRow(i,g[3]);
       });
       h+='</div></div>';
     });
@@ -927,7 +993,7 @@ function cqPendientes(){return (S.colaItems||[]).filter(function(i){return (i.gr
 function cqBanner(c){
   var n=cqPendientes().length;
   if(S.cq){var d=Object.keys(S.cq.done).length;
-    return '<div class="cq-run"><div><b>Cola en curso</b><span>'+d+' de '+S.cq.ids.length+' tareas completadas</span></div><div class="bar"><i style="width:'+Math.round(d/Math.max(1,S.cq.ids.length)*100)+'%"></i></div><button class="btn p" id="cqCont">Continuar</button><button class="btn" id="cqStop">Terminar cola</button></div>'}
+    return '<div class="cq-run"><div><b>Cola en curso'+(S.cq.label?' · '+esc(S.cq.label):'')+'</b><span>'+d+' de '+S.cq.ids.length+' tareas completadas</span></div><div class="bar"><i style="width:'+Math.round(d/Math.max(1,S.cq.ids.length)*100)+'%"></i></div><button class="btn p" id="cqCont">Continuar</button><button class="btn" id="cqStop">Terminar cola</button></div>'}
   return '<div class="cq-run"><div><b>Tareas de contacto</b><span>'+n+' leads por gestionar hoy</span></div><div class="sp"></div><button class="btn p" id="cqStart"'+(n?'':' disabled')+'>'+svg('chev')+'Iniciar cola</button></div>';
 }
 function cqStart(){

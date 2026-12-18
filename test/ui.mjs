@@ -72,6 +72,22 @@ try {
   await pg.click('#colaFilters [data-sin]'); await pg.waitForTimeout(300);
   const solo = await pg.locator('.qr').count(); ok(solo >= 1 && solo <= totQ && (await pg.locator('.qr .cq-u .chip.nt').count()) === solo, 'filtro «Sin tocar» deja solo los no gestionados');
   await pg.click('#colaFilters [data-sin]'); await pg.waitForTimeout(300);
+  // cola personalizada: filtrar por mes de creación y cargar esos leads a la cola
+  await pg.click('#ccTog'); await pg.waitForSelector('.cc-p');
+  const meses = await pg.$$eval('[data-cc=mes] option', (o) => o.map((x) => x.textContent));
+  ok(meses.some((x) => /Diciembre 2026 \(2\)/.test(x)), 'cola personalizada lista los meses de creación con su cantidad: ' + meses.join(' / '));
+  await pg.selectOption('[data-cc=mes]', '2026-12');
+  ok(/^2\s+leads/.test((await pg.innerText('.cc-go')).trim()), 'la cola personalizada cuenta los leads del filtro');
+  await pg.selectOption('[data-cc=tipo]', 'reactivacion');
+  ok(/^0\s+leads/.test((await pg.innerText('.cc-go')).trim()) && await pg.isDisabled('#ccLoad'), 'filtro sin resultados desactiva el botón');
+  await pg.selectOption('[data-cc=tipo]', '');
+  if (SH) { await pg.setViewportSize({ width: 1400, height: 900 }); await pg.evaluate(() => window.scrollTo(0, 0)); await shot('pc-cola-filtros'); }
+  await pg.click('#ccLoad'); await pg.waitForSelector('#dTask:not(.hide)');
+  ok(/TAREA 1 DE 2/.test(await pg.innerText('#dTask')), 'cargar a la cola abre la primera tarea de la cola personalizada');
+  await pg.click('#cqExit'); await pg.waitForSelector('#colaBody .cq-sec .qh');
+  await shot('pc-cola-personalizada');
+  ok((await pg.innerText('#colaBody')).includes('Cola personalizada · Diciembre 2026') && (await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se ve en la lista y en el banner');
+  await pg.click('#cqStop'); await pg.waitForTimeout(300);
   await pg.click('#cqStart'); await pg.waitForSelector('#dTask:not(.hide)');
   ok((await pg.innerText('#dTask')).includes('TAREA 1 DE 2'), 'iniciar cola abre la tarea 1 de 2');
   await pg.click('#cqSkip'); await pg.waitForFunction("document.querySelector('#dTask').textContent.includes('TAREA 2 DE 2')");
