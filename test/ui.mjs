@@ -106,6 +106,10 @@ try {
   await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 intento')");
   ok(true, 'intento registrado → 1 intento');
   ok((await pg.locator('#dBody select:visible').count()) === 0, 'el panel no tiene desplegables visibles');
+  ok(await pg.isHidden('#moreOpts') && await pg.isHidden('.pills[data-for=e_etapa]') && await pg.isVisible('#e_proximo') && await pg.isHidden('#e_nombre') && await pg.isHidden('#e_correo'), 'la ficha oculta estado, propietario, prioridad, etc. y deja visible el próximo seguimiento');
+  if (SH) { await pg.setViewportSize({ width: 1400, height: 1000 }); await pg.evaluate(() => document.querySelector('#e_proximo').scrollIntoView({ block: 'center' })); await shot('pc-ficha-cerrada'); }
+  await pg.click('#moreBtn'); ok(await pg.isVisible('.pills[data-for=e_etapa]') && await pg.isVisible('.pills[data-for=e_cierre]'), 'el botón «Más opciones» muestra las opciones ocultas');
+  if (SH) { await pg.evaluate(() => document.querySelector('#moreOpts').scrollIntoView({ block: 'center' })); await shot('pc-ficha-abierta'); }
   await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta'); await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta');
   ok((await pg.inputValue('#e_prioridad')) === '', 'tocar de nuevo un botón activo lo quita');
   await pg.click('.pills[data-for=e_prioridad] .pill >> text=Alta');

@@ -589,22 +589,25 @@ function openLead(id){
   sec('Registrar gestión','phone',attHtml(l))+
   sec('Datos del lead','user',
    '<div class="f">'+
+   F('Próximo seguimiento','<input type="date" id="e_proximo" value="'+esc(l.proximo)+'">')+
+   F('Próxima acción','<input id="e_proxAccion" value="'+esc(l.proxAccion)+'" placeholder="Ej. llamar el jueves">')+
+   F('Vehículo de interés','<input id="e_vehiculo" value="'+esc(l.vehiculo)+'">')+
+   F('Fecha y hora de la cita','<input type="datetime-local" id="e_citaFecha" value="'+esc(l.citaFecha)+'">')+
+   '<div class="full more-w"><button type="button" class="btn s" id="moreBtn" aria-expanded="false">'+svg('chev')+'Más opciones <span class="user">(estado, propietario, prioridad, contacto…)</span></button></div>'+
+   '<div class="full more hide" id="moreOpts"><div class="f">'+
    F('Etapa','<select id="e_etapa">'+opts(S.stages,l.etapa)+'</select>')+
    F('Propietario','<select id="e_propietario">'+opts(ownerOpts,l.propietario||'Unassigned')+'</select>')+
    F('Prioridad','<select id="e_prioridad">'+opts(S.priorities,l.prioridad,true)+'</select>')+
-   F('Próximo seguimiento','<input type="date" id="e_proximo" value="'+esc(l.proximo)+'">')+
    F('Canal','<select id="e_canal">'+optsV(S.op.canal,l.canal,true)+'</select>')+
    F('Fuente','<select id="e_formulario">'+optsV(S.op.fuente,l.formulario,true)+'</select>')+
-   F('Vehículo de interés','<input id="e_vehiculo" value="'+esc(l.vehiculo)+'">')+
-   F('Fecha y hora de la cita','<input type="datetime-local" id="e_citaFecha" value="'+esc(l.citaFecha)+'">')+
    F('Asistencia','<select id="e_asistencia">'+optsV(S.op.asistencia,l.asistencia,true)+'</select>')+
    F('Cierre - Pago','<select id="e_cierre">'+optsV(S.op.cierre,l.cierre,true)+'</select>')+
    F('¿Lead reactivado?','<select id="e_reactivado"><option value=""'+(l.reactivado?'':' selected')+'>No</option><option value="Sí"'+(l.reactivado?' selected':'')+'>Sí</option></select>')+
-   F('Próxima acción','<input id="e_proxAccion" value="'+esc(l.proxAccion)+'" placeholder="Ej. llamar el jueves">')+
    F('Nombre','<input id="e_nombre" value="'+esc(l.nombre)+'">')+
    F('Correo','<input id="e_correo" value="'+esc(l.correo)+'">')+
    F('Teléfono','<input id="e_telefono" value="'+esc(l.telefono)+'">')+
    F('WhatsApp','<input id="e_whatsapp" value="'+esc(l.whatsapp)+'">')+
+   '</div></div>'+
    '<div class="full foot"><button class="btn p" id="saveBtn">'+svgi('save')+'Guardar cambios</button><button class="btn bad" id="delBtn" type="button">'+svgi('trash')+'Eliminar lead</button></div>'+
    '</div>')+
   sec('Notas e historial','note',
@@ -673,6 +676,8 @@ function pillify(root){
 }
 function syncPills(d){var sel=$(d.dataset.for),bs=d.querySelectorAll('.pill');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].dataset.v===sel.value)}
 $('dBody').addEventListener('click',function(e){
+  var mb=e.target.closest('#moreBtn');
+  if(mb){var mo=$('moreOpts'),ab=mo.classList.toggle('hide')===false;mb.setAttribute('aria-expanded',ab?'true':'false');mb.classList.toggle('on',ab);return}
   var b=e.target.closest('.pill');if(!b)return;
   if(b.dataset.d!==undefined){var inp=$('e_proximo'),n=+b.dataset.d;if(!n){inp.value=''}else{var t=new Date();t.setDate(t.getDate()+n);inp.value=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}return}
   var d=b.parentNode,sel=$(d.dataset.for);if(!sel)return;
