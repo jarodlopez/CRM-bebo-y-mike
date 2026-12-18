@@ -84,7 +84,7 @@
   <section id="v-bandeja" class="hide"></section>
   <section id="v-rep" class="hide">
     <div class="filters">
-      <select id="repType"><option value="inicio">Inicio de gestión</option><option value="cierre">Cierre de gestión</option></select>
+      <select id="repType"><option value="inicio">Inicio de gestión</option><option value="cierre">Cierre de gestión</option><option value="semanal">Reporte semanal (solo números)</option></select>
       <input type="date" id="repDate">
       <input id="repName" placeholder="Tu nombre" title="Nombre que aparece en el reporte" style="width:130px">
       <input id="repTeam" placeholder="Equipo" title="Nombre del equipo" style="width:130px">
@@ -1276,8 +1276,8 @@ function reportePdfHtml(texto,titulo,detalle){
 }
 function descargarPdf(){
   var t=$('repTxt').value;if(!t){toast('Genera el reporte primero');return}
-  var cierre=$('repType').value==='cierre',dia=$('repDate').value||today();
-  var dmyP=dia.split('-').reverse().join('-'),titulo=(cierre?'Cierre de gestión ':'Inicio de gestión ')+dmyP; // el nombre del archivo PDF sale del título
+  var cierre=$('repType').value==='cierre',sem=$('repType').value==='semanal',dia=$('repDate').value||today();
+  var dmyP=dia.split('-').reverse().join('-'),titulo=(sem?'Reporte semanal ':cierre?'Cierre de gestión ':'Inicio de gestión ')+dmyP; // el nombre del archivo PDF sale del título
   function detalle(){return run('getUltimoDetalle').then(function(d0){
     if(d0&&d0.day===dia)return d0;
     // no hay detalle de esa fecha en memoria: se arma de nuevo (una sola consulta del día)

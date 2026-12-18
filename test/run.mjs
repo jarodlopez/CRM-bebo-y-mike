@@ -356,5 +356,20 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.ok(c3.items.find((x) => x.id === l2.id), 'la cola refleja el cambio');
   await api2.deleteLeads([l2.id]);
   console.log('cache cola OK');
+  {
+    const num = (t, re) => +(re.exec(t) || [0, NaN])[1];
+    const t0 = await api2.getReport('semanal', dayKey(new Date()), { asesor: 'Jarod', usuario: 'all' });
+    const a1 = await api2.createLead({ nombre: 'Sem Uno', whatsapp: '506001', correo: 's1@x.com' }), a2 = await api2.createLead({ nombre: 'Sem Dos', whatsapp: '506002', correo: 's2@x.com' });
+    await api2.registrarIntento(a1.id, 'Llamada', 'Contestó'); await api2.registrarIntento(a1.id, 'WhatsApp', 'Respondió'); await api2.registrarIntento(a2.id, 'Llamada', 'No contestó');
+    await api2.updateLead(a2.id, { etapa: 'Perdido' });
+    const t = await api2.getReport('semanal', dayKey(new Date()), { asesor: 'Jarod', usuario: 'all' });
+    const d = (re) => num(t, re) - num(t0, re);
+    assert.ok(/REPORTE SEMANAL/.test(t) && /Leads trabajados por fecha de ingreso/.test(t) && /Por día/.test(t), t);
+    assert.strictEqual(d(/Total de gestiones: (\d+)/), 3, t); assert.strictEqual(d(/Llamadas: (\d+)/), 2, t); assert.strictEqual(d(/WhatsApp: (\d+)/), 1, t);
+    assert.strictEqual(d(/Leads trabajados: (\d+)/), 2, t); assert.strictEqual(d(/Respondieron: (\d+)/), 1, t);
+    assert.strictEqual(d(/Perdidos de la semana: (\d+)/), 1, t); assert.strictEqual(d(/Perdidos totales en el CRM: (\d+)/), 1, t);
+    await api2.deleteLeads([a1.id, a2.id]);
+    console.log('semanal OK');
+  }
   console.log('tareas OK');
 }
