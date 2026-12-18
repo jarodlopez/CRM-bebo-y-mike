@@ -1,4 +1,4 @@
-// Envío de actualizaciones del CRM a la hoja de Invicta (Apps Script apps-script/Code.gs).
+// Envío de actualizaciones del CRM a la hoja de Google conectada (Apps Script apps-script/Code.gs).
 // Cada cambio marca leads como "pendientes"; unos segundos después se mandan juntos (syncLeads) y se actualiza el Reporte FDL.
 // Lo pendiente se guarda en el navegador: si falla el envío o cierras la pestaña, se reintenta al volver.
 

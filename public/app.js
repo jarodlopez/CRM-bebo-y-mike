@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendP
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, writeBatch, increment }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { createApi } from "./core.js";
+import { createApi, CONFIG } from "./core.js";
 import { createSheetSync } from "./sheet.js";
 
 const firebaseConfig = {
@@ -14,6 +14,14 @@ const firebaseConfig = {
   messagingSenderId: "827986815532",
   appId: "1:827986815532:web:06277b5717253887ae7f89"
 };
+const WS = window.WS || { id: '' };
+// textos del espacio de trabajo (workspace.js) sobre los valores por defecto del núcleo
+if (WS.cliente) CONFIG.CLIENT_NAME = WS.cliente;
+if (WS.equipo) CONFIG.TEAM_NAME = WS.equipo;
+if (WS.asesor !== undefined) CONFIG.AGENT_NAME = WS.asesor;
+if (Array.isArray(WS.propietarios) && WS.propietarios.length) CONFIG.OWNERS = WS.propietarios;
+// los datos de cada espacio cuelgan de orgs/<id>/ (vacío = raíz de la base)
+const BASE = WS.id ? ['orgs', WS.id] : [];
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -21,25 +29,26 @@ const db = getFirestore(app);
 const core = createApi({
   fs: { collection, doc, getDocs, query, where, writeBatch, increment },
   db,
+  base: BASE,
   getEmail: () => (auth.currentUser ? auth.currentUser.email : '')
 });
 
 // Contenido de la guía de llamada: un solo documento kb/guia, guardado como texto JSON
-window.kbLoad = async () => { const d = await getDoc(doc(db, 'kb', 'guia')); return d.exists() ? JSON.parse(d.data().json) : null; };
-window.kbSave = (k) => setDoc(doc(db, 'kb', 'guia'), { json: JSON.stringify(k), actualizado: new Date().toISOString() });
+window.kbLoad = async () => { const d = await getDoc(doc(db, ...BASE, 'kb', 'guia')); return d.exists() ? JSON.parse(d.data().json) : null; };
+window.kbSave = (k) => setDoc(doc(db, ...BASE, 'kb', 'guia'), { json: JSON.stringify(k), actualizado: new Date().toISOString() });
 
 // Bandeja: leads que manda la hoja (colección bandeja). Se cargan a leads solo los que escojas.
 const LEAD_FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre'];
 window.bandejaLoad = async (idsConocidos) => { // idsConocidos: ids de leads ya cargados (evita leer de nuevo toda la colección)
-  const [b, l] = await Promise.all([getDocs(collection(db, 'bandeja')), idsConocidos ? null : getDocs(collection(db, 'leads'))]);
+  const [b, l] = await Promise.all([getDocs(collection(db, ...BASE, 'bandeja')), idsConocidos ? null : getDocs(collection(db, ...BASE, 'leads'))]);
   const ids = idsConocidos ? new Set(idsConocidos) : new Set(l.docs.map((d) => d.id));
   return b.docs.map((d) => ({ ...d.data(), id: d.id, cargado: ids.has(d.id) }));
 };
 const hoyKey = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
 window.bandejaCargar = async (items) => {
-  const l = await getDocs(collection(db, 'leads'));
+  const l = await getDocs(collection(db, ...BASE, 'leads'));
   const ids = new Set(l.docs.map((d) => d.id));
   const nuevos = items.filter((x) => !ids.has(x.id)); // los que ya están no se tocan
   for (let i = 0; i < nuevos.length; i += 400) {
@@ -55,17 +64,17 @@ window.bandejaCargar = async (items) => {
       if (!d.etapa || d.etapa === 'Registrado' || d.etapa === 'Lead nuevo') d.etapa = 'Nuevo';
       d.intentos = 0;
       d.cargado = hoyKey(); // día de carga al CRM (la fecha del formulario puede ser mucho más vieja)
-      wb.set(doc(db, 'leads', x.id), d);
+      wb.set(doc(db, ...BASE, 'leads', x.id), d);
     });
     await wb.commit();
   }
   return nuevos.length;
 };
 
-// ---- Envío a la hoja de Invicta (Apps Script apps-script/Code.gs) ----
+// ---- Envío a la hoja conectada (Apps Script apps-script/Code.gs) ----
 // URL de la implementación (Implementar -> Administrar implementaciones -> URL de la aplicación web). Si se deja vacía,
 // el botón "Hoja" la pide una vez y la guarda en este navegador.
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwSHWvLoEKwNZGJyIZgSyUp9lIkxI1bXVA1XDUpBDiWeY00-bTAx7MB1Fc9FWI8I9hnpA/exec';
+const SHEET_URL = WS.sheetUrl || '';
 const ls = { getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* bloqueado */ } } };
 const sheetUrl = () => SHEET_URL || ls.getItem('sheetUrl') || '';
@@ -75,7 +84,7 @@ const sheet = createSheetSync({
   onStatus: (state, text, n) => {
     const b = document.getElementById('sheetBtn'); if (!b) return;
     b.textContent = SHEET_LABEL[state] + (state === 'ok' && text ? ' ' + text : '') + (state === 'error' && n ? ' (' + n + ')' : '');
-    b.title = state === 'error' ? text + ' · pulsa para reintentar' : 'Envía a la hoja de Invicta los leads agendados y el Reporte FDL';
+    b.title = state === 'error' ? text + ' · pulsa para reintentar' : 'Envía a la hoja conectada los leads agendados y el Reporte FDL';
     b.classList.toggle('p', state === 'error');
   }
 });

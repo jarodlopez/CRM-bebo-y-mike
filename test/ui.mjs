@@ -36,6 +36,7 @@ try {
   pg.on('dialog', (d) => { console.log('dialog:', d.message().replace(/\n/g, ' | ')); d.accept(); });
   for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-auth.js', FAKE_AUTH], ['firebase-firestore.js', FS]])
     await pg.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
+  await pg.addInitScript(() => { try { localStorage.setItem('sheetUrl', 'https://script.google.com/macros/s/TEST/exec'); } catch (e) { /* nada */ } });
   await pg.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
   await pg.route('**/script.google.com/**', (r) => r.fulfill({ body: SHEET_OK, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
   await pg.goto('http://127.0.0.1:3113/', { waitUntil: 'commit' });
@@ -65,6 +66,14 @@ try {
     for (const v of ['home', 'dash', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.evaluate((s) => document.querySelector(s).click(), v === 'bandeja' ? '#bkBtn' : 'nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
     await pg.evaluate(() => document.querySelector('nav [data-v=list]').click()); await pg.waitForSelector('tr.row'); await pg.click('tr.row td:nth-child(2)'); await pg.waitForTimeout(300); await shot(t + '-lead'); await pg.click('#dClose'); await pg.evaluate(() => document.querySelector('nav [data-v=dash]').click()); }
     await pg.setViewportSize({ width: 1400, height: 900 }); }
+  // copia demo: datos de ejemplo que se cargan y se quitan sin tocar los leads reales
+  const n0 = await pg.evaluate(() => S.leads.length);
+  await pg.click('#mmBtn'); await pg.click('#demoAdd'); await pg.waitForFunction("/Datos de ejemplo cargados/.test(document.getElementById('toast').textContent)", null, { timeout: 8000 });
+  ok((await pg.evaluate(() => S.leads.length)) === n0 + 14, 'demo: cargar datos de ejemplo agrega 14 leads');
+  if (process.env.SHOTS) { await pg.click('[data-v=dash]'); await pg.click('#dashFilters [data-preset="7"]'); await pg.waitForTimeout(1600); await pg.screenshot({ path: path.join(process.env.SHOTS, 'demo-resumen.png') }); await pg.click('#dashFilters [data-clear]'); }
+  await pg.waitForTimeout(1900);
+  await pg.click('#mmBtn'); await pg.click('#demoDel'); await pg.waitForFunction("/Datos de ejemplo quitados/.test(document.getElementById('toast').textContent)", null, { timeout: 8000 });
+  ok((await pg.evaluate(() => S.leads.length)) === n0, 'demo: quitar datos de ejemplo deja solo los leads reales (' + n0 + ')');
   // móvil: barra de pestañas abajo, botón flotante, hoja «Más» y PWA
   await pg.setViewportSize({ width: 390, height: 800 }); await pg.waitForTimeout(300);
   const bar = await pg.evaluate(() => { const r = document.querySelector('.side').getBoundingClientRect(); return { bottom: Math.round(r.bottom), h: innerHeight, vis: [...document.querySelectorAll('nav button')].filter((b) => b.offsetParent).length }; });
@@ -119,7 +128,7 @@ try {
   ok((await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se retoma si se pierde el estado (recarga)');
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#mmBtn').then(() => pg.click('#bkpBtn'))]);
   const bk = fs.readFileSync(await dl.path(), 'utf8');
-  ok(/^\ufeffFecha de creación,Nombre,/.test(bk) && /Respaldo leads Bebo y Mike \d{4}-\d{2}-\d{2}\.csv/.test(dl.suggestedFilename()) && bk.split('\r\n').length > 2, 'respaldo CSV descargado con encabezados y leads');
+  ok(/^\ufeffFecha de creación,Nombre,/.test(bk) && /Respaldo leads CRM Demo \d{4}-\d{2}-\d{2}\.csv/.test(dl.suggestedFilename()) && bk.split('\r\n').length > 2, 'respaldo CSV descargado con encabezados y leads');
   await pg.click('#cqStop'); await pg.waitForTimeout(300);
   await pg.click('#cqStart'); await pg.waitForSelector('#dTask:not(.hide)');
   ok((await pg.innerText('#dTask')).includes('TAREA 1 DE 2'), 'iniciar cola abre la tarea 1 de 2');
@@ -140,9 +149,9 @@ try {
   await pg.click('#tkAdd'); await pg.fill('#tkNota', 'mandar fotos'); await pg.selectOption('#tkTipo', 'WhatsApp'); await pg.click('#tkSave'); await pg.waitForSelector('.tk-i'); ok((await pg.innerText('#tkBox')).includes('mandar fotos') && (await pg.innerText('#tkBox')).includes('Hoy'), 'tareas: añadir WhatsApp para hoy en la ficha del lead');
   await pg.check('[data-tkdone]'); await pg.waitForSelector('.tk-i.done'); await pg.click('[data-tkdel]'); await pg.waitForSelector('.tk-e'); ok(true, 'tareas: marcar hecha y quitar');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
-  ok(/^Saludos, \w+\. Espero te encuentres bien\. Soy Jarod de Bebo & Mike Mitsubishi en Toa Baja\. Te escribo/.test(wa) && !/Stars|\(/.test(wa) && /qué hora te puedo llamar/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
+  ok(/^Saludos, \w+\. Espero te encuentres bien\. Soy tu asesor de Cliente Demo\. Te escribo/.test(wa) && !/Stars|\(/.test(wa) && /qué hora te puedo llamar/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
   const area = await pg.inputValue('#tplTxt');
-  ok(/^Saludos, \w+\. Espero te encuentres bien\. Soy Jarod de Bebo & Mike Mitsubishi en Toa Baja\./.test(area) && !/[{}]/.test(area) && !/Hilux|Stars/.test(area), 'la plantilla de la tarjeta ya sale con el nombre del lead y Bebo & Mike');
+  ok(/^Saludos, \w+\. Espero te encuentres bien\. Soy tu asesor de Cliente Demo\./.test(area) && !/[{}]/.test(area) && !/Hilux|Stars/.test(area), 'la plantilla de la tarjeta ya sale con el nombre del lead y Cliente Demo');
   const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
   ok(/Hace unos días te escribí/.test(t3) && /otro|horario|prefieres/.test(t3) && !/[{}]/.test(t3), 'el lead en día 3 usa el mensaje de seguimiento del día 3');
   const porEtapa = await pg.evaluate(() => { const l = byId(S.cur), e0 = l.etapa, c0 = l.citaFecha; const r = {};
@@ -187,7 +196,7 @@ try {
   const t = await pg.inputValue('#repTxt');
   ok(t.includes('AGENDAMIENTOS DEL DÍA') && t.includes('Hilux') && t.includes('20-12-2026 3:30 PM'), 'cierre de gestión con agendamiento, vehículo y fecha de cita');
   const pdfH = await pg.evaluate((x) => reportePdfHtml(x, 'Reporte'), t);
-  ok(/Bebo &amp; Mike/.test(pdfH) && pdfH.includes('logo-bm.png') && pdfH.includes('#E10600') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: logo de Bebo y Mike, rojo y negro, sin Kodialabs');
+  ok(/Cliente Demo/.test(pdfH) && pdfH.includes('logo.png') && pdfH.includes('#E10600') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: logo de Bebo y Mike, rojo y negro, sin Kodialabs');
   ok(!/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/u.test(pdfH.replace(/<style>[\s\S]*?<\/style>/, '')), 'el PDF no lleva emojis');
   // el botón PDF real debe llevar la tabla de detalle (datos que vienen de window.api, no de core directo)
   await pg.click('#repPdf'); await pg.waitForSelector('iframe', { state: 'attached' }); await pg.waitForTimeout(500);
@@ -280,9 +289,9 @@ try {
   await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
   await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
   if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 1400, height: 900 }); }
-  const antes = await pg.evaluate(() => Object.values(globalThis.__fs.data.publico || {})[0]?.publicado);
+  const antes = await pg.evaluate(() => Object.values(globalThis.__fs.data['orgs/demo/publico'] || {})[0]?.publicado);
   await pg.waitForTimeout(1100); await pg.click('#cliRef');
-  await pg.waitForFunction((a) => (Object.values(globalThis.__fs.data.publico || {})[0] || {}).publicado !== a, antes, { timeout: 8000 });
+  await pg.waitForFunction((a) => (Object.values(globalThis.__fs.data['orgs/demo/publico'] || {})[0] || {}).publicado !== a, antes, { timeout: 8000 });
   ok(true, 'el botón Actualizar de la vista vuelve a publicar el resumen');
   const url = await pg.inputValue('#pubUrl'); ok(/\/operacion\.html\?k=[0-9a-f]{32}$/.test(url), 'vista clienta: enlace público generado');
   const key = url.split('k=')[1];
@@ -290,8 +299,8 @@ try {
   const pub = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   pub.on('pageerror', (e) => errs.push(String(e)));
   await pub.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-  const pubData = await pg.evaluate(() => globalThis.__fs.data.publico); ok(pubData && pubData[key], 'se publicó el resumen con la clave del enlace');
-  for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-firestore.js', FS + '\nstore.data.publico = ' + JSON.stringify(pubData) + ';\n']]) await pub.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
+  const pubData = await pg.evaluate(() => globalThis.__fs.data['orgs/demo/publico']); ok(pubData && pubData[key], 'se publicó el resumen con la clave del enlace');
+  for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-firestore.js', FS + '\nstore.data["orgs/demo/publico"] = ' + JSON.stringify(pubData) + ';\n']]) await pub.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
   await pub.goto('http://127.0.0.1:3113/operacion.html?k=' + key, { waitUntil: 'commit' });
   await pub.waitForSelector('.cl-k', { timeout: 8000 });
   ok((await pub.locator('.cl-k').count()) === 7 && (await pub.textContent('#pubBody')).includes('Lo que dicen los clientes'), 'página pública: se ve sin iniciar sesión');

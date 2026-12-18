@@ -11,6 +11,19 @@ service cloud.firestore {
       allow get: if true;
       allow write: if admin();
     }
+    // Copia DEMO (public/workspace.js: id 'demo'): sus datos viven en orgs/demo/... y quedan aparte de los de Bebo y Mike.
+    // Para dar acceso a alguien del equipo a la demo, agrega su correo aquí (y créale el usuario en Firebase Authentication).
+    function demo() {
+      return request.auth != null
+        && request.auth.token.email in ['jlopez@invictabp.com'];
+    }
+    match /orgs/demo/publico/{clave} {
+      allow get: if true;
+      allow write: if demo();
+    }
+    match /orgs/demo/{document=**} {
+      allow read, write: if demo();
+    }
     match /{document=**} {
       allow read, write: if admin();
     }

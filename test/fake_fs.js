@@ -2,10 +2,10 @@
 export const store = { data: {}, reads: 0, commits: 0 };
 let n = 0;
 const col = (name) => (store.data[name] = store.data[name] || {});
-export function collection(db, name) { return { kind: 'col', name }; }
-export function doc(a, name, id) {
-  if (a.kind === 'col') return { kind: 'doc', col: a.name, id: 'auto' + (++n) };
-  return { kind: 'doc', col: name, id };
+export function collection(db, ...segs) { return { kind: 'col', name: segs.join('/') }; }
+export function doc(a, ...segs) {
+  if (a.kind === 'col' && !segs.length) return { kind: 'doc', col: a.name, id: 'auto' + (++n) };
+  return { kind: 'doc', col: segs.slice(0, -1).join('/'), id: segs[segs.length - 1] };
 }
 export const increment = (v) => ({ __inc: v });
 export function where(f, op, v) { return { f, op, v }; }

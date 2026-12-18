@@ -52,7 +52,7 @@ let ctl = await api.getControl('', 'me');
 assert.strictEqual(ctl.hoy.intentos, 3); assert.strictEqual(ctl.hoy.contactados, 1); assert.strictEqual(ctl.hoy.agend, 1);
 ctl = await api.getControl('', 'all');
 assert.strictEqual(ctl.hoy.intentos, 4); assert.strictEqual(ctl.hoy.contactados, 2); assert.strictEqual(ctl.hoy.leads, 3);
-const rep = await api.getReport('cierre', undefined, { usuario: 'all' });
+const rep = await api.getReport('cierre', undefined, { usuario: 'all', asesor: 'Jarod' });
 assert.ok(rep.includes('CIERRE DE GESTIÓN | JAROD') && rep.includes('Leads trabajados: 3') && rep.includes('Sin respuesta: 1'), rep);
 assert.ok(rep.includes('AGENDAMIENTOS DEL DÍA') && rep.includes('Nombre: Ana "La Jefa" Pérez') && rep.includes('Total de citas agendadas: 1'), rep);
 assert.ok(rep.includes('Acumulado del mes') && /Leads gestionados: 3 · Llamadas: 3 · WhatsApp: 1 · Emails: 0/.test(rep) && /Reactivación: 0 leads trabajados/.test(rep), rep);
@@ -370,6 +370,26 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     assert.strictEqual(d(/Perdidos de la semana: (\d+)/), 1, t); assert.strictEqual(d(/Perdidos totales en el CRM: (\d+)/), 1, t);
     await api2.deleteLeads([a1.id, a2.id]);
     console.log('semanal OK');
+  }
+  // espacios de trabajo: cada uno vive en su propia ruta y no ve los datos del otro
+  {
+    const A = createApi({ fs, db: {}, getEmail: () => 'a@x.com', base: ['orgs', 'espacioA'] }), B = createApi({ fs, db: {}, getEmail: () => 'b@x.com', base: ['orgs', 'espacioB'] });
+    const raiz = Object.keys(fs.store.data.leads || {}).length;
+    await A.createLead({ nombre: 'Solo A', whatsapp: '507001' });
+    assert.strictEqual((await A.getBootstrap()).leads.length, 1); assert.strictEqual((await B.getBootstrap()).leads.length, 0, 'B no ve los datos de A');
+    assert.strictEqual(Object.keys(fs.store.data.leads || {}).length, raiz, 'no escribe en la raíz');
+    assert.ok(fs.store.data['orgs/espacioA/leads'] && Object.keys(fs.store.data['orgs/espacioB/leads'] || {}).length === 0, Object.keys(fs.store.data).join());
+    const d = await B.cargarDemo(); assert.strictEqual(d.cargados, 14);
+    assert.strictEqual((await B.cargarDemo()).yaExistian, true, 'no duplica los datos de ejemplo');
+    const rs = await B.getSemanal(undefined, { asesor: 'Demo', usuario: 'all', hasta: dayKey(new Date()), }).catch((e) => e);
+    const sem = await B.getSemanal(dayKey((() => { const x = new Date(); x.setDate(x.getDate() - 9); return x; })()), { asesor: 'Demo', usuario: 'all', hasta: dayKey(new Date()) });
+    assert.ok(sem.nGest > 10 && sem.nTrab >= 8 && sem.ventas === 1 && sem.perdSem === 2 && sem.agend >= 2, JSON.stringify(sem).slice(0, 400));
+    const col = await B.getCola(); assert.ok(col.items.length > 0);
+    assert.strictEqual((await A.getBootstrap()).leads.length, 1, 'cargar el demo en B no toca A');
+    const q = await B.quitarDemo(); assert.strictEqual(q.eliminados, 14); assert.strictEqual((await B.getBootstrap()).leads.length, 0);
+    assert.ok(!Object.values(fs.store.data['orgs/espacioB/log'] || {}).some((x) => x.demo), 'quitó también los registros del demo');
+    assert.strictEqual((await A.getBootstrap()).leads.length, 1);
+    console.log('espacios + demo OK');
   }
   console.log('tareas OK');
 }

@@ -579,3 +579,5 @@ a{color:#0091ae}
 @media(max-width:1200px){.rs-kg{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:820px){.rs-kg{grid-template-columns:repeat(2,1fr);gap:8px}.rs-k{min-height:130px;padding:13px}.rs-k b{font-size:32px}.rs-g{display:block}.rs-c{margin-bottom:10px}}
 @media(prefers-reduced-motion:reduce){.rs-k,.rs-k:hover{transition:none;transform:none}.rs .pb-b div i,.rs svg rect{animation:none}}
+
+.dm-banner{background:linear-gradient(140deg,#eef3f9,#fff);border-left:4px solid var(--brand);margin-bottom:14px}.dm-banner p{margin:0 0 12px;color:var(--mut);max-width:640px}

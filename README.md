@@ -1,4 +1,18 @@
-# CRM Leads · Bebo y Mike
+# CRM Demo (plantilla limpia)
+
+> Esta rama es la **copia limpia / plantilla** del CRM: sin datos, sin marca de ningún cliente y sin hoja de Google conectada.
+> Usa el mismo Firebase que la versión de Bebo y Mike, pero sus datos viven aparte, en `orgs/<id>/…` (id = `demo`).
+
+## Montar otra copia (otro equipo u otra organización)
+1. Edita **solo** `public/workspace.js`: `id` (carpeta de datos aislada), `nombre`, `cliente`, `equipo`, `asesor`, `propietarios`.
+2. En `firestore.rules` agrega los correos del equipo en la función de ese espacio y pega las reglas en Firebase (Firestore → Reglas → Publicar). Crea sus usuarios en Authentication.
+3. Despliega la rama en un proyecto de Vercel con su propio enlace.
+4. **Hoja de Google (opcional, cuando haya acceso):** copia `apps-script/Code.gs` a la hoja, impleméntalo como aplicación web y pega la URL en `sheetUrl` de `workspace.js` (o pulsa «Hoja» en el CRM y pégala; queda guardada en ese navegador). Mientras esté vacía el CRM funciona sin hoja.
+5. `demo: true` muestra «Cargar datos de ejemplo» / «Quitar datos de ejemplo» (menú «Más»). Ponlo en `false` para una copia real.
+
+---
+
+# (Documentación original) CRM Leads · Bebo y Mike
 
 Sitio estático en Vercel + login con Firebase (correo y contraseña) + datos en Firestore.
 No hay servidor, ni Apps Script, ni cuenta de servicio.

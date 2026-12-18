@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CRM Leads · Bebo y Mike</title>
+<title>CRM Demo</title>
+<script src="workspace.js"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="theme-color" content="#2d3e50">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bebo y Mike"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CRM Demo"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Lexend+Deca:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tema.css">
@@ -17,7 +18,7 @@
 <body>
 <div class="login" id="login">
   <form id="loginForm">
-    <h2>Bebo &amp; Mike</h2>
+    <h2 data-ws="nombre">CRM Demo</h2>
     <div class="user">Inicia sesión para continuar</div>
     <label for="lgEmail">Correo</label>
     <input id="lgEmail" type="email" autocomplete="username" required>
@@ -32,7 +33,7 @@
 <div class="sheet hide" id="sheet"></div>
 <div class="app">
 <aside class="side">
-  <div class="brand"><b>Bebo &amp; Mike</b><small>CRM Leads</small></div>
+  <div class="brand"><b data-ws="nombre">CRM Demo</b><small>CRM Leads</small></div>
   <nav>
     <div class="grp">
       <button data-v="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Inicio</span></button>
@@ -44,7 +45,7 @@
     <div class="grp">
       <button data-v="cli" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
       <button data-v="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
-      <button data-v="inv" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte Invicta</span></button>
+      <button data-v="inv" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte del cliente</span></button>
       <button data-v="guia" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M9 7h7"/></svg><span>Guía</span></button>
     </div>
   </nav>
@@ -62,10 +63,12 @@
   <div class="sp"></div>
   <button class="btn" id="reload">Recargar</button>
   <div class="mm"><button class="btn" id="mmBtn" aria-haspopup="true">Más &#9662;</button><div class="mm-pop hide" id="mmPop">
-    <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta todos los leads y el Reporte FDL">Hoja: conectar</button>
-    <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
+    <button class="btn" id="sheetBtn" title="Envía a la hoja conectada todos los leads y el Reporte FDL">Hoja: conectar</button>
+    <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de la hoja</button>
     <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hide">
     <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
+    <button class="btn hide" id="demoAdd" data-demo="add">Cargar datos de ejemplo</button>
+    <button class="btn hide" id="demoDel" data-demo="del">Quitar datos de ejemplo</button>
     <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
   </div></div>
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
@@ -108,7 +111,7 @@
     <div class="filters">
       <input type="month" id="invMes">
       <button class="btn p" id="invGen">Calcular</button>
-      <button class="btn p" id="invPub">Publicar en el archivo de Invicta</button>
+      <button class="btn p" id="invPub">Publicar en el archivo del cliente</button>
       <button class="btn" id="invMove" title="Pasa en la hoja los leads que no son del mes a «Reactivación Leads <Mes>»">Mover viejos a Reactivación</button>
       <button class="btn" id="invCopy1">Copiar Reporte FDL</button>
       <button class="btn" id="invCopy2">Copiar Agendamientos</button>
@@ -440,7 +443,7 @@ function updBulk(){var n=Object.keys(S.sel).length;$('bulk').classList.toggle('o
 $('bulkClear').onclick=function(){S.sel={};renderLeads()};
 function eliminar(ids,etq){
   if(!ids.length)return Promise.resolve();
-  if(!confirm('¿Eliminar '+etq+'?\nEsta acción no se puede deshacer. En la hoja de Invicta se vacía su fila.'))return Promise.resolve();
+  if(!confirm('¿Eliminar '+etq+'?\nEsta acción no se puede deshacer. En la hoja conectada se vacía su fila.'))return Promise.resolve();
   return run('deleteLeads',ids).then(function(r){
     var set={};r.ids.forEach(function(i){set[i]=1});
     S.leads=S.leads.filter(function(l){return !set[l.id]});
@@ -549,26 +552,26 @@ function showRes(tipo){
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
-var WA_DEF='Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo porque solicitaste información sobre nuestras guaguas Mitsubishi. Intenté llamarte pero no logré comunicarme. ¿A qué hora te puedo llamar, o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
-var WA_D3='Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace unos días te escribí por la información de nuestras guaguas Mitsubishi y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
+var WA_DEF='Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Te escribo porque solicitaste información sobre nuestros productos. Intenté llamarte pero no logré comunicarme. ¿A qué hora te puedo llamar, o prefieres que sigamos por WhatsApp? Quedo atento, gracias.';
+var WA_D3='Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Hace unos días te escribí por la información de nuestros productos y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
 var WA_E={
- 'Por agendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
- 'Por reagendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
- 'Confirmación de cita':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
- 'En proceso de documentos':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
- 'Ganado':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
- 'Perdido':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
- 'Reactivación':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace unos días dejaste tus datos para recibir información sobre nuestras guaguas Mitsubishi y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
+ 'Por agendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
+ 'Por reagendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
+ 'Confirmación de cita':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
+ 'En proceso de documentos':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Te escribo para dar seguimiento a tus documentos. ¿Ya los tienes listos o te falta alguno? Si necesitas ayuda para completarlos, aquí estoy.',
+ 'Ganado':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. ¡Gracias por tu confianza! Quedo atento por si necesitas cualquier cosa.',
+ 'Perdido':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Si cambió algo, con gusto retomamos.',
+ 'Reactivación':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente}. Hace unos días dejaste tus datos para recibir información sobre nuestros productos y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
 };
 var CALL_E={
- 'Nuevo':'Saludos, ¿hablo con {nombre}? Soy {asesor} de {cliente} en Toa Baja. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
- 'Por agendar':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Quedamos en coordinar tu cita: ¿qué día y hora te queda mejor? Objetivo: dejar la cita agendada y confirmarla.',
- 'Por reagendar':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo porque no pudimos concretar tu cita. ¿Qué pasó y cuándo te acomoda reagendar? Objetivo: nueva fecha y hora.',
- 'Confirmación de cita':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo para confirmar tu cita{cita}. ¿Todo en orden para asistir? Recuérdale dirección, hora y qué documentos llevar. Si no puede, reagenda en la misma llamada.',
- 'En proceso de documentos':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo para dar seguimiento a tus documentos. ¿Cuáles ya tienes y cuáles te faltan? Objetivo: fecha para recibir los que faltan.',
- 'Ganado':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo para agradecerte y saber cómo va todo. ¿Algo en lo que te podamos ayudar?',
- 'Perdido':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Hace un tiempo hablamos y quería saber si todavía te interesa. Objetivo: entender por qué no avanzó y ver si se puede retomar.',
- 'Reactivación':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Hace unos días dejaste tus datos y no logramos hablar. ¿Sigues interesado? Objetivo: reabrir la conversación y agendar.'
+ 'Nuevo':'Saludos, ¿hablo con {nombre}? Soy {asesor} de {cliente}. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
+ 'Por agendar':'Saludos, {nombre}. Soy {asesor} de {cliente}. Quedamos en coordinar tu cita: ¿qué día y hora te queda mejor? Objetivo: dejar la cita agendada y confirmarla.',
+ 'Por reagendar':'Saludos, {nombre}. Soy {asesor} de {cliente}. Te llamo porque no pudimos concretar tu cita. ¿Qué pasó y cuándo te acomoda reagendar? Objetivo: nueva fecha y hora.',
+ 'Confirmación de cita':'Saludos, {nombre}. Soy {asesor} de {cliente}. Te llamo para confirmar tu cita{cita}. ¿Todo en orden para asistir? Recuérdale dirección, hora y qué documentos llevar. Si no puede, reagenda en la misma llamada.',
+ 'En proceso de documentos':'Saludos, {nombre}. Soy {asesor} de {cliente}. Te llamo para dar seguimiento a tus documentos. ¿Cuáles ya tienes y cuáles te faltan? Objetivo: fecha para recibir los que faltan.',
+ 'Ganado':'Saludos, {nombre}. Soy {asesor} de {cliente}. Te llamo para agradecerte y saber cómo va todo. ¿Algo en lo que te podamos ayudar?',
+ 'Perdido':'Saludos, {nombre}. Soy {asesor} de {cliente}. Hace un tiempo hablamos y quería saber si todavía te interesa. Objetivo: entender por qué no avanzó y ver si se puede retomar.',
+ 'Reactivación':'Saludos, {nombre}. Soy {asesor} de {cliente}. Hace unos días dejaste tus datos y no logramos hablar. ¿Sigues interesado? Objetivo: reabrir la conversación y agendar.'
 };
 function waTpl(){var t=lsGet('wa_tpl');return !t||t===WA_OLD?WA_DEF:t}
 function waTpl3(){return lsGet('wa_tpl3')||WA_D3}
@@ -583,9 +586,9 @@ function callGet(l){return lsGet(callKey(l))||CALL_E[l.etapa]||CALL_E['Nuevo']}
 function citaTxt(l){var v=String(l.citaFecha||'');var m=v.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);if(!m)return v?' del '+v:'';
   var h=m[4]?' a las '+(((+m[4])%12)||12)+':'+m[5]+(+m[4]<12?' am':' pm'):'';return ' del '+m[3]+'/'+m[2]+h}
 function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
-  return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike Mitsubishi').replace(/\{cliente\}/g,'Bebo & Mike Mitsubishi').replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
-function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
-  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');return v.split('Bebo & Mike Mitsubishi').join('{cliente}').split('Bebo & Mike').join('{cliente}')}
+  return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||WS.asesor||'tu asesor').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,WS.cliente).replace(/\{cliente\}/g,WS.cliente).replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos')}
+function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||WS.asesor;
+  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');return WS.cliente?v.split(WS.cliente).join('{cliente}'):v}
 /* ---------- tareas manuales del lead (solo base de datos; no viajan a la hoja) ---------- */
 function tkFecha(f){var t=today(),m=new Date();m.setDate(m.getDate()+1);var p=String(f||'').split('-');return f<t?'Vencida · '+p[2]+'/'+p[1]:f===t?'Hoy':f===ymd(m)?'Mañana':p[2]+'/'+p[1]+'/'+p[0]}
 function tkLista(l){return (l.tareas||[]).slice().sort(function(a,b){return (a.hecha-b.hecha)||((a.fecha+a.hora)<(b.fecha+b.hora)?-1:1)})}
@@ -673,7 +676,7 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
-  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp'+(l.etapa==='Nuevo'?(esDia3(l.id)?' · seguimiento del día 3 (el que toca hoy)':' · primer contacto'):'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
+  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp'+(l.etapa==='Nuevo'?(esDia3(l.id)?' · seguimiento del día 3 (el que toca hoy)':' · primer contacto'):'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «'+esc(WS.cliente)+'»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
   pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
@@ -924,7 +927,8 @@ function renderHome(){
       '<div class="hm-t">'+(i.grupo==='exito'?'Contacto logrado hoy':esc(String(i.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||i.paso))+'</div></div>'}
     function col(tit,cls,arr){return '<div class="hm-col '+cls+'"><div class="hm-ch"><b>'+tit+'</b><span>'+arr.length+'</span></div>'+
       (arr.length?arr.slice(0,6).map(card).join('')+(arr.length>6?'<button class="btn s" data-go="cola">y '+(arr.length-6)+' más en la cola</button>':''):'<div class="user">Nada por aquí</div>')+'</div>'}
-    el.innerHTML='<div class="hm-hi"><small>'+fechaLarga()+'</small><h2>'+saludo()+(nom?', '+esc(nom):'')+'</h2><div class="user">Tienes <b>'+pend.length+'</b> leads por contactar hoy'+(citas.length?' y <b>'+citas.length+'</b> cita'+(citas.length===1?'':'s'):'')+'.</div></div>'+
+    var dm=(window.WS&&WS.demo&&!S.leads.length)?'<div class="card dm-banner"><h3>Bienvenido al demo</h3><p>Esta copia está limpia: sin leads y sin hoja de Google conectada. Carga datos de ejemplo para recorrer el CRM; los puedes quitar cuando quieras sin tocar lo que cargues tú.</p><button class="btn p" data-demo="add">Cargar datos de ejemplo</button></div>':'';
+    el.innerHTML=dm+'<div class="hm-hi"><small>'+fechaLarga()+'</small><h2>'+saludo()+(nom?', '+esc(nom):'')+'</h2><div class="user">Tienes <b>'+pend.length+'</b> leads por contactar hoy'+(citas.length?' y <b>'+citas.length+'</b> cita'+(citas.length===1?'':'s'):'')+'.</div></div>'+
       '<div class="cq-kpis">'+kp('alert',venc.length,'Vencidos','Seguimientos que ya pasaron','cola','cp')+kp('clock',hoyL.length,'Por contactar hoy','En la cola del día','cola','sx')+
         kp('flag',citas.length,'Citas de hoy','Para confirmar y recibir','list','')+kp('phone',ll+' / '+ml,'Llamadas hoy','Meta mínima del día','dash','ex')+'</div>'+
       '<div class="hm-grid"><div class="card"><div class="hm-top"><h3>Leads que requieren atención</h3><button class="btn s" data-go="cola">Abrir la cola</button></div>'+
@@ -1218,7 +1222,7 @@ $('dBody').addEventListener('click',function(e){
 // ---------- reporte ----------
 function renderRep(){
   if(!$('repDate').value)$('repDate').value=ymd(new Date());
-  if(!renderRep.init){renderRep.init=1;$('repType').value=new Date().getHours()<12?'inicio':'cierre';$('repPhone').value=lsGet('rep_phone')||'';$('repName').value=lsGet('rep_name')||'Jarod';$('repTeam').value=lsGet('rep_team')||'Stars Team';$('repWho').value=lsGet('rep_who')||'me';}
+  if(!renderRep.init){renderRep.init=1;$('repType').value=new Date().getHours()<12?'inicio':'cierre';$('repPhone').value=lsGet('rep_phone')||'';$('repName').value=lsGet('rep_name')||WS.asesor;$('repTeam').value=lsGet('rep_team')||'Stars Team';$('repWho').value=lsGet('rep_who')||'me';}
 }
 function repModo(){var sem=$('repType').value==='semanal';$('repDate2').classList.toggle('hide',!sem);$('repTxt').classList.toggle('hide',sem);$('repHint').classList.toggle('hide',sem);$('repDash').classList.toggle('hide',!sem)}
 $('repType').addEventListener('change',repModo);
@@ -1227,7 +1231,7 @@ $('repGen').onclick=function(){
   var b=$('repGen');b.disabled=true;b.textContent='Generando…';
   if($('repType').value==='semanal'){
     pbEstilo();repModo();
-    run('getSemanal',$('repDate').value,{asesor:$('repName').value,usuario:$('repWho').value,hasta:$('repDate2').value}).then(function(d){S.sem=d;$('repTxt').value=d.texto;$('repDash').innerHTML=semanalHtml(d,'logo-bm.png');b.disabled=false;b.textContent='Generar'})
+    run('getSemanal',$('repDate').value,{asesor:$('repName').value,usuario:$('repWho').value,hasta:$('repDate2').value}).then(function(d){S.sem=d;$('repTxt').value=d.texto;$('repDash').innerHTML=semanalHtml(d,'logo.png');b.disabled=false;b.textContent='Generar'})
       .catch(function(){b.disabled=false;b.textContent='Generar'});
     return;
   }
@@ -1252,7 +1256,7 @@ $('repWa').onclick=function(){
   window.open('https://wa.me/'+ph+'?text='+enc,'_blank');
 };
 
-/* PDF del reporte: hoja corporativa de Bebo & Mike (rojo y negro, con su logo), sin emojis; el detalle de leads sale de una tabla ordenada por fecha del lead */
+/* PDF del reporte: hoja corporativa (con su logo), sin emojis; el detalle de leads sale de una tabla ordenada por fecha del lead */
 var PDF_IC={
  doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',car:'<path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16M3 16h18v3H3zM7 19v1.5M17 19v1.5"/>',
  cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
@@ -1371,7 +1375,7 @@ function reportePdfHtml(texto,titulo,detalle){
     h+='<div class="ln" style="padding-left:'+(Math.min(8,(/^\s*/.exec(t)[0].length))*5)+'px">'+inl(t.trim())+'</div>';
   });
   if(acum)h+=acumBox();
-  var logo=location.origin+'/logo-bm.png';
+  var logo=location.origin+'/logo.png';
   return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>'+
    '@page{size:A4;margin:14mm 14mm 16mm}*{box-sizing:border-box}body{margin:0;font:12.5px/1.5 Arial,Helvetica,sans-serif;color:'+BLK+';-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
    '.top{background:'+BLK+';color:#fff;padding:12px 18px;border-bottom:6px solid '+RED+';display:flex;justify-content:space-between;align-items:center;gap:14px}'+
@@ -1385,8 +1389,8 @@ function reportePdfHtml(texto,titulo,detalle){
    '.dt tr{break-inside:avoid}.dt tr.gd td{background:#e9e9e9;font-weight:700;font-size:10.5px;padding:4px 7px;border-bottom:1px solid #bbb}.dt tr.gd span{font-weight:400;color:#555}.rsm{margin:12px 0 2px;padding:8px 10px;border:1px solid #ddd;border-left:5px solid '+BLK+';font-size:12px}.dt tr.lost td{background:#fdecea}.dt tr.nw td{background:#eaf6ec}.tg.nh{background:#2e7d32;color:#fff}.dt .rs{color:#555;font-size:10.5px}.dt .dd{margin-top:3px;font-size:10.5px;color:#222}.rd{color:'+RED+'}'+
    '.tg{display:inline-block;padding:1px 6px;border-radius:9px;background:#eee;font-size:10px;font-weight:700}.tg.re{background:'+BLK+';color:#fff}.et{font-size:10.5px;font-weight:700}.et.pe{color:'+RED+'}'+
    '.foot{margin-top:18px;padding-top:8px;border-top:2px solid '+RED+';font-size:11px;color:#555;display:flex;justify-content:space-between}'+
-   '</style></head><body><div class="top"><div class="lg"><img id="lg" src="'+logo+'" alt="Bebo y Mike Auto"></div><div class="tt"><div class="brand">Bebo &amp; Mike Mitsubishi</div><h1>'+esc(main||titulo)+'</h1></div><div class="meta">'+esc(sub)+'</div></div><div class="wrap">'+h+
-   '</div><div class="foot"><span>Bebo &amp; Mike Mitsubishi</span><span>'+esc(titulo)+'</span></div></body></html>';
+   '</style></head><body><div class="top"><div class="lg"><img id="lg" src="'+logo+'" alt="'+esc(WS.cliente)+'"></div><div class="tt"><div class="brand">'+esc(WS.cliente)+'</div><h1>'+esc(main||titulo)+'</h1></div><div class="meta">'+esc(sub)+'</div></div><div class="wrap">'+h+
+   '</div><div class="foot"><span>'+esc(WS.cliente)+'</span><span>'+esc(titulo)+'</span></div></body></html>';
 }
 
 /* PDF del reporte semanal: se descarga directo (sin diálogo de impresión). Las librerías se cargan solo al usarlo. */
@@ -1398,7 +1402,7 @@ function pdfSemanal(titulo){
   Promise.all([cargaScript('vendor/html2canvas.min.js'),cargaScript('vendor/jspdf.umd.min.js')]).then(function(){
     pbEstilo();
     host=document.createElement('div');host.style.cssText='position:fixed;left:-12000px;top:0;width:1120px;background:#fff';
-    host.innerHTML='<style>'+PB_CSS+'.pb{padding:0;background:#fff}.pb-k,.s4,.s5,.s7,.s8{}.pb-k{grid-column:span 2!important}.s4{grid-column:span 4!important}.s8{grid-column:span 8!important}.s12{grid-column:span 12!important}.pb-h{flex-wrap:nowrap!important}</style>'+semanalHtml(S.sem,'logo-bm.png');
+    host.innerHTML='<style>'+PB_CSS+'.pb{padding:0;background:#fff}.pb-k,.s4,.s5,.s7,.s8{}.pb-k{grid-column:span 2!important}.s4{grid-column:span 4!important}.s8{grid-column:span 8!important}.s12{grid-column:span 12!important}.pb-h{flex-wrap:nowrap!important}</style>'+semanalHtml(S.sem,'logo.png');
     document.body.appendChild(host);
     var imgs=[].slice.call(host.querySelectorAll('img')).filter(function(i){return !i.complete});
     return Promise.all(imgs.map(function(i){return new Promise(function(r){i.onload=i.onerror=r})})).then(function(){
@@ -1464,7 +1468,7 @@ $('invCopy2').onclick=function(){if(!S.inv){toast('Pulsa Calcular primero');retu
 function copyTxt(t,msg){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(a);
   if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t);ok=true}toast(ok?msg:'No se pudo copiar')}
 $('invPub').onclick=function(){
-  if(!confirm('Esto llena el Reporte FDL del mes en el archivo de Invicta (solo los días con actividad en el CRM). ¿Continuar?'))return;
+  if(!confirm('Esto llena el Reporte FDL del mes en el archivo del cliente (solo los días con actividad en el CRM). ¿Continuar?'))return;
   var b=$('invPub');b.disabled=true;
   run('publicarInvicta',$('invMes').value).then(function(r){b.disabled=false;toast('Publicado en «'+r.pestana+'» ('+r.diasEscritos+' días con actividad)');calcInv()}).catch(function(){b.disabled=false});
 };
@@ -1482,7 +1486,7 @@ $('pullBtn').onclick=function(){
   run('traerHoja').then(function(r){
     toast(r.importados||r.actualizados?r.importados+' leads nuevos y '+r.actualizados+' con asistencia/cierre actualizados desde la hoja':'Todo está al día con la hoja');
     return load();
-  }).catch(function(){}).then(function(){b.disabled=false;b.textContent='Traer de Invicta'});
+  }).catch(function(){}).then(function(){b.disabled=false;b.textContent='Traer de la hoja'});
 };
 $('reload').onclick=load;
 $('impBtn').onclick=function(){$('impFile').click()};
@@ -1500,6 +1504,17 @@ $('impFile').onchange=function(e){
   r.readAsText(f,'utf-8');
 };
 
+/* copia demo: nombre del espacio y datos de ejemplo (todo sale de workspace.js) */
+(function(){var W=window.WS||{};document.querySelectorAll('[data-ws=nombre]').forEach(function(e){e.textContent=W.nombre||e.textContent});if(W.nombre)document.title=W.nombre;
+  if(W.demo){$('demoAdd').classList.remove('hide');$('demoDel').classList.remove('hide')}})();
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-demo]');if(!b)return;
+  if(b.dataset.demo==='del'&&!confirm('Se quitarán solo los leads de ejemplo (los que tienen la etiqueta «demo») y sus gestiones. Los que hayas cargado tú no se tocan. ¿Continuar?'))return;
+  b.disabled=true;
+  run(b.dataset.demo==='add'?'cargarDemo':'quitarDemo').then(function(r){
+    toast(b.dataset.demo==='add'?(r.yaExistian?'Los datos de ejemplo ya estaban cargados':'Datos de ejemplo cargados: '+r.cargados+' leads'):'Datos de ejemplo quitados: '+r.eliminados+' leads');
+    return load()}).catch(function(err){toast('No se pudo: '+(err&&err.message||err))}).then(function(){b.disabled=false});
+});
 $('fTog').onclick=function(){$('listFilters').classList.toggle('fopen')};
 if('serviceWorker' in navigator&&!navigator.webdriver&&location.protocol!=='file:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 /* hoja inferior del móvil: reúne lo que no cabe en la barra de pestañas */
@@ -1531,7 +1546,7 @@ function bkpCsv(leads){
 $('bkpBtn').onclick=function(){
   if(!S.leads.length){toast('No hay leads cargados');return}
   var b=new Blob([bkpCsv(S.leads)],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(b);a.download='Respaldo leads Bebo y Mike '+ymd(new Date())+'.csv';
+  a.href=URL.createObjectURL(b);a.download='Respaldo leads '+WS.nombre+' '+ymd(new Date())+'.csv';
   document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
   toast('Respaldo descargado: '+S.leads.length+' leads');
 };

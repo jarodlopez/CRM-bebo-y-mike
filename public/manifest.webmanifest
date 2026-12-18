@@ -1,7 +1,7 @@
 {
-  "name": "CRM Leads · Bebo y Mike",
-  "short_name": "Bebo y Mike",
-  "description": "CRM de leads de Bebo & Mike Mitsubishi",
+  "name": "CRM Demo",
+  "short_name": "CRM Demo",
+  "description": "CRM de leads (versión demo)",
   "id": "/",
   "start_url": "/",
   "scope": "/",

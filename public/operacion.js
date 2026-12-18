@@ -11,6 +11,7 @@ const db = getFirestore(initializeApp({
   appId: "1:827986815532:web:06277b5717253887ae7f89"
 }));
 const el = document.getElementById('pubBody');
+const BASE = (window.WS && window.WS.id) ? ['orgs', window.WS.id] : [];
 const key = new URLSearchParams(location.search).get('k') || location.hash.replace(/^#k=/, '');
 let snap = null, cur = 'mes', tab = 'res', lf = { q: '', e: '', k: '', n: 50, open: {} }, lista = [];
 
@@ -32,10 +33,10 @@ async function copia(txt) {
 async function carga() {
   if (!key) { el.innerHTML = '<div class="load">Falta la clave del enlace. Pide el enlace completo.</div>'; return; }
   try {
-    const d = await getDoc(doc(db, 'publico', key));
+    const d = await getDoc(doc(db, ...BASE, 'publico', key));
     if (!d.exists()) { el.innerHTML = '<div class="load">Este enlace no es válido o todavía no se ha publicado.</div>'; return; }
     snap = JSON.parse(d.data().json); snap.leads = [];
-    const partes = await Promise.all(Array.from({ length: snap.trozos || 0 }, (_, i) => getDoc(doc(db, 'publico', key + '_l' + i))));
+    const partes = await Promise.all(Array.from({ length: snap.trozos || 0 }, (_, i) => getDoc(doc(db, ...BASE, 'publico', key + '_l' + i))));
     partes.forEach((p) => { if (p.exists()) snap.leads = snap.leads.concat(JSON.parse(p.data().json)); });
     snap.leads.forEach((l, i) => { l._i = i; });
     document.getElementById('pubT').textContent = 'Operación · ' + (snap.cliente || '');

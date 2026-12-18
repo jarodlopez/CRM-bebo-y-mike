@@ -7,9 +7,9 @@ export const CONFIG = {
   STAGE_REACT: 'Reactivación', // cola de reactivación: fuera del pipeline
   DIAS_SIN_RESPUESTA: 8, // sin respuesta en este plazo (contado desde la carga al CRM) pasan a Reactivación: 8 para poder hacer el último contacto de la cadencia (día 7)
   STAGE_CITA: 'Confirmación de cita',
-  TEAM_NAME: 'Stars Team',
-  AGENT_NAME: 'Jarod',
-  OWNERS: ['Bebo', 'Mike', 'Noel Ramos'],
+  TEAM_NAME: 'Equipo Demo',
+  AGENT_NAME: '',
+  OWNERS: ['Asesor 1', 'Asesor 2'],
   PRIORITIES: ['Alta', 'Media', 'Baja'],
   PRESETS: {
     Llamada: ['Buzón de voz', 'No contesta', 'Responde llamada', 'Número no disponible', 'Pidió que lo llamen más tarde'],
@@ -17,7 +17,7 @@ export const CONFIG = {
       'Se envió WhatsApp de seguimiento de registro y documentos', 'Respondió por WhatsApp'],
     Email: ['Se envió email']
   },
-  CLIENT_NAME: 'Bebo & Mike',
+  CLIENT_NAME: 'Cliente Demo',
   MAX_INTENTOS: 1, // (ya no limita la cola: manda la cadencia de abajo)
   // Cadencia por lead (día 0 = día en que entró al CRM o respondió por última vez). `siNoResp`: solo si el lead aún no ha respondido.
   CADENCIA: [
@@ -31,7 +31,7 @@ export const CONFIG = {
   ],
   RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
   RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
-  // listas de la tabla "Agendamientos" de Invicta
+  // listas de la tabla "Agendamientos" de la hoja
   OPCIONES: {
     canal: ['Campañas Meta', 'Facebook', 'LinkedIn', 'Email', 'instagram', 'Llamada'],
     fuente: ['Form', 'DM'],
@@ -154,8 +154,12 @@ export function sheetLead(l) {
 }
 
 // ---------- API ----------
-export function createApi({ fs, db, getEmail }) {
-  const { collection, doc, getDocs, query, where, writeBatch, increment } = fs;
+export function createApi({ fs, db, getEmail, base }) {
+  const { getDocs, query, where, writeBatch, increment } = fs;
+  // `base`: ruta de la que cuelgan todas las colecciones de este espacio de trabajo (p. ej. ['orgs', 'demo']); vacío = raíz
+  const pre = Array.isArray(base) ? base : [];
+  const collection = (d, ...p) => fs.collection(d, ...pre, ...p);
+  const doc = (a, ...p) => (p.length ? fs.doc(a, ...pre, ...p) : fs.doc(a));
   const leadsCol = () => collection(db, 'leads');
   const logCol = () => collection(db, 'log');
   const cache = new Map();
@@ -499,7 +503,7 @@ export function createApi({ fs, db, getEmail }) {
         const ref = r.id ? doc(db, 'leads', String(r.id)) : doc(leadsCol());
         const notas = str(r.notas).trim().replace(/\n/g, ' ');
         const lead = toLead(ref.id, {
-          fecha: str(r.fecha) || fechaFmt(new Date()), nombre, correo: str(r.correo), origen: 'Hoja de Invicta', formulario: str(r.fuente),
+          fecha: str(r.fecha) || fechaFmt(new Date()), nombre, correo: str(r.correo), origen: 'Hoja conectada', formulario: str(r.fuente),
           canal: str(r.canal), etapa: str(r.etapa), propietario: str(r.vendedor) || 'Unassigned', telefono: str(r.telefono),
           proximo: str(r.proximo), ultimoContacto: str(r.ultimo), vehiculo: str(r.vehiculo), citaFecha: str(r.citaFecha),
           proxAccion: str(r.proxAccion), reactivado: str(r.reactivado), asistencia: str(r.asistencia), cierre: str(r.cierre),
@@ -511,12 +515,67 @@ export function createApi({ fs, db, getEmail }) {
         ops.push(['set', ref, body], logOp(lead.id, nombre, 'Lead creado', 'Desde la hoja'));
         cache.set(lead.id, lead); ids.push(lead.id); importados++;
       });
-      if (importados || actualizados) ops.push(logOp('carga', 'Carga desde la hoja', 'Carga', 'Hoja de Invicta: ' + importados + ' nuevos, ' + actualizados + ' actualizados'));
+      if (importados || actualizados) ops.push(logOp('carga', 'Carga desde la hoja', 'Carga', 'Hoja: ' + importados + ' nuevos, ' + actualizados + ' actualizados'));
       await commit(ops);
       return { importados, actualizados, ids };
     },
 
     /** Elimina leads (y deja constancia en la bitácora). */
+    /** Datos de ejemplo para probar la copia demo: 14 leads con gestiones de los últimos días. Quedan marcados con la etiqueta «demo». */
+    async cargarDemo() {
+      await ensureLeads();
+      const esDemo = (l) => /(^|[,;|]\s*)demo\s*($|[,;|])/i.test(str(l.etiquetas));
+      if (Array.from(cache.values()).some(esDemo)) return { cargados: 0, yaExistian: true };
+      const hoy = new Date(), atras = (n) => { const d = new Date(hoy); d.setDate(d.getDate() - n); return d; };
+      const DEMO = [
+        ['Ana Rivera', 'Facebook', 'Nuevo', 0, 'Asesor 1', []], ['Luis Gómez', 'Campañas Meta', 'Nuevo', 0, 'Asesor 2', []],
+        ['Carla Núñez', 'Campañas Meta', 'Por agendar', 1, 'Asesor 1', [[0, 'Llamada', 'Contestó']]],
+        ['Mario Pérez', 'instagram', 'Por agendar', 2, 'Asesor 2', [[1, 'Llamada', 'No contestó'], [0, 'WhatsApp', 'Respondió']]],
+        ['Elena Soto', 'Facebook', 'Por reagendar', 4, 'Asesor 1', [[3, 'Llamada', 'Contestó'], [1, 'WhatsApp', 'Sin respuesta']]],
+        ['Jorge Vega', 'Campañas Meta', 'Confirmación de cita', 3, 'Asesor 1', [[2, 'Llamada', 'Contestó'], [1, 'WhatsApp', 'Respondió']]],
+        ['Marta Ruiz', 'Email', 'Confirmación de cita', 5, 'Asesor 2', [[4, 'Llamada', 'Contestó'], [2, 'Email', 'Respondió']]],
+        ['Pablo Díaz', 'Facebook', 'En proceso de documentos', 6, 'Asesor 2', [[5, 'Llamada', 'Contestó'], [3, 'WhatsApp', 'Respondió'], [1, 'Llamada', 'Contestó']]],
+        ['Rosa León', 'Campañas Meta', 'Ganado', 8, 'Asesor 1', [[7, 'Llamada', 'Contestó'], [5, 'WhatsApp', 'Respondió'], [2, 'Llamada', 'Contestó']]],
+        ['Iván Cruz', 'LinkedIn', 'Perdido', 7, 'Asesor 2', [[6, 'Llamada', 'No contestó'], [4, 'WhatsApp', 'Sin respuesta'], [1, 'Llamada', 'Contestó']]],
+        ['Sara Molina', 'instagram', 'Perdido', 9, 'Asesor 1', [[8, 'Llamada', 'Buzón de voz'], [2, 'WhatsApp', 'Sin respuesta']]],
+        ['Tomás Rey', 'Facebook', 'Nuevo', 2, 'Asesor 2', [[1, 'Llamada', 'Buzón de voz'], [0, 'WhatsApp', 'Sin respuesta']]],
+        ['Lidia Marín', 'Campañas Meta', 'Por agendar', 3, 'Asesor 1', [[2, 'Llamada', 'Contestó'], [0, 'Email', 'Sin respuesta']]],
+        ['Hugo Salas', 'Llamada', 'Nuevo', 1, 'Asesor 2', [[0, 'Llamada', 'No contestó']]]
+      ];
+      const ops = [], nuevos = [];
+      DEMO.forEach((r, i) => {
+        const [nombre, canal, etapaF, creado, dueno, ints] = r, ref = doc(leadsCol());
+        const cnt = { Llamada: 0, WhatsApp: 0, Email: 0 }; ints.forEach((a) => { cnt[a[1]]++; });
+        const ult = ints.length ? ints[ints.length - 1] : null;
+        const lead = toLead(ref.id, {
+          fecha: fechaFmt(atras(creado)), nombre, correo: nombre.split(' ')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + '@ejemplo.com', origen: i % 3 ? 'Pagada' : 'Orgánica', canal, formulario: 'Form',
+          etapa: etapaF, propietario: dueno, whatsapp: '78755' + String(5100 + i), prioridad: i % 4 === 0 ? 'Alta' : 'Media', etiquetas: 'demo', historial: '', cargado: dayKey(atras(creado)),
+          intentos: ints.length, llamadas: cnt.Llamada, whatsapps: cnt.WhatsApp, emails: cnt.Email, ultIntento: ult ? dayKey(atras(ult[0])) : '', ultResultado: ult ? ult[2] : '',
+          vehiculo: etapaF === 'Confirmación de cita' || etapaF === 'Ganado' || etapaF === 'En proceso de documentos' ? 'Producto A' : '',
+          citaFecha: etapaF === 'Confirmación de cita' ? dayKey(atras(-1 - (i % 3))) + 'T10:30' : ''
+        });
+        const body = Object.assign({}, lead); delete body.id;
+        ops.push(['set', ref, body]);
+        const lg = (dias, action, detail) => ['set', doc(logCol()), { ts: nextTs(), day: dayKey(atras(dias)), user: me(), id: lead.id, lead: nombre, action, detail, demo: true }];
+        ops.push(lg(creado, 'Lead creado', canal));
+        ints.forEach((a) => ops.push(lg(a[0], a[1], a[2])));
+        if (etapaF !== 'Nuevo' && etapaF !== 'Por agendar' && etapaF !== 'Por reagendar') ops.push(lg(ints.length ? ints[ints.length - 1][0] : creado, 'Cambio de etapa', 'Por agendar → ' + etapaF));
+        nuevos.push(lead);
+      });
+      await commit(ops);
+      nuevos.forEach((l) => cache.set(l.id, l));
+      return { cargados: nuevos.length };
+    },
+    /** Quita solo lo que cargó cargarDemo (leads con etiqueta «demo» y sus registros). */
+    async quitarDemo() {
+      await ensureLeads();
+      const ids = Array.from(cache.values()).filter((l) => /(^|[,;|]\s*)demo\s*($|[,;|])/i.test(str(l.etiquetas))).map((l) => l.id);
+      const ops = ids.map((id) => ['delete', doc(db, 'leads', id)]);
+      (await getDocs(query(logCol(), where('demo', '==', true)))).docs.forEach((d) => ops.push(['delete', doc(db, 'log', d.id)]));
+      for (let i = 0; i < ops.length; i += 400) await commit(ops.slice(i, i + 400));
+      ids.forEach((id) => cache.delete(id));
+      return { eliminados: ids.length };
+    },
     async deleteLeads(ids) {
       await loadLeads();
       const lista = Array.from(new Set((ids || []).map(String))).filter((id) => cache.has(id));
@@ -826,7 +885,7 @@ export function createApi({ fs, db, getEmail }) {
 
   // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
   let chain = Promise.resolve();
-  ['getBootstrap', 'reactivarLeads', 'updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'reactivarLeads', 'cargarDemo', 'quitarDemo', 'updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });
@@ -851,7 +910,7 @@ export function createApi({ fs, db, getEmail }) {
     if (g === colaGen) semCache.set(k, { t: Date.now(), v });
     return v;
   };
-  ['getBootstrap', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'reactivarLeads', 'cargarDemo', 'quitarDemo', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     if (!fn) return;
     api[k] = async (...a) => {
@@ -942,7 +1001,7 @@ export function createApi({ fs, db, getEmail }) {
   const dayOr = (d) => d || dayKey(new Date());
   async function datosSemanal(day, opts) {
     await ensureLeads();
-    const asesor = str(opts.asesor || CONFIG.AGENT_NAME).trim();
+    const asesor = str(opts.asesor || CONFIG.AGENT_NAME).trim() || 'Asesor';
     const p = day.split('-'), dow = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
     const hoy = dayKey(new Date());
     // por defecto lunes a domingo de la semana de esa fecha; con opts.hasta se arma un rango libre (máx. 62 días)
@@ -1020,7 +1079,7 @@ export function createApi({ fs, db, getEmail }) {
 
   async function buildReport(tipo, dateStr, opts) {
     const day = dateStr || dayKey(new Date());
-    const asesor = str(opts.asesor || CONFIG.AGENT_NAME).trim();
+    const asesor = str(opts.asesor || CONFIG.AGENT_NAME).trim() || 'Asesor';
     const cliente = CONFIG.CLIENT_NAME;
 
     if (tipo === 'inicio') {
