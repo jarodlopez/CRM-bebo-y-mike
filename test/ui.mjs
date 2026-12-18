@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) throw new Error('FALLÓ: ' + m); console.log('OK:
 let browser;
 try {
   browser = await chromium.launch({ args: ['--no-proxy-server'] });
-  const pg = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  const pg = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
   pg.on('dialog', (d) => { console.log('dialog:', d.message().replace(/\n/g, ' | ')); d.accept(); });
   for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-auth.js', FAKE_AUTH], ['firebase-firestore.js', FS]])
@@ -53,9 +53,26 @@ try {
   const SH = process.env.SHOTS; // SHOTS=carpeta → guarda capturas de las vistas
   const shot = async (n) => { if (SH) await pg.screenshot({ path: path.join(SH, n + '.png') }); };
   if (SH) { for (const [w, h, t] of [[1400, 860, 'pc'], [420, 900, 'movil']]) { await pg.setViewportSize({ width: w, height: h });
-    for (const v of ['home', 'dash', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.click(v === 'bandeja' ? '#bkBtn' : 'nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
-    await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row'); await pg.click('tr.row'); await pg.waitForTimeout(300); await shot(t + '-lead'); await pg.click('#dClose'); await pg.click('nav [data-v=dash]'); }
-    await pg.setViewportSize({ width: 420, height: 900 }); }
+    for (const v of ['home', 'dash', 'list', 'cola', 'rep', 'inv', 'bandeja', 'guia']) { await pg.evaluate((s) => document.querySelector(s).click(), v === 'bandeja' ? '#bkBtn' : 'nav [data-v=' + v + ']'); await pg.waitForTimeout(250); await shot(t + '-' + v); }
+    await pg.evaluate(() => document.querySelector('nav [data-v=list]').click()); await pg.waitForSelector('tr.row'); await pg.click('tr.row td:nth-child(2)'); await pg.waitForTimeout(300); await shot(t + '-lead'); await pg.click('#dClose'); await pg.evaluate(() => document.querySelector('nav [data-v=dash]').click()); }
+    await pg.setViewportSize({ width: 1400, height: 900 }); }
+  // móvil: barra de pestañas abajo, botón flotante, hoja «Más» y PWA
+  await pg.setViewportSize({ width: 390, height: 800 }); await pg.waitForTimeout(300);
+  const bar = await pg.evaluate(() => { const r = document.querySelector('.side').getBoundingClientRect(); return { bottom: Math.round(r.bottom), h: innerHeight, vis: [...document.querySelectorAll('nav button')].filter((b) => b.offsetParent).length }; });
+  ok(bar.bottom === bar.h && bar.vis === 4, 'móvil: barra de pestañas abajo con 4 accesos + Más ' + JSON.stringify(bar));
+  const fab = await pg.evaluate(() => { const r = document.getElementById('newBtn').getBoundingClientRect(); return Math.round(r.width) === 56 && r.bottom < document.querySelector('.side').getBoundingClientRect().top; });
+  ok(fab, 'móvil: «Nuevo lead» es un botón flotante sobre la barra');
+  await pg.click('#tabMore'); await pg.waitForSelector('#sheet:not(.hide) .sh-in');
+  ok(/Resumen/.test(await pg.innerText('#sheet')) && /Vista clienta/.test(await pg.innerText('#sheet')) && /Cerrar sesión/.test(await pg.innerText('#sheet')), 'móvil: la hoja «Más» reúne Resumen, Vista clienta, Guía y Cerrar sesión');
+  await pg.click('#sheet [data-go=dash]'); await pg.waitForTimeout(300);
+  ok(/Resumen/.test(await pg.innerText('#vTitle')) && await pg.isHidden('#sheet'), 'móvil: elegir una opción de «Más» cambia de vista y cierra la hoja');
+  await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
+  ok(await pg.isHidden('#listFilters select') && await pg.isVisible('#fTog'), 'móvil: filtros plegados detrás de «Filtros»');
+  await pg.click('#fTog'); ok(await pg.isVisible('#listFilters select'), 'móvil: «Filtros» los despliega');
+  const mf = await pg.evaluate(async () => { const m = await (await fetch('manifest.webmanifest')).json(); return { n: m.display, i: m.icons.length, ok: (await Promise.all(m.icons.map((x) => fetch(x.src).then((r) => r.ok)))).every(Boolean) }; });
+  ok(mf.n === 'standalone' && mf.i === 3 && mf.ok, 'PWA: manifiesto instalable con íconos');
+  ok((await pg.evaluate(() => fetch('sw.js').then((r) => r.ok))), 'PWA: service worker disponible');
+  await shot('movil-final'); await pg.evaluate(() => document.querySelector('nav [data-v=dash]').click()); await pg.setViewportSize({ width: 1400, height: 900 });
 
   await pg.click('#v-dash [data-go=cola]'); await pg.waitForSelector('.qr');
   ok((await pg.locator('#colaFilters [data-ct]').count()) === 3, 'cola: filtros Todos / Leads nuevos del mes / Reactivación');
@@ -240,7 +257,7 @@ try {
   const cb = await pg.textContent('#cliBody'); ok(cb.includes('del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');
   await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
   await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
-  if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 420, height: 900 }); }
+  if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 1400, height: 900 }); }
   const antes = await pg.evaluate(() => Object.values(globalThis.__fs.data.publico || {})[0]?.publicado);
   await pg.waitForTimeout(1100); await pg.click('#cliRef');
   await pg.waitForFunction((a) => (Object.values(globalThis.__fs.data.publico || {})[0] || {}).publicado !== a, antes, { timeout: 8000 });
