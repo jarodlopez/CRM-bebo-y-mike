@@ -830,6 +830,27 @@ export function createApi({ fs, db, getEmail }) {
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });
 
+  // La Cola del día lee los registros de varios días: se guarda 2 minutos y se descarta con cualquier escritura
+  let colaCache = null;
+  const colaFn = api.getCola;
+  api.getCola = async (...a) => {
+    const hoy = dayKey(new Date());
+    if (colaCache && colaCache.day === hoy && Date.now() - colaCache.t < 120000) return colaCache.v;
+    const gen = colaCache ? colaCache.gen : 0;
+    const v = await colaFn(...a);
+    if (!colaCache || colaCache.gen === gen) colaCache = { day: hoy, t: Date.now(), v, gen };
+    return v;
+  };
+  let colaGen = 0;
+  ['getBootstrap', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+    const fn = api[k];
+    if (!fn) return;
+    api[k] = async (...a) => {
+      colaGen++; colaCache = { gen: colaGen, t: 0 };
+      try { return await fn(...a); } finally { colaGen++; colaCache = { gen: colaGen, t: 0 }; }
+    };
+  });
+
   /** "2 llamadas (Buzón de voz, No contestó), 1 WhatsApp (Sin respuesta)" */
   function detalleIntentos(arr) {
     const por = {}, orden = [], lab = { Llamada: ['llamada', 'llamadas'], WhatsApp: ['WhatsApp', 'WhatsApp'], Email: ['email', 'emails'] };

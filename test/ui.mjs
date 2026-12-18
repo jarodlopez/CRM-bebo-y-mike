@@ -87,6 +87,13 @@ try {
   await pg.click('#cqExit'); await pg.waitForSelector('#colaBody .cq-sec .qh');
   await shot('pc-cola-personalizada');
   ok((await pg.innerText('#colaBody')).includes('Cola personalizada · Diciembre 2026') && (await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se ve en la lista y en el banner');
+  ok(/Diciembre 2026/.test(await pg.evaluate(() => localStorage.getItem('cc_queue') || '')), 'la cola personalizada se guarda en el navegador');
+  await pg.evaluate(() => { window.S && (window.S.cq = null); });
+  await pg.click('nav [data-v=dash]'); await pg.click('nav [data-v=cola]'); await pg.waitForSelector('.cq-run', { timeout: 8000 });
+  ok((await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se retoma si se pierde el estado (recarga)');
+  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#bkpBtn')]);
+  const bk = fs.readFileSync(await dl.path(), 'utf8');
+  ok(/^\ufeffFecha de creación,Nombre,/.test(bk) && /Respaldo leads Bebo y Mike \d{4}-\d{2}-\d{2}\.csv/.test(dl.suggestedFilename()) && bk.split('\r\n').length > 2, 'respaldo CSV descargado con encabezados y leads');
   await pg.click('#cqStop'); await pg.waitForTimeout(300);
   await pg.click('#cqStart'); await pg.waitForSelector('#dTask:not(.hide)');
   ok((await pg.innerText('#dTask')).includes('TAREA 1 DE 2'), 'iniciar cola abre la tarea 1 de 2');

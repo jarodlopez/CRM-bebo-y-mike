@@ -347,5 +347,14 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.ok(!(await api2.getCola()).items.find((x) => x.id === l.id).vencido, 'tarea hecha ya no cuenta');
   const c2 = await api2.deleteTarea(l.id, a.tareas[0].id); assert.strictEqual(c2.tareas.length, 0);
   await api2.deleteLeads([l.id]);
+  // caché de la cola: segunda llamada sin lecturas; una escritura la invalida
+  const l2 = await api2.createLead({ nombre: 'Cache Cola', whatsapp: '505555', correo: 'k@x.com' });
+  await api2.getCola(); const r0 = fs2.store.reads; await api2.getCola();
+  assert.strictEqual(fs2.store.reads, r0, 'getCola repetida no lee de nuevo');
+  await api2.registrarIntento(l2.id, 'Llamada', 'Buzón de voz');
+  const c3 = await api2.getCola(); assert.ok(fs2.store.reads > r0, 'tras escribir se vuelve a leer');
+  assert.ok(c3.items.find((x) => x.id === l2.id), 'la cola refleja el cambio');
+  await api2.deleteLeads([l2.id]);
+  console.log('cache cola OK');
   console.log('tareas OK');
 }
