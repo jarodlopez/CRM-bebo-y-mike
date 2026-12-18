@@ -96,7 +96,8 @@
       <button class="btn" id="repPdf">Descargar PDF</button>
     </div>
     <textarea id="repTxt" rows="26" placeholder="Pulsa «Generar» para crear el reporte…" style="width:100%;max-width:760px;padding:12px;border:1px solid var(--line);border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:13px"></textarea>
-    <div class="user" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
+    <div id="repDash" class="hide"></div>
+    <div class="user" id="repHint" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
   </section>
 
   <section id="v-react" class="hide"><div id="reactBody"></div></section>
@@ -1171,8 +1172,17 @@ function renderRep(){
   if(!$('repDate').value)$('repDate').value=ymd(new Date());
   if(!renderRep.init){renderRep.init=1;$('repType').value=new Date().getHours()<12?'inicio':'cierre';$('repPhone').value=lsGet('rep_phone')||'';$('repName').value=lsGet('rep_name')||'Jarod';$('repTeam').value=lsGet('rep_team')||'Stars Team';$('repWho').value=lsGet('rep_who')||'me';}
 }
+function repModo(){var sem=$('repType').value==='semanal';$('repTxt').classList.toggle('hide',sem);$('repHint').classList.toggle('hide',sem);$('repDash').classList.toggle('hide',!sem)}
+$('repType').addEventListener('change',repModo);
+function pbEstilo(){if(!$('pbCss')){var s=document.createElement('style');s.id='pbCss';s.textContent=PB_CSS;document.head.appendChild(s)}}
 $('repGen').onclick=function(){
   var b=$('repGen');b.disabled=true;b.textContent='Generando…';
+  if($('repType').value==='semanal'){
+    pbEstilo();repModo();
+    run('getSemanal',$('repDate').value,{asesor:$('repName').value,usuario:$('repWho').value}).then(function(d){S.sem=d;$('repTxt').value=d.texto;$('repDash').innerHTML=semanalHtml(d,'logo-bm.png');b.disabled=false;b.textContent='Generar'})
+      .catch(function(){b.disabled=false;b.textContent='Generar'});
+    return;
+  }
   run('getReport',$('repType').value,$('repDate').value,{asesor:$('repName').value,equipo:$('repTeam').value,usuario:$('repWho').value}).then(function(t){$('repTxt').value=t;b.disabled=false;b.textContent='Generar'})
     .catch(function(){b.disabled=false;b.textContent='Generar'});
 };
@@ -1233,6 +1243,62 @@ function pdfTabla(d){
   return '<div class="rsm">Leads gestionados: <b>'+f.length+'</b> · Negocios perdidos: <b>'+tper+'</b> · Respondieron: <b>'+tres+'</b> · Sin respuesta: <b>'+tsin+'</b> · Reactivación: <b>'+rea+'</b> · Nuevos del mes: <b>'+(f.length-rea)+'</b>'+(nh.length?' · Nuevos de hoy: <b>'+nh.length+'</b>':'')+'</div>'+
     grupo(nh,'Leads nuevos de hoy','⭐')+grupo(per,'Negocios perdidos','❌')+grupo(res,'Leads que respondieron','✅')+grupo(sin,'Sin respuesta','📵');
 }
+
+/* ---------- reporte semanal estilo tablero (se ve en pantalla y se imprime a PDF con el mismo HTML) ---------- */
+var PB_CSS='.pb{--r:#a6192e;--n:#2d3e50;--g:#9aa9b9;--ok:#1a7f4b;background:#eceef1;padding:14px;border-radius:6px;font:13px/1.4 "Inter Tight","Helvetica Neue",Arial,sans-serif;color:#2d3e50;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+'.pb *{box-sizing:border-box}.pb-h{display:flex;align-items:center;gap:14px;background:#1f2d3b;color:#fff;border-radius:4px;padding:14px 18px;border-left:6px solid var(--r);margin-bottom:12px}'+
+'.pb-h img{height:44px;background:#fff;border-radius:4px;padding:3px}.pb-h h2{margin:0;font-size:19px;font-weight:600;letter-spacing:.01em;color:#fff}.pb-h small{display:block;color:#b8c4d0;font-size:12px;margin-top:2px}.pb-h .sp{flex:1}.pb-h .rg{text-align:right;font-size:12px;color:#d7dee6}.pb-h .rg b{display:block;font-size:15px;color:#fff}'+
+'.pb-g{display:grid;grid-template-columns:repeat(12,1fr);gap:10px;margin-bottom:10px}.pb-t{background:#fff;border:1px solid #dde1e6;border-radius:4px;padding:12px 14px;min-width:0;break-inside:avoid}'+
+'.pb-t h4{margin:0 0 10px;font-size:11.5px;font-weight:600;color:#5b6b7b;text-transform:uppercase;letter-spacing:.05em}'+
+'.pb-k{grid-column:span 2;border-top:4px solid var(--n)}.pb-k.r{border-top-color:var(--r)}.pb-k.ok{border-top-color:var(--ok)}.pb-k.g{border-top-color:var(--g)}.pb-k b{display:block;font-size:34px;line-height:1.05;font-weight:600;letter-spacing:-.03em}.pb-k span{display:block;margin-top:5px;font-size:11.5px;color:#5b6b7b}'+
+'.s4{grid-column:span 4}.s5{grid-column:span 5}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}'+
+'.pb svg{display:block;width:100%;height:auto}.pb-lg{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:#5b6b7b}.pb-lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}'+
+'.pb-d{display:flex;align-items:center;gap:16px}.pb-d svg{width:130px;flex:none}.pb-d ul{list-style:none;margin:0;padding:0;font-size:12.5px;flex:1}.pb-d li{display:flex;align-items:center;gap:7px;padding:3px 0}.pb-d li i{width:10px;height:10px;border-radius:2px;flex:none}.pb-d li b{margin-left:auto;font-weight:600}'+
+'.pb-b{display:grid;grid-template-columns:92px 1fr 30px;align-items:center;gap:8px;margin:5px 0;font-size:12px}.pb-b span:first-child{color:#5b6b7b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pb-b div{background:#eef0f3;height:14px;border-radius:2px;overflow:hidden}.pb-b div i{display:block;height:100%;background:var(--n)}.pb-b b{text-align:right;font-weight:600}'+
+'.pb-st{display:flex;height:22px;border-radius:3px;overflow:hidden;margin:4px 0 6px}.pb-st i{display:block;height:100%}.pb-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.pb-3 b{display:block;font-size:24px;font-weight:600}.pb-3 span{font-size:11px;color:#5b6b7b}'+
+'.pb table{width:100%;border-collapse:collapse;font-size:12.5px}.pb th{background:#f3f5f7;color:#5b6b7b;font-size:11px;text-transform:uppercase;letter-spacing:.04em;text-align:right;padding:7px 10px;font-weight:600;border-bottom:1px solid #dde1e6}.pb td{padding:7px 10px;text-align:right;border-bottom:1px solid #eef0f3}.pb th:first-child,.pb td:first-child{text-align:left}.pb tfoot td{font-weight:700;background:#f9fafb}'+
+'.pb-sub{margin:10px 0 0;font-size:12px;color:#5b6b7b}.pb-sub b{color:#2d3e50}.pb-vacio{color:#8794a3;font-size:12px;padding:8px 0}'+
+'@media(max-width:820px){.pb{padding:8px}.pb-k,.s4,.s5,.s7,.s8{grid-column:span 12}.pb-k{grid-column:span 6}.pb-h{flex-wrap:wrap}}';
+function pbColumnas(d){
+  var W=560,H=230,L=30,T=22,B=34,iw=W-L-8,ih=H-T-B,n=d.dias.length||1,mx=1;
+  d.dias.forEach(function(x){mx=Math.max(mx,x.Llamada+x.WhatsApp+x.Email)});
+  var step=mx<=4?1:mx<=10?2:mx<=20?5:mx<=60?10:mx<=150?25:50,top=Math.ceil(mx/step)*step,bw=Math.min(54,iw/n*.55),o='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Gestiones por día">';
+  for(var g=0;g<=top;g+=step){var y=T+ih-ih*g/top;o+='<line x1="'+L+'" x2="'+(W-8)+'" y1="'+y+'" y2="'+y+'" stroke="#e6e9ed"/><text x="'+(L-6)+'" y="'+(y+4)+'" font-size="10" fill="#8794a3" text-anchor="end">'+g+'</text>'}
+  d.dias.forEach(function(x,i){
+    var cx=L+iw/n*(i+.5),y0=T+ih,tot=x.Llamada+x.WhatsApp+x.Email;
+    [['Llamada','#a6192e'],['WhatsApp','#2d3e50'],['Email','#9aa9b9']].forEach(function(c){var v=x[c[0]];if(!v)return;var hh=ih*v/top;y0-=hh;o+='<rect x="'+(cx-bw/2)+'" y="'+y0+'" width="'+bw+'" height="'+hh+'" fill="'+c[1]+'"/>'+(hh>14?'<text x="'+cx+'" y="'+(y0+hh/2+4)+'" font-size="10.5" fill="#fff" text-anchor="middle">'+v+'</text>':'')});
+    o+='<text x="'+cx+'" y="'+(y0-5)+'" font-size="12" font-weight="600" fill="#2d3e50" text-anchor="middle">'+(tot||'')+'</text><text x="'+cx+'" y="'+(H-16)+'" font-size="11" fill="#5b6b7b" text-anchor="middle">'+x.dn+'</text><text x="'+cx+'" y="'+(H-3)+'" font-size="10" fill="#8794a3" text-anchor="middle">'+x.fecha+'</text>';
+  });
+  return o+'</svg><div class="pb-lg"><span><i style="background:#a6192e"></i>Llamadas</span><span><i style="background:#2d3e50"></i>WhatsApp</span><span><i style="background:#9aa9b9"></i>Emails</span></div>';
+}
+function pbDona(d){
+  var seg=[['Respondieron',d.nResp,'#1a7f4b'],['Sin respuesta',d.nSinResp,'#9aa9b9'],['Cerrados como perdidos',d.nPerdTrab,'#a6192e']],tot=d.nTrab,C=2*Math.PI*46,acc=0,o='<div class="pb-d"><svg viewBox="0 0 120 120" role="img" aria-label="Resultado de los leads trabajados"><circle cx="60" cy="60" r="46" fill="none" stroke="#eef0f3" stroke-width="18"/>';
+  if(tot)seg.forEach(function(s){if(!s[1])return;var len=C*s[1]/tot;o+='<circle cx="60" cy="60" r="46" fill="none" stroke="'+s[2]+'" stroke-width="18" stroke-dasharray="'+len+' '+(C-len)+'" stroke-dashoffset="'+(-acc)+'" transform="rotate(-90 60 60)"/>';acc+=len});
+  o+='<text x="60" y="58" font-size="22" font-weight="600" fill="#2d3e50" text-anchor="middle">'+d.pctResp+'%</text><text x="60" y="73" font-size="9" fill="#5b6b7b" text-anchor="middle">respondieron</text></svg><ul>';
+  seg.forEach(function(s){o+='<li><i style="background:'+s[2]+'"></i>'+s[0]+'<b>'+s[1]+'</b></li>'});
+  return o+'<li style="border-top:1px solid #eef0f3;margin-top:4px;padding-top:6px">Leads trabajados<b>'+tot+'</b></li></ul></div>';
+}
+function pbBarras(arr,lab,val,color){
+  if(!arr.length)return '<div class="pb-vacio">Sin datos en la semana.</div>';
+  var mx=1;arr.forEach(function(x){mx=Math.max(mx,val(x))});
+  return arr.map(function(x){return '<div class="pb-b"><span title="'+esc(lab(x))+'">'+esc(lab(x))+'</span><div><i style="width:'+Math.max(2,Math.round(val(x)/mx*100))+'%;'+(color?'background:'+color:'')+'"></i></div><b>'+val(x)+'</b></div>'}).join('');
+}
+function semanalHtml(d,logo){
+  var k=function(n,t,c){return '<div class="pb-t pb-k '+(c||'')+'"><b>'+n+'</b><span>'+t+'</span></div>'};
+  var nm=d.nNuevoMes+d.nReact||1,fe=d.fechas.slice(0,10),extra=d.fechas.length>10?'<div class="pb-sub">+ '+(d.fechas.length-10)+' fechas más · '+d.fechas.slice(10).reduce(function(a,x){return a+x.n},0)+' leads</div>':'';
+  var o='<div class="pb"><div class="pb-h">'+(logo?'<img src="'+esc(logo)+'" alt="">':'')+'<div><h2>Reporte semanal de gestión</h2><small>'+esc(d.cliente)+' · '+esc(d.asesor)+'</small></div><div class="sp"></div><div class="rg">Semana<b>'+esc(d.rango)+'</b></div></div>'+
+  '<div class="pb-g">'+k(d.nGest,'Gestiones totales')+k(d.nTrab,'Leads trabajados')+k(d.pctResp+'%','Tasa de respuesta','ok')+k(d.agend,'Citas agendadas','ok')+k(d.ventas,'Ventas concretadas','ok')+k(d.perdSem,'Perdidos de la semana','r')+'</div>'+
+  '<div class="pb-g"><div class="pb-t s8"><h4>Gestiones por día</h4>'+pbColumnas(d)+'</div><div class="pb-t s4"><h4>Resultado de los leads trabajados</h4>'+pbDona(d)+
+  '<div class="pb-sub" style="margin-top:14px"><b>Nuevos del mes vs reactivación</b></div><div class="pb-st"><i style="width:'+Math.round(d.nNuevoMes/nm*100)+'%;background:#2d3e50"></i><i style="width:'+Math.round(d.nReact/nm*100)+'%;background:#9aa9b9"></i></div><div class="pb-lg" style="margin:0"><span><i style="background:#2d3e50"></i>Nuevos del mes: '+d.nNuevoMes+'</span><span><i style="background:#9aa9b9"></i>Reactivación: '+d.nReact+'</span></div></div></div>'+
+  '<div class="pb-g"><div class="pb-t s4"><h4>Leads trabajados por fecha de ingreso</h4>'+pbBarras(fe,function(x){return x.fecha},function(x){return x.n},'#a6192e')+extra+'</div>'+
+  '<div class="pb-t s4"><h4>Leads por etapa hoy</h4>'+pbBarras(d.etapas,function(x){return x.e},function(x){return x.n})+'</div>'+
+  '<div class="pb-t s4"><h4>Citas con fecha en la semana</h4><div class="pb-3"><div><b>'+d.citas.asist+'</b><span>Asistieron</span></div><div><b>'+d.citas.noAs+'</b><span>No asistieron</span></div><div><b>'+d.citas.porDef+'</b><span>Por definir</span></div></div>'+
+  '<h4 style="margin-top:18px">Base de leads</h4><div class="pb-3"><div><b>'+d.nuevosSem+'</b><span>Nuevos en la semana</span></div><div><b>'+d.sinGestion+'</b><span>Activos sin gestión (de '+d.activos+')</span></div><div><b>'+d.perdTotal+'</b><span>Perdidos totales (de '+d.totalLeads+')</span></div></div></div></div>'+
+  '<div class="pb-g"><div class="pb-t s12"><h4>Detalle por día</h4><table><thead><tr><th>Día</th><th>Leads trabajados</th><th>Llamadas</th><th>WhatsApp</th><th>Emails</th><th>Gestiones</th></tr></thead><tbody>'+
+  d.dias.map(function(x){return '<tr><td>'+x.dn+' '+x.fecha+'</td><td>'+x.leads+'</td><td>'+x.Llamada+'</td><td>'+x.WhatsApp+'</td><td>'+x.Email+'</td><td><b>'+(x.Llamada+x.WhatsApp+x.Email)+'</b></td></tr>'}).join('')+
+  '</tbody><tfoot><tr><td>Total semana</td><td>'+d.nTrab+'</td><td>'+d.tot.Llamada+'</td><td>'+d.tot.WhatsApp+'</td><td>'+d.tot.Email+'</td><td>'+d.nGest+'</td></tr></tfoot></table></div></div></div>';
+  return o;
+}
 function reportePdfHtml(texto,titulo,detalle){
   var RED='#E10600',BLK='#111111';
   function inl(t){return esc(t).replace(/\*([^*]+)\*/g,'<b>$1</b>')}
@@ -1283,6 +1349,16 @@ function descargarPdf(){
     // no hay detalle de esa fecha en memoria: se arma de nuevo (una sola consulta del día)
     return run('getReport','cierre',dia,{asesor:$('repName').value,equipo:$('repTeam').value,usuario:$('repWho').value}).then(function(){return run('getUltimoDetalle')}).then(function(d1){return d1&&d1.day===dia?d1:null});
   })}
+  if(sem){
+    if(!S.sem){toast('Pulsa Generar primero');return}
+    var f0=document.createElement('iframe');f0.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f0);
+    var d0=f0.contentWindow.document;d0.open();
+    d0.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>@page{size:letter landscape;margin:8mm}body{margin:0;background:#fff}'+PB_CSS+'.pb{padding:0;background:#fff}</style></head><body>'+semanalHtml(S.sem,location.origin+'/logo-bm.png')+'</body></html>');d0.close();
+    var im=d0.querySelector('img'),lz=false;
+    function pr(){if(lz)return;lz=true;f0.contentWindow.focus();f0.contentWindow.print();setTimeout(function(){document.body.removeChild(f0)},60000)}
+    if(im&&!im.complete){im.onload=im.onerror=function(){setTimeout(pr,100)};setTimeout(pr,3000)}else setTimeout(pr,300);
+    toast('En el diálogo elige «Guardar como PDF»');return;
+  }
   (cierre?detalle():Promise.resolve(null)).catch(function(){return null}).then(function(det){
     if(cierre&&!det)toast('No se pudo armar el detalle de leads; pulsa Generar y vuelve a intentar');
     var f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);

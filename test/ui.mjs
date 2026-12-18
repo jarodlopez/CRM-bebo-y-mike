@@ -189,10 +189,11 @@ try {
   await pg.selectOption('#repType', 'semanal'); await pg.click('#repGen'); await pg.waitForFunction("document.getElementById('repTxt').value.includes('REPORTE SEMANAL')");
   const sem = await pg.inputValue('#repTxt');
   ok(/Total de gestiones: \d+/.test(sem) && /Perdidos totales en el CRM: \d+/.test(sem) && /Leads trabajados por fecha de ingreso/.test(sem), 'reporte semanal: solo números (gestiones, leads, perdidos, fechas de ingreso)');
+  await pg.waitForSelector('#repDash .pb-k'); ok((await pg.locator('#repDash .pb-k').count()) === 6 && (await pg.locator('#repDash svg').count()) >= 2 && await pg.isHidden('#repTxt') && /Gestiones por día/i.test(await pg.innerText('#repDash')) && /Detalle por día/i.test(await pg.innerText('#repDash')), 'reporte semanal tipo tablero: 6 indicadores, gráficas y tabla por día');
+  if (SH) { await shot('pc-semanal'); await pg.setViewportSize({ width: 390, height: 800 }); await pg.waitForTimeout(200); await shot('movil-semanal'); await pg.setViewportSize({ width: 1400, height: 900 }); }
   await pg.click('#repPdf'); await pg.waitForSelector('iframe', { state: 'attached' }); await pg.waitForTimeout(500);
   ok(/<title>Reporte semanal \d{2}-\d{2}-\d{4}<\/title>/.test(await pg.evaluate(() => document.querySelector('iframe').contentDocument.documentElement.outerHTML)), 'el PDF semanal se llama «Reporte semanal» con la fecha');
   await pg.evaluate(() => { document.querySelectorAll('iframe').forEach((f) => f.remove()); });
-  if (SH) { const ph = await pg.evaluate((x) => reportePdfHtml(x, 'Reporte semanal 18-12-2026', null), sem); const p2 = await browser.newPage({ viewport: { width: 800, height: 1000 } }); await p2.setContent(ph.replace(/src="[^"]*logo-bm\.png"/, '')); await p2.screenshot({ path: path.join(SH, 'pdf-semanal.png'), fullPage: true }); await p2.close(); }
   await pg.selectOption('#repType', 'cierre');
   const det = { day: '2026-12-16', filas: [
     { f: '2026-11-02', fecha: '02/11/2026', fechaHora: '11/02/2026 5:55pm', origen: 'Pagada', canal: 'Correo electrónico', nombre: 'Ana Vieja', tipo: 'Reactivación', gestion: 'Llamada, WhatsApp', respondio: true, etapa: 'Perdido', perdido: true, motivo: 'Compró en otro dealer', comentario: '', proximo: '', proxAccion: '' },

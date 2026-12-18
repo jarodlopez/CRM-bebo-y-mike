@@ -818,6 +818,7 @@ export function createApi({ fs, db, getEmail }) {
       return { token, publicado };
     },
 
+    async getSemanal(dateStr, opts) { const d = await datosSemanal(dayOr(dateStr), opts || {}); d.texto = textoSemanal(d); return d; },
     async getReport(tipo, dateStr, opts) {
       return buildReport(tipo, dateStr, opts || {});
     }
@@ -930,22 +931,24 @@ export function createApi({ fs, db, getEmail }) {
   const VACIO = '—';
 
   // Reporte semanal: solo números (lunes a domingo de la semana de la fecha elegida; si es la semana en curso, hasta hoy)
-  async function reporteSemanal(day, opts, asesor, cliente) {
+  const dayOr = (d) => d || dayKey(new Date());
+  async function datosSemanal(day, opts) {
     await ensureLeads();
+    const asesor = str(opts.asesor || CONFIG.AGENT_NAME).trim();
     const p = day.split('-'), dow = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
     const lunes = addDays(day, -((dow + 6) % 7)), domingo = addDays(lunes, 6), hoy = dayKey(new Date());
     const hasta = domingo < hoy ? domingo : hoy;
     const logs = (await logsBetween(lunes, hasta)).filter((x) => opts.usuario === 'all' || x.user === me());
     const leadById = cache;
     const DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-    const dias = []; for (let k = lunes; k <= hasta; k = addDays(k, 1)) dias.push(k);
-    const porDia = {}; dias.forEach((k) => { porDia[k] = { Llamada: 0, WhatsApp: 0, Email: 0, leads: {} }; });
+    const dias = []; for (let k = lunes; k <= hasta; k = addDays(k, 1)) { const q = new Date(+k.substring(0, 4), +k.substring(5, 7) - 1, +k.substring(8, 10)).getDay(); dias.push({ k, dn: DN[(q + 6) % 7], fecha: dmy(k).substring(0, 5), Llamada: 0, WhatsApp: 0, Email: 0, ids: {} }); }
+    const porDia = {}; dias.forEach((d) => { porDia[d.k] = d; });
     const tot = { Llamada: 0, WhatsApp: 0, Email: 0 }, trab = {}, resp = {}, perdSem = {}, agend = {}, ventas = {};
     logs.forEach((x) => {
       if (TIPOS.indexOf(x.action) !== -1) {
         tot[x.action]++; trab[x.id] = 1;
         if (EFECTIVO.test(str(x.detail))) resp[x.id] = 1;
-        if (porDia[x.day]) { porDia[x.day][x.action]++; porDia[x.day].leads[x.id] = 1; }
+        if (porDia[x.day]) { porDia[x.day][x.action]++; porDia[x.day].ids[x.id] = 1; }
       }
       if (x.action === 'Cambio de etapa') {
         if (/→ Perdido$/.test(x.detail)) perdSem[x.id] = 1;
@@ -961,43 +964,46 @@ export function createApi({ fs, db, getEmail }) {
     const mesRef = hasta.substring(0, 7);
     const esNuevo = (id) => { const l = leadById.get(id), f = l && fechaToKey(l.fecha); return !f || f.substring(0, 7) === mesRef; };
     const todos = Array.from(leadById.values());
-    const nuevosSem = todos.filter((l) => { const f = fechaToKey(l.fecha); return f && f >= lunes && f <= hasta; }).length;
-    const perdTotal = todos.filter((l) => l.etapa === 'Perdido').length;
     const activos = todos.filter((l) => ['Nuevo', 'Por agendar', 'Por reagendar'].indexOf(l.etapa) !== -1);
-    const sinGestion = activos.filter((l) => !trab[l.id]).length;
     const nResp = Object.keys(resp).filter((id) => !perdSem[id]).length, nTrab = trabajados.length;
     const nSinResp = Object.keys(trab).filter((id) => !resp[id] && !perdSem[id]).length;
-    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0) + '%';
     const citas = todos.filter((l) => { const k = /^\d{4}-\d{2}-\d{2}/.test(str(l.citaFecha)) ? str(l.citaFecha).substring(0, 10) : ''; return k && k >= lunes && k <= hasta && l.etapa !== 'Perdido'; });
     const asist = citas.filter((l) => /^s[ií]/.test(normName(l.asistencia))).length, noAs = citas.filter((l) => /^no/.test(normName(l.asistencia))).length;
     const porIngreso = {};
     trabajados.forEach((id) => { const l = leadById.get(id), f = (l && fechaToKey(l.fecha)) || 'Sin fecha'; porIngreso[f] = (porIngreso[f] || 0) + 1; });
-    const fechas = Object.keys(porIngreso).filter((f) => f !== 'Sin fecha').sort().reverse().concat(porIngreso['Sin fecha'] ? ['Sin fecha'] : []);
-    const nGest = tot.Llamada + tot.WhatsApp + tot.Email;
-    const out = ['📊 *REPORTE SEMANAL | ' + asesor.toUpperCase() + '*', '*' + cliente + ' – ' + dmy(lunes) + ' al ' + dmy(hasta) + '*', '',
-      '📞 *Gestiones de la semana*',
-      '- Total de gestiones: ' + nGest,
-      '- Llamadas: ' + tot.Llamada + ' · WhatsApp: ' + tot.WhatsApp + ' · Emails: ' + tot.Email,
-      '- Promedio por día: ' + (dias.length ? Math.round((nGest / dias.length) * 10) / 10 : 0), '',
-      '👥 *Leads*',
-      '- Leads nuevos recibidos: ' + nuevosSem,
-      '- Leads trabajados: ' + nTrab + ' (nuevos del mes: ' + trabajados.filter(esNuevo).length + ' · reactivación: ' + trabajados.filter((id) => !esNuevo(id)).length + ')',
-      '- Respondieron: ' + nResp + ' (' + pct(nResp, nTrab) + ') · Sin respuesta: ' + nSinResp,
-      '- Activos sin gestión esta semana: ' + sinGestion + ' de ' + activos.length, '',
-      '📈 *Resultados*',
-      '- Citas agendadas: ' + Object.keys(agend).length,
-      '- Citas con fecha en la semana: ' + citas.length + ' (asistieron ' + asist + ' · no asistieron ' + noAs + ' · por definir ' + (citas.length - asist - noAs) + ')',
-      '- Ventas concretadas: ' + Object.keys(ventas).length,
-      '- Perdidos de la semana: ' + Object.keys(perdSem).length,
-      '- Perdidos totales en el CRM: ' + perdTotal + ' de ' + todos.length + ' leads', '',
-      '🗓️ *Por día*'];
-    dias.forEach((k) => { const d = porDia[k], q = new Date(+k.substring(0, 4), +k.substring(5, 7) - 1, +k.substring(8, 10)).getDay(); out.push('- ' + DN[(q + 6) % 7] + ' ' + dmy(k).substring(0, 5) + ': ' + Object.keys(d.leads).length + ' leads · ' + d.Llamada + ' llamadas · ' + d.WhatsApp + ' WhatsApp · ' + d.Email + ' emails'); });
-    out.push('', '📅 *Leads trabajados por fecha de ingreso*');
-    if (!fechas.length) out.push('- Sin gestiones en la semana.');
-    fechas.slice(0, 15).forEach((f) => out.push('- ' + (f === 'Sin fecha' ? f : dmy(f)) + ': ' + porIngreso[f] + (porIngreso[f] === 1 ? ' lead' : ' leads')));
-    if (fechas.length > 15) out.push('- Otras ' + (fechas.length - 15) + ' fechas: ' + fechas.slice(15).reduce((n, f) => n + porIngreso[f], 0) + ' leads');
+    const fechas = Object.keys(porIngreso).filter((f) => f !== 'Sin fecha').sort().reverse().concat(porIngreso['Sin fecha'] ? ['Sin fecha'] : []).map((f) => ({ f, fecha: f === 'Sin fecha' ? f : dmy(f), n: porIngreso[f] }));
     const porEtapa = {}; todos.forEach((l) => { porEtapa[l.etapa] = (porEtapa[l.etapa] || 0) + 1; });
-    out.push('', '🧭 *Leads por etapa hoy*', '- ' + CONFIG.STAGES.filter((e) => porEtapa[e]).map((e) => e + ': ' + porEtapa[e]).join(' · '));
+    const nGest = tot.Llamada + tot.WhatsApp + tot.Email;
+    return {
+      asesor, cliente: CONFIG.CLIENT_NAME, lunes, hasta, rango: dmy(lunes) + ' al ' + dmy(hasta),
+      tot, nGest, promedio: dias.length ? Math.round((nGest / dias.length) * 10) / 10 : 0,
+      dias: dias.map((d) => ({ k: d.k, dn: d.dn, fecha: d.fecha, leads: Object.keys(d.ids).length, Llamada: d.Llamada, WhatsApp: d.WhatsApp, Email: d.Email })),
+      nuevosSem: todos.filter((l) => { const f = fechaToKey(l.fecha); return f && f >= lunes && f <= hasta; }).length,
+      nTrab, nNuevoMes: trabajados.filter(esNuevo).length, nReact: trabajados.filter((id) => !esNuevo(id)).length,
+      nResp, nSinResp, nPerdTrab: nTrab - nResp - nSinResp, pctResp: nTrab ? Math.round((nResp / nTrab) * 100) : 0,
+      activos: activos.length, sinGestion: activos.filter((l) => !trab[l.id]).length,
+      agend: Object.keys(agend).length, ventas: Object.keys(ventas).length, perdSem: Object.keys(perdSem).length,
+      perdTotal: todos.filter((l) => l.etapa === 'Perdido').length, totalLeads: todos.length,
+      citas: { total: citas.length, asist, noAs, porDef: citas.length - asist - noAs },
+      fechas, etapas: CONFIG.STAGES.filter((e) => porEtapa[e]).map((e) => ({ e, n: porEtapa[e] }))
+    };
+  }
+  function textoSemanal(d) {
+    const out = ['📊 *REPORTE SEMANAL | ' + d.asesor.toUpperCase() + '*', '*' + d.cliente + ' – ' + d.rango + '*', '',
+      '📞 *Gestiones de la semana*', '- Total de gestiones: ' + d.nGest, '- Llamadas: ' + d.tot.Llamada + ' · WhatsApp: ' + d.tot.WhatsApp + ' · Emails: ' + d.tot.Email, '- Promedio por día: ' + d.promedio, '',
+      '👥 *Leads*', '- Leads nuevos recibidos: ' + d.nuevosSem,
+      '- Leads trabajados: ' + d.nTrab + ' (nuevos del mes: ' + d.nNuevoMes + ' · reactivación: ' + d.nReact + ')',
+      '- Respondieron: ' + d.nResp + ' (' + d.pctResp + '%) · Sin respuesta: ' + d.nSinResp,
+      '- Activos sin gestión esta semana: ' + d.sinGestion + ' de ' + d.activos, '',
+      '📈 *Resultados*', '- Citas agendadas: ' + d.agend,
+      '- Citas con fecha en la semana: ' + d.citas.total + ' (asistieron ' + d.citas.asist + ' · no asistieron ' + d.citas.noAs + ' · por definir ' + d.citas.porDef + ')',
+      '- Ventas concretadas: ' + d.ventas, '- Perdidos de la semana: ' + d.perdSem, '- Perdidos totales en el CRM: ' + d.perdTotal + ' de ' + d.totalLeads + ' leads', '', '🗓️ *Por día*'];
+    d.dias.forEach((x) => out.push('- ' + x.dn + ' ' + x.fecha + ': ' + x.leads + ' leads · ' + x.Llamada + ' llamadas · ' + x.WhatsApp + ' WhatsApp · ' + x.Email + ' emails'));
+    out.push('', '📅 *Leads trabajados por fecha de ingreso*');
+    if (!d.fechas.length) out.push('- Sin gestiones en la semana.');
+    d.fechas.slice(0, 15).forEach((x) => out.push('- ' + x.fecha + ': ' + x.n + (x.n === 1 ? ' lead' : ' leads')));
+    if (d.fechas.length > 15) out.push('- Otras ' + (d.fechas.length - 15) + ' fechas: ' + d.fechas.slice(15).reduce((n, x) => n + x.n, 0) + ' leads');
+    out.push('', '🧭 *Leads por etapa hoy*', '- ' + d.etapas.map((x) => x.e + ': ' + x.n).join(' · '));
     return out.join('\n');
   }
 
@@ -1024,7 +1030,7 @@ export function createApi({ fs, db, getEmail }) {
         '¡Que tengan un excelente día!'].join('\n');
     }
 
-    if (tipo === 'semanal') return reporteSemanal(day, opts, asesor, cliente);
+    if (tipo === 'semanal') return textoSemanal(await datosSemanal(day, opts));
 
     // ----- cierre de gestión -----
     await ensureLeads();
