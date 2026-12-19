@@ -57,7 +57,8 @@ try {
   const bg = await pg.evaluate(() => [...document.querySelectorAll('#rsBoard .rs-k')].map((e) => getComputedStyle(e).backgroundImage.includes('gradient')));
   ok(bg.every(Boolean), 'Resumen: cada tarjeta tiene su color de fondo');
   await pg.click('#dashFilters [data-preset=month]'); await pg.waitForFunction("/Periodo/.test(document.querySelector('#rsBoard .rs-bar b').textContent)"); await pg.waitForTimeout(1200);
-  ok(/Periodo 01-12-2026 al 18-12-2026/.test(await pg.innerText('#rsBoard .rs-bar b')), 'Resumen: el filtro «Este mes» cambia el tablero');
+  { const n = new Date(), dd = String(n.getDate()).padStart(2, '0'), mm = String(n.getMonth() + 1).padStart(2, '0'), yy = n.getFullYear();
+    ok((await pg.innerText('#rsBoard .rs-bar b')).includes('Periodo 01-' + mm + '-' + yy + ' al ' + dd + '-' + mm + '-' + yy), 'Resumen: el filtro «Este mes» cambia el tablero'); }
   if (process.env.SHOTS) { const sp = (n) => pg.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); await sp('pc-resumen'); await pg.setViewportSize({ width: 390, height: 900 }); await pg.waitForTimeout(1300); await sp('movil-resumen'); await pg.setViewportSize({ width: 1400, height: 900 }); }
   await pg.click('#dashFilters [data-clear]'); await pg.waitForTimeout(400);
   ok(/0\s*\/ 150 puntos del día/.test(await pg.innerText('#ctl')), 'KPI de puntos: 0 / 150 (30 llamadas × 5)');
@@ -145,7 +146,7 @@ try {
   ok(/^Saludos, \w+\. Espero te encuentres bien\. Soy Jarod de Bebo & Mike Mitsubishi en Toa Baja\. Te escribo/.test(wa) && !/Stars|\(/.test(wa) && /qué hora te puedo llamar/.test(wa) && /WhatsApp/.test(wa) && /no logré comunicarme/.test(wa) && !/[{}]/.test(wa), 'mensaje de WhatsApp: quién soy, de dónde, por qué y opción de horario/WhatsApp');
   const area = await pg.inputValue('#tplTxt');
   ok(/^Saludos, \w+\. Espero te encuentres bien\. Soy Jarod de Bebo & Mike Mitsubishi en Toa Baja\./.test(area) && !/[{}]/.test(area) && !/Hilux|Stars/.test(area), 'la plantilla de la tarjeta ya sale con el nombre del lead y Bebo & Mike');
-  const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
+  const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento', plantilla: 'wa_tpl3' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
   ok(/Hace unos días te escribí/.test(t3) && /otro|horario|prefieres/.test(t3) && !/[{}]/.test(t3), 'el lead en día 3 usa el mensaje de seguimiento del día 3');
   const porEtapa = await pg.evaluate(() => { const l = byId(S.cur), e0 = l.etapa, c0 = l.citaFecha; const r = {};
     [['Confirmación de cita', '2026-12-20T15:00'], ['Por reagendar', ''], ['Reactivación', '']].forEach((x) => { l.etapa = x[0]; l.citaFecha = x[1]; openLead(S.cur); r[x[0]] = [document.querySelector('#tplTxt').value, document.querySelector('#callTxt').value, decodeURIComponent(document.querySelector('#waLink').href.split('text=')[1])]; });
@@ -319,6 +320,33 @@ try {
   await pg.evaluate((a) => { const l = JSON.parse(JSON.stringify(byId(a[0]))); l.nombre = a[1]; window.dispatchEvent(new CustomEvent('leadsvivos', { detail: [{ tipo: 'modified', id: l.id, lead: l }] })); }, orig);
   await pg.click('nav [data-v=home]'); await pg.evaluate(() => { const l = JSON.parse(JSON.stringify(S.leads[0])); window.dispatchEvent(new CustomEvent('leadsvivos', { detail: [{ tipo: 'modified', id: l.id, lead: l }] })); });
   await pg.waitForSelector('#liveBar', { timeout: 5000 }); await pg.click('#liveBar'); ok(await pg.locator('#liveBar').count() === 0, 'Inicio: aviso de cambios en vivo para actualizar cuando quieras');
+  // ---- secuencias: editor compartido, email como sugerencia y reglas ----
+  await pg.click('nav [data-v=seq]'); await pg.waitForSelector('.sq-tl .sq-dd', { timeout: 8000 });
+  ok(/Día 0/.test(await pg.innerText('.sq-tl')) && /opcional/.test(await pg.innerText('.sq-tl')), 'Secuencias: línea de tiempo con el email como opcional');
+  ok(/no frena la cadencia/.test(await pg.innerText('table.sq-t')), 'Secuencias: el paso de email dice que es sugerencia');
+  ok(await pg.isDisabled('#sqSave'), 'Secuencias: Guardar inactivo sin cambios');
+  await pg.click('#sqAdd'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=t]').fill('Llamada de rescate');
+  await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').fill('10'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').dispatchEvent('change');
+  ok(/Día 10/.test(await pg.innerText('.sq-tl')) && !(await pg.isDisabled('#sqSave')), 'Secuencias: añadir un paso lo muestra en la línea de tiempo');
+  await pg.fill('[data-pl=wa_recordatorio]', 'Hola {nombre}, te espero mañana{cita}. ¿Confirmas?');
+  if (SH) { await pg.evaluate(() => scrollTo(0, 0)); await shot('pc-secuencias'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-secuencias'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
+  await pg.click('#sqSave'); await pg.waitForFunction(() => /guardadas/.test(document.getElementById('toast').textContent), null, { timeout: 8000 });
+  const guardado = await pg.evaluate(() => JSON.parse(globalThis.__fs.data.config.secuencias.json));
+  ok(guardado.secuencias[0].pasos.some((x) => x.t === 'Llamada de rescate' && x.dia === 10) && /te espero mañana/.test(guardado.plantillas.wa_recordatorio), 'Secuencias: se guarda para todo el equipo en config/secuencias');
+  await pg.click('[data-sqnew]'); await pg.fill('#sqNom', 'Rápida'); await pg.dispatchEvent('#sqNom', 'change'); await pg.click('#sqSave');
+  await pg.waitForFunction(() => S.seq && S.seq.secuencias.length === 2, null, { timeout: 8000 });
+  const rid = await pg.evaluate(async () => { const l = S.leads.find((x) => x.etapa !== 'Perdido' && x.etapa !== 'Ganado'); const n = await api.updateLead(l.id, { etapa: 'Confirmación de cita', citaFecha: ymd(new Date(Date.now() + 864e5)) + 'T09:15', asistencia: '' }); replaceLead(n); return l.id; });
+  await pg.click('nav [data-v=cola]'); await pg.waitForSelector('#colaBody .qr[data-id="' + rid + '"] .chip.cm', { timeout: 8000 });
+  const rwa = await pg.evaluate((id) => decodeURIComponent(document.querySelector('.qr[data-id="' + id + '"] .qb.wa').href.split('text=')[1]), rid);
+  ok(/te espero mañana del \d{2}\/\d{2} a las 9:15 am/.test(rwa), 'regla: la cita de mañana sale en la cola con el recordatorio del equipo: ' + rwa);
+  ok(await pg.locator('[data-ct=cita]').count() === 1, 'cola: filtro «Citas de mañana»');
+  if (SH) await shot('pc-cola-reglas');
+  await pg.evaluate((id) => openLead(id), rid); await pg.waitForSelector('#e_secuencia', { state: 'attached' }); ok(true, 'el lead permite elegir su secuencia');
+  await pg.click('#dClose');
+  const na = await pg.evaluate(async (id) => { const n = await api.updateLead(id, { asistencia: 'NO 🚫' }); replaceLead(n); return [n.etapa, (n.tareas || []).length]; }, rid);
+  ok(na[0] === 'Por reagendar' && na[1] >= 1, 'regla: «No asistió» pasa a Por reagendar con tarea de llamada');
+  await pg.click('nav [data-v=seq]'); await pg.waitForSelector('#sqFab'); await pg.click('#sqFab');
+  await pg.waitForFunction(() => S.seq && S.seq.secuencias.length === 1 && !S.seq.plantillas.wa_recordatorio, null, { timeout: 8000 }); ok(true, 'Secuencias: volver a la de fábrica');
   await pg.click('nav [data-v=cli]'); await pg.waitForSelector('.cl-k');
   ok((await pg.locator('.cl-k').count()) === 7, 'vista clienta: 7 indicadores (con llamadas y WhatsApp aparte)');
   const cb = await pg.textContent('#cliBody'); ok(cb.includes('del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');

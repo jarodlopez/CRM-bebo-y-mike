@@ -29,6 +29,19 @@ export const CONFIG = {
     { dia: 5, acciones: [{ c: ['Llamada'], t: 'Llamar', s: 'Llamar' }] },
     { dia: 7, acciones: [{ c: ['WhatsApp', 'Email'], t: 'WhatsApp o email de cierre, o programar contacto futuro', s: 'WhatsApp o email de cierre' }] }
   ],
+  // La misma cadencia en forma de pasos (lo que se edita en la app). Los pasos de Email son SOLO sugerencia: nunca detienen la cadencia.
+  // p = plantilla de WhatsApp de ese paso · siNoResp = solo si aún no respondió · oEmail = un email también cumple el paso
+  SECUENCIA: [
+    { dia: 0, canal: 'Llamada', t: 'Llamar' },
+    { dia: 0, canal: 'WhatsApp', t: 'WhatsApp porque no contestó', p: 'wa_tpl', siNoResp: true },
+    { dia: 0, canal: 'Email', t: 'Email (si dejó correo)', siNoResp: true },
+    { dia: 1, canal: 'Llamada', t: 'Llamar en otro horario' },
+    { dia: 3, canal: 'WhatsApp', t: 'WhatsApp de seguimiento', p: 'wa_tpl3' },
+    { dia: 5, canal: 'Llamada', t: 'Llamar' },
+    { dia: 7, canal: 'WhatsApp', t: 'WhatsApp de cierre o programar contacto futuro', p: 'wa_cierre', oEmail: true }
+  ],
+  REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true }, // automatizaciones (se pueden apagar en Secuencias)
+  DIAS_FRIO: 3, // lead activo sin contacto en más de estos días = se marca como frío y sube en la cola
   RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
   RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
   // listas de la tabla "Agendamientos" de Invicta
@@ -52,13 +65,13 @@ const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado',
-  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
+  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
 const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
 const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
 const EDITABLE = ['nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'telefono', 'telefono2',
   'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'etiquetas', 'vehiculo', 'citaFecha', 'proxAccion', 'reactivado',
-  'asistencia', 'cierre'];
+  'asistencia', 'cierre', 'secuencia'];
 // encabezados de la hoja de Google (CSV) -> campo
 export const CSV_HEADERS = {
   'Fecha de creación': 'fecha', 'Nombre': 'nombre', 'Correo electrónico': 'correo', 'Origen': 'origen',
@@ -83,6 +96,42 @@ export function fechaFmt(d) {
 export function fechaToKey(s) {
   const m = /(\d+)\/(\d+)\/(\d+)/.exec(String(s || ''));
   return m ? m[3] + '-' + pad(+m[1]) + '-' + pad(+m[2]) : '';
+}
+// ---------- secuencias: pasos planos <-> cadencia agrupada por día ----------
+const ETQ = { Llamada: 'Llamar', WhatsApp: 'WhatsApp', Email: 'Email' };
+export function agruparPasos(pasos) {
+  const dias = {};
+  (pasos || []).forEach((x, i) => {
+    const ac = { c: [x.canal].concat(x.oEmail && x.canal !== 'Email' ? ['Email'] : []), t: x.t || ETQ[x.canal], s: ETQ[x.canal], canal: x.canal, p: x.p || '', i };
+    if (x.siNoResp) ac.siNoResp = true;
+    if (x.canal === 'Email') { ac.conCorreo = true; ac.opcional = true; } // el email es sugerencia: no traba la gestión
+    (dias[x.dia] = dias[x.dia] || []).push(ac);
+  });
+  return Object.keys(dias).map(Number).sort((a, b) => a - b).map((d) => ({ dia: d, acciones: dias[d] }));
+}
+export function seqDefault() {
+  return { secuencias: [{ id: 'base', nombre: 'Lead nuevo', pasos: CONFIG.SECUENCIA.map((x) => Object.assign({}, x)) }], plantillas: {}, reglas: Object.assign({}, CONFIG.REGLAS) };
+}
+/** Limpia lo que llega del editor (o de Firestore): valores válidos, límites de tamaño y siempre al menos la secuencia base. */
+export function limpiarSecuencias(cfg) {
+  const d = seqDefault(), o = cfg && typeof cfg === 'object' ? cfg : {};
+  const txt = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().substring(0, n);
+  const seqs = (Array.isArray(o.secuencias) ? o.secuencias : []).slice(0, 10).map((q, k) => {
+    const pasos = (Array.isArray(q && q.pasos) ? q.pasos : []).slice(0, 20).filter((x) => x && ['Llamada', 'WhatsApp', 'Email'].indexOf(x.canal) !== -1).map((x) => {
+      const r = { dia: Math.max(0, Math.min(60, Math.round(Number(x.dia) || 0))), canal: x.canal, t: txt(x.t, 120) || ETQ[x.canal] };
+      if (x.p && x.canal === 'WhatsApp') r.p = txt(x.p, 60);
+      if (x.siNoResp) r.siNoResp = true;
+      if (x.oEmail && x.canal !== 'Email') r.oEmail = true;
+      return r;
+    }).sort((a, b) => a.dia - b.dia);
+    const id = k === 0 ? 'base' : (txt(q && q.id, 30).replace(/[^\w-]/g, '') || 's' + k);
+    return { id, nombre: txt(q && q.nombre, 40) || (k === 0 ? 'Lead nuevo' : 'Secuencia ' + (k + 1)), pasos };
+  }).filter((q, k) => k === 0 || q.pasos.length);
+  if (!seqs.length || !seqs[0].pasos.length) seqs[0] = d.secuencias[0];
+  const pl = {};
+  Object.keys(o.plantillas || {}).slice(0, 60).forEach((k) => { const v = String(o.plantillas[k] || '').trim().substring(0, 1500); if (v && /^(wa|call)_/.test(k) && k.length <= 60) pl[k] = v; });
+  const rg = {}; Object.keys(d.reglas).forEach((k) => { rg[k] = o.reglas && k in o.reglas ? !!o.reglas[k] : d.reglas[k]; });
+  return { secuencias: seqs, plantillas: pl, reglas: rg };
 }
 export function fechaTs(s) {
   const m = /(\d+)\/(\d+)\/(\d+)(?:\s+(\d+):(\d+)\s*(am|pm)?)?/i.exec(String(s || ''));
@@ -233,6 +282,18 @@ export function createApi({ fs, db, getEmail, onLive }) {
     }
   }
   const nuevoToken = () => { const a = new Uint8Array(16); globalThis.crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(''); };
+  // secuencias, plantillas y reglas compartidas: un documento config/secuencias (se lee junto con config al cargar)
+  let seqCfg = limpiarSecuencias(seqDefault()), seqGrupos = {};
+  function usarSecuencias(cfg) { seqCfg = limpiarSecuencias(cfg); seqGrupos = {}; seqCfg.secuencias.forEach((q) => { seqGrupos[q.id] = agruparPasos(q.pasos); }); }
+  usarSecuencias(seqDefault());
+  async function cargarConfig() {
+    try {
+      const snap = await getDocs(query(collection(db, 'config')));
+      const d = snap.docs.find((x) => x.id === 'secuencias');
+      usarSecuencias(d ? JSON.parse(d.data().json || '{}') : seqDefault());
+    } catch (e) { /* sin config: se queda con la secuencia por defecto */ }
+  }
+  const grupos = (l) => seqGrupos[l && l.secuencia] || seqGrupos.base;
   async function tokenVista(crear) {
     const snap = await getDocs(query(collection(db, 'config')));
     const d = snap.docs.find((x) => x.id === 'vista');
@@ -315,11 +376,12 @@ export function createApi({ fs, db, getEmail, onLive }) {
   const api = {
     async getBootstrap() {
       pasados.clear();
-      await loadLeads();
+      await Promise.all([loadLeads(), cargarConfig()]);
       const movidos = await barridoReactivacion();
       return {
         movidos,
         leads: Array.from(cache.values()),
+        secuencias: seqCfg,
         stages: CONFIG.STAGES, owners: CONFIG.OWNERS, priorities: CONFIG.PRIORITIES, presets: CONFIG.PRESETS,
         opciones: CONFIG.OPCIONES, resultados: CONFIG.RESULTADOS, resAgendar: CONFIG.RES_AGENDAR, maxIntentos: CONFIG.MAX_INTENTOS,
         user: String(getEmail() || '')
@@ -348,14 +410,30 @@ export function createApi({ fs, db, getEmail, onLive }) {
       await ensureLeads();
       const before = getLead(id);
       const p = pick(patch);
+      // regla: la cita quedó en «No asistió» → tarea de llamada para reagendar mañana y, si estaba en Confirmación de cita, pasa a Por reagendar
+      let tareas = null;
+      if (seqCfg.reglas.noAsistio && 'asistencia' in p && /^no/.test(normName(p.asistencia)) && !/^no/.test(normName(before.asistencia))) {
+        if (!p.etapa && before.etapa === CONFIG.STAGE_CITA) p.etapa = 'Por reagendar';
+        const nueva = { id: nuevoToken().substring(0, 10), tipo: 'Llamada', fecha: addDays(dayKey(new Date()), 1), hora: '', nota: 'No asistió a la cita: llamar para reagendar', hecha: false, por: 'sistema' };
+        tareas = (before.tareas || []).concat([nueva]); while (tareas.length > 40) { const i = tareas.findIndex((x) => x.hecha); tareas.splice(i === -1 ? 0 : i, 1); }
+      }
       if (p.etapa && p.etapa !== CONFIG.STAGES[0] && !('ultimoContacto' in (patch || {}))) p.ultimoContacto = dayKey(new Date());
-      const after = Object.assign({}, before, p);
+      const after = Object.assign({}, before, p, tareas ? { tareas } : {});
       const ops = [];
-      if (Object.keys(p).length) ops.push(['update', doc(db, 'leads', before.id), p]);
+      if (Object.keys(p).length) ops.push(['update', doc(db, 'leads', before.id), tareas ? Object.assign({}, p, { tareas }) : p]);
       changeOps(before, after, p).forEach((o) => ops.push(o));
       await commit(ops);
       cache.set(after.id, after);
       return after;
+    },
+
+    /** Secuencias, plantillas de mensajes y reglas: un solo documento compartido por todo el equipo (una escritura). */
+    getSecuencias() { return seqCfg; },
+    async setSecuencias(cfg) {
+      const limpio = limpiarSecuencias(cfg);
+      await commit([['set', doc(db, 'config', 'secuencias'), { json: JSON.stringify(limpio), actualizado: new Date().toISOString(), por: me() }]]);
+      usarSecuencias(limpio);
+      return seqCfg;
     },
 
     /** Tareas manuales del lead (llamada, WhatsApp o email) con fecha: se guardan en el mismo documento del lead, sin leer nada más y sin tocar la hoja. */
@@ -720,20 +798,26 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const base = baseDe(l), dia = Math.max(0, diasEntre(base, hoy));
         const arr = (intentos[l.id] || []).filter((a) => a.day >= base), delHoy = arr.filter((a) => a.day === hoy);
         const respondio = arr.some((a) => EFECTIVO.test(a.res)), exito = delHoy.some((a) => EFECTIVO.test(a.res));
-        const usados = {}, pasos = [];
+        const usados = {}, pasos = [], cad = grupos(l), opc = [];
         let sig = null;
-        CONFIG.CADENCIA.forEach((m) => {
+        cad.forEach((m) => {
           const desdeDia = addDays(base, m.dia);
           let hecho = true;
           m.acciones.forEach((ac) => {
             if ((ac.siNoResp && respondio) || (ac.conCorreo && !str(l.correo).trim())) return;
             const k = arr.findIndex((a, j) => !usados[j] && a.day >= desdeDia && ac.c.indexOf(a.canal) !== -1);
             if (k >= 0) { usados[k] = 1; return; }
+            if (ac.opcional) { if (desdeDia <= hoy) opc.push(ac); return; } // email: queda como sugerencia, no frena el paso
             hecho = false;
             if (!sig) sig = { m, ac, desdeDia };
           });
           pasos.push({ dia: m.dia, hecho });
         });
+        // plantilla de WhatsApp que toca: la del paso actual o, si es una llamada, la del último paso de WhatsApp hasta ese día
+        const diaRef = sig ? sig.m.dia : dia;
+        let plantilla = sig && sig.ac.p ? sig.ac.p : '';
+        if (!plantilla) cad.forEach((m) => { if (m.dia <= diaRef) m.acciones.forEach((ac) => { if (ac.p && ac.canal === 'WhatsApp') plantilla = ac.p; }); });
+        const ultK = f10(l.ultimoContacto), frio = seqCfg.reglas.sinTocar && diasEntre(ultK || base, hoy) > CONFIG.DIAS_FRIO;
         const fk = fechaToKey(l.fecha), nuevoMes = !fk || fk.substring(0, 7) === hoy.substring(0, 7); // registrado este mes = nuevo; antes = reactivación del mes
         const tarea = (l.tareas || []).filter((x) => !x.hecha && x.fecha <= hoy).sort((a, b) => (a.fecha + a.hora < b.fecha + b.hora ? -1 : 1))[0];
         const vencido = (!!l.proximo && l.proximo <= hoy) || (!!tarea && tarea.fecha < hoy), futuro = !!l.proximo && l.proximo > hoy;
@@ -741,18 +825,37 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const atraso = toca ? diasEntre(sig.desdeDia, hoy) : 0;
         let paso = toca ? 'Día ' + sig.m.dia + ': ' + sig.ac.t : '', sugerencia = toca ? sig.ac.s : '';
         if (tarea) { toca = true; paso = 'Tarea: ' + tarea.tipo + (tarea.nota ? ' · ' + tarea.nota : ''); sugerencia = tarea.tipo === 'Llamada' ? 'Llamar' : tarea.tipo === 'Email' ? 'Email' : 'WhatsApp'; }
+        if (tarea && /^No asistió/.test(tarea.nota)) plantilla = 'wa_noasistio';
         else if (vencido && !toca) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
         if (!toca) paso = futuro ? 'Contacto programado para ' + l.proximo : sig ? 'Próximo: día ' + sig.m.dia + ' (' + sig.desdeDia + ')' : 'Cadencia completa';
         const grupo = exito ? 'exito' : toca ? (delHoy.length ? 'sinexito' : 'pendiente') : delHoy.length ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
           proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
-          sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy) };
+          sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy),
+          canal: tarea ? tarea.tipo : toca && sig ? sig.ac.canal : '', plantilla, frio: !!frio && grupo !== 'exito',
+          extra: toca && grupo !== 'exito' && opc.length && !arr.some((a) => a.canal === 'Email') ? 'Tiene correo: también puedes enviarle un email (opcional)' : '' };
       });
+      // regla: citas de mañana → recordatorio hoy (si nadie las ha contactado hoy)
+      if (seqCfg.reglas.recordatorio) {
+        const man = addDays(hoy, 1), porId = {}; items.forEach((i) => { porId[i.id] = i; });
+        const hoyLogs = {}; Object.keys(intentos).forEach((id) => { hoyLogs[id] = intentos[id].filter((a) => a.day === hoy); });
+        Array.from(cache.values()).forEach((l) => {
+          if (f10(l.citaFecha) !== man || l.etapa === 'Perdido' || l.etapa === 'Ganado' || /^no/.test(normName(l.asistencia))) return;
+          const dh = hoyLogs[l.id] || [], ex = dh.some((a) => EFECTIVO.test(a.res));
+          const hora = /T(\d{2}):(\d{2})/.exec(str(l.citaFecha)), hs = hora ? ' a las ' + (((+hora[1]) % 12) || 12) + ':' + hora[2] + (+hora[1] < 12 ? ' am' : ' pm') : '';
+          const rec = { paso: 'Recordatorio: cita mañana' + hs, sugerencia: dh.length ? '' : 'WhatsApp', canal: 'WhatsApp', plantilla: 'wa_recordatorio', cita: true };
+          const it = porId[l.id];
+          if (it) { if (!dh.length) Object.assign(it, rec, { grupo: 'pendiente' }); else it.cita = true; return; }
+          items.push(Object.assign({ id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
+            proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido: false, tipo: 'cita', hoy: dh.length,
+            grupo: ex ? 'exito' : dh.length ? 'completo' : 'pendiente', fecha: l.fecha, ts: fechaTs(l.fecha), dia: 0, atraso: 0, pasos: [], detalle: detalleIntentos(dh), frio: false, extra: '' }, rec));
+        });
+      }
       // primero seguimientos vencidos, luego los leads NUEVOS del mes (prioridad), después lo atrasado de días anteriores y por fecha de creación (la más reciente arriba)
-      items.sort((a, b) => (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || (a.tipo === 'nuevo' ? 0 : 1) - (b.tipo === 'nuevo' ? 0 : 1) || (a.atraso > 0 ? 0 : 1) - (b.atraso > 0 ? 0 : 1) || b.atraso - a.atraso || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
-      const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0, aldia: 0 }, tipos = { nuevo: 0, reactivacion: 0 };
-      items.forEach((i) => { cuenta[i.grupo]++; if (i.grupo === 'pendiente' || i.grupo === 'sinexito') tipos[i.tipo]++; });
-      return { fecha: hoy, cuenta, tipos, items, cadencia: CONFIG.CADENCIA };
+      items.sort((a, b) => (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || (a.tipo === 'cita' ? 0 : 1) - (b.tipo === 'cita' ? 0 : 1) || (a.frio ? 0 : 1) - (b.frio ? 0 : 1) || (a.tipo === 'nuevo' ? 0 : 1) - (b.tipo === 'nuevo' ? 0 : 1) || (a.atraso > 0 ? 0 : 1) - (b.atraso > 0 ? 0 : 1) || b.atraso - a.atraso || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
+      const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0, aldia: 0 }, tipos = { nuevo: 0, reactivacion: 0, cita: 0 };
+      items.forEach((i) => { cuenta[i.grupo]++; if (i.grupo === 'pendiente' || i.grupo === 'sinexito') { tipos[i.tipo]++; if (i.cita && i.tipo !== 'cita') tipos.cita++; } });
+      return { fecha: hoy, cuenta, tipos, items, cadencia: seqGrupos.base };
     },
 
     /**
@@ -860,7 +963,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
 
   // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
   let chain = Promise.resolve();
-  ['getBootstrap', 'reactivarLeads', 'updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'setSecuencias', 'reactivarLeads', 'updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });
@@ -886,7 +989,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
     if (g === colaGen) semCache.set(k, { t: Date.now(), v });
     return v;
   };
-  ['getBootstrap', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'setSecuencias', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     if (!fn) return;
     api[k] = async (...a) => {

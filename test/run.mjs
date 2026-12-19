@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG, sheetLead } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -303,7 +303,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.strictEqual(rc2.canales[0].canal, 'Facebook'); assert.strictEqual(rc2.canales[0].leads, 1); assert.deepStrictEqual([rc2.dias[0].leads, rc2.dias[0].react], [1, 3]);
   // en la cola, el nuevo del mes va antes que los de meses anteriores
   const colaT = await a3.getCola(); assert.strictEqual(colaT.items[0].id, nuevoHoy.id); assert.strictEqual(colaT.items[0].tipo, 'nuevo'); assert.strictEqual(colaT.items[1].tipo, 'reactivacion');
-  assert.deepStrictEqual(colaT.tipos, { nuevo: 1, reactivacion: 2 }); // Rita A ya está en cita: no entra a la cola
+  assert.deepStrictEqual(colaT.tipos, { nuevo: 1, reactivacion: 2, cita: 0 }); // Rita A ya está en cita: no entra a la cola
   await a3.deleteLeads([nuevoHoy.id]);
   assert.ok(rc.actividad.whatsapp >= 1);
   assert.ok(rc.comentarios.some((c) => /Hilux/.test(c.texto)) && rc.comentarios.some((c) => /cuota/.test(c.texto)), JSON.stringify(rc.comentarios));
@@ -407,6 +407,59 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     fsL.onSnapshot = (c, next, err) => { llamadas++; setTimeout(() => err(new Error('sin red')), 0); return () => {}; };
     const b2 = await apiL.getBootstrap(); assert.ok(llamadas === 1 && leadReads === 1 && b2.leads.length === nLeads, 'fallback a getDocs');
     console.log('tiempo real OK');
+  }
+  {
+    // secuencias: el email es sugerencia (no traba), pasos editables, reglas automáticas
+    const hoyK = dayKey(new Date()), dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); };
+    const e1 = await api2.createLead({ nombre: 'Seq Correo', whatsapp: '508001', correo: 'sc@x.com' });
+    await api2.registrarIntento(e1.id, 'Llamada', 'No contestó'); await api2.registrarIntento(e1.id, 'WhatsApp', 'Sin respuesta');
+    let it = (await api2.getCola()).items.find((x) => x.id === e1.id);
+    assert.strictEqual(it.grupo, 'completo', 'sin email el día 0 ya está completo: ' + JSON.stringify(it));
+    const it0 = (await api2.getCola()).items.find((x) => x.id === e1.id);
+    assert.strictEqual(it0.plantilla, 'wa_tpl', 'día 0 usa la plantilla de primer contacto');
+    // la llamada pendiente con correo muestra el email como sugerencia
+    const e2 = await api2.createLead({ nombre: 'Seq Sug', whatsapp: '508002', correo: 'sg@x.com' });
+    await api2.registrarIntento(e2.id, 'Llamada', 'No contestó');
+    it = (await api2.getCola()).items.find((x) => x.id === e2.id);
+    assert.ok(it.sugerencia === 'WhatsApp' && /email/i.test(it.extra), JSON.stringify(it));
+    // limpieza del editor
+    const c = limpiarSecuencias({ secuencias: [{ nombre: 'X', pasos: [{ dia: 99, canal: 'Fax' }, { dia: 2.4, canal: 'Llamada', t: '  hola  ' }] }], plantillas: { wa_x: 'Hola', malo: 'x' }, reglas: { recordatorio: false } });
+    assert.deepStrictEqual(c.secuencias[0], { id: 'base', nombre: 'X', pasos: [{ dia: 2, canal: 'Llamada', t: 'hola' }] });
+    assert.deepStrictEqual(c.plantillas, { wa_x: 'Hola' }); assert.deepStrictEqual(c.reglas, { noAsistio: true, recordatorio: false, sinTocar: true });
+    assert.strictEqual(limpiarSecuencias({}).secuencias[0].pasos.length, CONFIG.SECUENCIA.length, 'vacío = secuencia por defecto');
+    assert.ok(agruparPasos(CONFIG.SECUENCIA).find((g) => g.dia === 0).acciones.find((a) => a.canal === 'Email').opcional);
+    // guardar una secuencia nueva y asignarla a un lead
+    const cfg = api2.getSecuencias();
+    cfg.secuencias.push({ id: 'corta', nombre: 'Corta', pasos: [{ dia: 0, canal: 'WhatsApp', t: 'Solo WhatsApp', p: 'wa_tpl' }, { dia: 2, canal: 'Llamada', t: 'Llamar día 2' }] });
+    const g = await api2.setSecuencias(cfg); assert.strictEqual(g.secuencias.length, 2);
+    assert.ok(fs2.store.data.config.secuencias.json.includes('Corta'), 'se guarda en config/secuencias');
+    const e3 = await api2.createLead({ nombre: 'Seq Corta', whatsapp: '508003' });
+    await api2.updateLead(e3.id, { secuencia: 'corta' });
+    it = (await api2.getCola()).items.find((x) => x.id === e3.id);
+    assert.ok(it.sugerencia === 'WhatsApp' && /Solo WhatsApp/.test(it.paso), JSON.stringify(it));
+    const apiN = createApi({ fs: fs2, db: {}, getEmail: () => email });
+    assert.strictEqual((await apiN.getBootstrap()).secuencias.secuencias[1].nombre, 'Corta', 'otro navegador carga la misma secuencia');
+    // regla: no asistió → Por reagendar + tarea para mañana
+    const e4 = await api2.createLead({ nombre: 'Seq Cita', whatsapp: '508004' });
+    await api2.updateLead(e4.id, { etapa: CONFIG.STAGE_CITA, citaFecha: hoyK + 'T10:00' });
+    const n4 = await api2.updateLead(e4.id, { asistencia: 'NO 🚫' });
+    assert.strictEqual(n4.etapa, 'Por reagendar'); assert.ok(n4.tareas.length === 1 && n4.tareas[0].fecha === dK(1) && n4.tareas[0].tipo === 'Llamada');
+    assert.strictEqual(fs2.store.data.leads[e4.id].tareas.length, 1, 'la tarea queda guardada');
+    await api2.updateLead(e4.id, { asistencia: 'NO 🚫' }); assert.strictEqual(api2.getSecuencias() && (await apiN.getBootstrap()).leads.find((x) => x.id === e4.id).tareas.length, 1, 'no repite la tarea');
+    // regla: cita de mañana → recordatorio en la cola de hoy
+    const e5 = await api2.createLead({ nombre: 'Seq Mañana', whatsapp: '508005' });
+    await api2.updateLead(e5.id, { etapa: CONFIG.STAGE_CITA, citaFecha: dK(1) + 'T15:30' });
+    it = (await api2.getCola()).items.find((x) => x.id === e5.id);
+    assert.ok(it && it.cita && it.grupo === 'pendiente' && it.plantilla === 'wa_recordatorio' && /3:30 pm/.test(it.paso), JSON.stringify(it));
+    // regla: lead activo frío (más de 3 días sin contacto)
+    const e6 = await api2.createLead({ nombre: 'Seq Frío', whatsapp: '508006' }); fs2.store.data.leads[e6.id].cargado = dK(-5);
+    await api2.getBootstrap(); it = (await api2.getCola()).items.find((x) => x.id === e6.id); assert.ok(it.frio, JSON.stringify(it));
+    // apagar reglas
+    const off = api2.getSecuencias(); off.reglas = { noAsistio: false, recordatorio: false, sinTocar: false }; await api2.setSecuencias(off);
+    assert.ok(!(await api2.getCola()).items.find((x) => x.id === e5.id), 'sin la regla no sale el recordatorio');
+    await api2.setSecuencias({}); // vuelve a lo de fábrica
+    await api2.deleteLeads([e1.id, e2.id, e3.id, e4.id, e5.id, e6.id]);
+    console.log('secuencias OK');
   }
   console.log('tareas OK');
 }

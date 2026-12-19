@@ -40,6 +40,7 @@
       <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
       <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
       <button data-v="agenda" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg><span>Agenda de citas</span></button>
+      <button data-v="seq" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3M7 18h4a3 3 0 0 0 3-3v0a3 3 0 0 1 3-3"/></svg><span>Secuencias</span></button>
       <button data-v="react" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span></button>
     </div>
     <div class="grp">
@@ -103,6 +104,7 @@
   </section>
 
   <section id="v-agenda" class="hide"><div id="agBody"></div></section>
+  <section id="v-seq" class="hide"><div id="seqBody"></div></section>
   <section id="v-react" class="hide"><div id="reactBody"></div></section>
   <section id="v-cli" class="hide"><div id="cliBody"></div></section>
 
@@ -194,10 +196,10 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 var LOADED=0,DIA='';
 function load(){
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
-  ['home','guia','bandeja','dash','list','cola','agenda','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['home','guia','bandeja','dash','list','cola','agenda','seq','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap').then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
-    S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;
+    S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;S.seq=d.secuencias||null;
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
@@ -289,10 +291,10 @@ function filtered(ignoreStage){
 // ---------- vistas ----------
 function render(){
   if(S.view==='pipe'){S.view='list';S.lmode='pipe'}
-  ['home','guia','bandeja','dash','list','cola','agenda','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['home','guia','bandeja','dash','list','cola','agenda','seq','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
   $('bkBtn').classList.toggle('on',S.view==='bandeja');if(S.view==='bandeja')$('vTitle').textContent='Respaldo de la hoja';
-  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='agenda')renderAgenda();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
+  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='agenda')renderAgenda();else if(S.view==='seq')renderSeq();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
 }
 $('bkBtn').addEventListener('click',function(){S.view='bandeja';render()});
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
@@ -622,16 +624,27 @@ var CALL_E={
  'Perdido':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Hace un tiempo hablamos y quería saber si todavía te interesa. Objetivo: entender por qué no avanzó y ver si se puede retomar.',
  'Reactivación':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Hace unos días dejaste tus datos y no logramos hablar. ¿Sigues interesado? Objetivo: reabrir la conversación y agendar.'
 };
-function waTpl(){var t=lsGet('wa_tpl');return !t||t===WA_OLD?WA_DEF:t}
-function waTpl3(){return lsGet('wa_tpl3')||WA_D3}
-function esDia3(id){var c=(S.colaItems||[]).filter(function(i){return i.id===id})[0];return !!(c&&/^Día 3:/.test(c.paso||''))}
+var WA_X={
+ wa_cierre:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te he escrito un par de veces por la información de nuestras guaguas Mitsubishi y no quiero molestarte. Si te sigue interesando, aquí estoy para ayudarte; y si prefieres más adelante, dime una fecha y te contacto entonces.',
+ wa_recordatorio:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te recuerdo tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la movemos.',
+ wa_noasistio:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te esperábamos en tu cita y no pudimos verte, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?'
+};
+var PL_NOM={wa_tpl:'Primer contacto',wa_tpl3:'Seguimiento',wa_cierre:'Cierre (último intento)',wa_recordatorio:'Recordatorio de cita',wa_noasistio:'No asistió a la cita'};
+function plNom(k){return PL_NOM[k]||(k.indexOf('wa_e_')===0?'Etapa: '+k.substring(5):k.indexOf('call_')===0?'Guion de llamada · '+k.substring(5):k)}
+function plShared(k){return (S.seq&&S.seq.plantillas&&S.seq.plantillas[k])||''}
+function waTpl(){return waGet('wa_tpl')}
+function waTpl3(){return waGet('wa_tpl3')}
+function colaDe(id){return (S.colaItems||[]).filter(function(i){return i.id===id})[0]}
+function esDia3(id){var c=colaDe(id);return !!(c&&c.plantilla==='wa_tpl3')}
 // clave de la plantilla de WhatsApp según el estatus (Nuevo usa la cadencia: primer contacto o día 3)
-function waKey(l){return l.etapa==='Nuevo'||!WA_E[l.etapa]?(esDia3(l.id)?'wa_tpl3':'wa_tpl'):'wa_e_'+l.etapa}
-function waDef(k){return k==='wa_tpl'?WA_DEF:k==='wa_tpl3'?WA_D3:WA_E[k.substring(5)]}
-function waGet(k){var t=lsGet(k);if(k==='wa_tpl'&&t===WA_OLD)t='';return t||waDef(k)}
+// la cola dice qué plantilla toca (paso de la secuencia, recordatorio de cita, no asistió); si no, va por etapa
+function waKey(l){var c=colaDe(l.id);if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||!WA_E[l.etapa]))return c.plantilla;return l.etapa==='Nuevo'||!WA_E[l.etapa]?'wa_tpl':'wa_e_'+l.etapa}
+function waDef(k){return k==='wa_tpl'?WA_DEF:k==='wa_tpl3'?WA_D3:WA_X[k]||WA_E[k.substring(5)]||WA_DEF}
+// orden: lo que editaste en este dispositivo > lo que guardó el equipo en Secuencias > el mensaje de fábrica
+function waGet(k){var t=lsGet(k);if(k==='wa_tpl'&&t===WA_OLD)t='';return t||plShared(k)||waDef(k)}
 function waActual(l){return waGet(waKey(l))}
 function callKey(l){return 'call_'+l.etapa}
-function callGet(l){return lsGet(callKey(l))||CALL_E[l.etapa]||CALL_E['Nuevo']}
+function callGet(l){return lsGet(callKey(l))||plShared(callKey(l))||CALL_E[l.etapa]||CALL_E['Nuevo']}
 function citaTxt(l){var v=String(l.citaFecha||'');var m=v.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);if(!m)return v?' del '+v:'';
   var h=m[4]?' a las '+(((+m[4])%12)||12)+':'+m[5]+(+m[4]<12?' am':' pm'):'';return ' del '+m[3]+'/'+m[2]+h}
 function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
@@ -708,6 +721,7 @@ function openLead(id){
    F('Etapa','<select id="e_etapa">'+opts(S.stages,l.etapa)+'</select>')+
    F('Propietario','<select id="e_propietario">'+opts(ownerOpts,l.propietario||'Unassigned')+'</select>')+
    F('Prioridad','<select id="e_prioridad">'+opts(S.priorities,l.prioridad,true)+'</select>')+
+   (S.seq&&S.seq.secuencias.length>1?F('Secuencia','<select id="e_secuencia">'+S.seq.secuencias.map(function(q){return '<option value="'+esc(q.id)+'"'+((l.secuencia||'base')===q.id?' selected':'')+'>'+esc(q.nombre)+'</option>'}).join('')+'</select>'):'')+
    F('Canal','<select id="e_canal">'+optsV(S.op.canal,l.canal,true)+'</select>')+
    F('Fuente','<select id="e_formulario">'+optsV(S.op.fuente,l.formulario,true)+'</select>')+
    F('Asistencia','<select id="e_asistencia">'+optsV(S.op.asistencia,l.asistencia,true)+'</select>')+
@@ -725,7 +739,7 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(esc(l.historial)||'<span class="user">Sin notas todavía.</span>')+'</div>')+
   (l.etiquetas?sec('Etiquetas','tag','<div class="tags">'+l.etiquetas.split(',').map(function(t){return '<span class="chip">'+esc(t)+'</span>'}).join('')+'</div>'):'')+
-  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp'+(l.etapa==='Nuevo'?(esDia3(l.id)?' · seguimiento del día 3 (el que toca hoy)':' · primer contacto'):'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
+  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp · '+esc(plNom(waKey(l)))+(colaDe(l.id)&&colaDe(l.id).plantilla===waKey(l)?' (el que toca hoy)':'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
   pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
@@ -758,7 +772,7 @@ $('dBody').addEventListener('click',function(e){
 $('dBody').addEventListener('click',function(e){
   e={target:e.target.closest('button')||e.target};
   if(e.target.id==='saveBtn'){
-    var p={};['etapa','propietario','prioridad','proximo','nombre','correo','telefono','whatsapp','canal','formulario','vehiculo','citaFecha','asistencia','cierre','reactivado','proxAccion'].forEach(function(k){p[k]=$('e_'+k).value});
+    var p={};['etapa','propietario','prioridad','proximo','nombre','correo','telefono','whatsapp','canal','formulario','vehiculo','citaFecha','asistencia','cierre','reactivado','proxAccion','secuencia'].forEach(function(k){if($('e_'+k))p[k]=$('e_'+k).value});if(p.secuencia==='base'&&!byId(S.cur).secuencia)delete p.secuencia;
     saveLead(S.cur,p,true);
   }
   if(e.target.id==='noteBtn'){
@@ -995,6 +1009,100 @@ document.addEventListener('click',function(e){
     (a.L.length>12?'<div class="dim" style="padding:6px 10px">y '+(a.L.length-12)+' más</div>':'');
   it.parentNode.insertBefore(d,it.nextSibling);
 });
+/* ---------- Secuencias: pasos de seguimiento, mensajes y reglas (un documento compartido por el equipo) ---------- */
+var SQ_PL=['wa_tpl','wa_tpl3','wa_cierre','wa_recordatorio','wa_noasistio'];
+function sqClone(o){return JSON.parse(JSON.stringify(o))}
+function sqDefTxt(k){return k.indexOf('call_')===0?(CALL_E[k.substring(5)]||''):waDef(k)}
+function sqTxt(k){var c=S.seqEd.plantillas[k];return c!=null?c:sqDefTxt(k)}
+function sqLocales(){var r=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(wa_tpl3?|wa_e_|wa_cierre|wa_recordatorio|wa_noasistio|call_)/.test(k))r.push(k)}}catch(e){}return r}
+function sqTlHtml(q){var dias={};q.pasos.forEach(function(x){(dias[x.dia]=dias[x.dia]||[]).push(x)});
+  return Object.keys(dias).map(Number).sort(function(a,b){return a-b}).map(function(d){return '<div class="sq-dd"><b>Día '+d+'</b>'+dias[d].map(function(x){return '<span class="sq-ch '+(x.canal==='Llamada'?'ll':x.canal==='WhatsApp'?'wa':'em')+'">'+svg(x.canal==='Llamada'?'phone':x.canal==='WhatsApp'?'wa':'mail')+esc(x.t||x.canal)+(x.canal==='Email'?' <i>opcional</i>':'')+'</span>'}).join('')+'</div>'}).join('<span class="sq-ar">'+svg('chev')+'</span>');}
+function sqTl(){var t=document.querySelector('#seqBody .sq-tl');if(t)t.innerHTML=sqTlHtml(S.seqEd.secuencias[S.seqI])||'<span class="dim">Sin pasos todavía</span>'}
+function renderSeq(){
+  var el=$('seqBody');if(!el)return;
+  if(!S.seqEd)S.seqEd=sqClone(S.seq||{secuencias:[{id:'base',nombre:'Lead nuevo',pasos:[]}],plantillas:{},reglas:{noAsistio:true,recordatorio:true,sinTocar:true}});
+  var E=S.seqEd,k=Math.min(S.seqI||0,E.secuencias.length-1),q=E.secuencias[k];S.seqI=k;q.pasos.sort(function(a,b){return a.dia-b.dia});
+  var tl=sqTlHtml(q);
+  var plOpt=function(v){return '<option value="">Según la etapa</option>'+SQ_PL.map(function(p){return '<option value="'+p+'"'+(v===p?' selected':'')+'>'+esc(plNom(p))+'</option>'}).join('')};
+  var rows=q.pasos.map(function(x,i){
+    return '<tr data-i="'+i+'"><td><input type="number" min="0" max="60" class="sq-d" data-sf="dia" value="'+x.dia+'"></td>'+
+      '<td><select data-sf="canal">'+['Llamada','WhatsApp','Email'].map(function(c){return '<option'+(x.canal===c?' selected':'')+'>'+c+'</option>'}).join('')+'</select></td>'+
+      '<td><input data-sf="t" maxlength="120" value="'+esc(x.t||'')+'" placeholder="Qué hacer"></td>'+
+      '<td>'+(x.canal==='Llamada'?'<span class="dim">Guion por etapa</span>':x.canal==='Email'?'<span class="dim">Lo escribes tú</span>':'<select data-sf="p">'+plOpt(x.p||'')+'</select>')+'</td>'+
+      '<td class="sq-f"><label><input type="checkbox" data-sf="siNoResp"'+(x.siNoResp?' checked':'')+'> Solo si no ha respondido</label>'+
+        (x.canal==='WhatsApp'?'<label><input type="checkbox" data-sf="oEmail"'+(x.oEmail?' checked':'')+'> Un email también cuenta</label>':'')+
+        (x.canal==='Email'?'<span class="sq-op">Sugerencia: no frena la cadencia</span>':'')+'</td>'+
+      '<td><button type="button" class="qb" data-sqdel="'+i+'" title="Quitar paso">'+svg('ban')+'</button></td></tr>'}).join('');
+  var plCard=function(list){return list.map(function(p){var cambiado=E.plantillas[p]!=null&&E.plantillas[p]!==sqDefTxt(p);
+    return '<div class="sq-pl"><div class="sq-plh"><b>'+esc(plNom(p))+'</b>'+(cambiado?'<span class="chip">Editado</span><button type="button" class="btn s" data-plrst="'+p+'">Restaurar</button>':'')+'</div><textarea rows="4" data-pl="'+p+'">'+esc(sqTxt(p))+'</textarea></div>'}).join('')};
+  var loc=sqLocales(),R=E.reglas;
+  el.innerHTML='<div class="sq">'+
+    '<div class="sq-top"><div><h2>Secuencias de seguimiento</h2><span class="user">Lo que la cola te pide cada día, qué mensaje se prepara y qué hace el CRM solo. Se guarda para todo el equipo.</span></div><div class="sp"></div>'+
+      (S.seqDirty?'<span class="sq-dirty">Cambios sin guardar</span>':'')+'<button type="button" class="btn s" id="sqUndo"'+(S.seqDirty?'':' disabled')+'>Descartar</button><button type="button" class="btn p" id="sqSave"'+(S.seqDirty?'':' disabled')+'>Guardar cambios</button></div>'+
+    '<div class="card"><div class="sq-sel"><div class="pills">'+E.secuencias.map(function(s2,j){return '<button type="button" class="pill'+(j===k?' on':'')+'" data-sq="'+j+'">'+esc(s2.nombre)+'</button>'}).join('')+
+      '<button type="button" class="pill" data-sqnew="1">+ Nueva secuencia</button></div>'+
+      '<label class="sq-nm">Nombre <input id="sqNom" maxlength="40" value="'+esc(q.nombre)+'"></label>'+(k>0?'<button type="button" class="btn s" id="sqDelSeq">Eliminar esta secuencia</button>':'<span class="dim">Es la que usan todos los leads salvo que les asignes otra</span>')+'</div>'+
+      '<div class="sq-tl">'+(tl||'<span class="dim">Sin pasos todavía</span>')+'</div>'+
+      '<div class="camp-w"><table class="sq-t"><thead><tr><th>Día</th><th>Canal</th><th>Qué hacer</th><th>Mensaje de WhatsApp</th><th>Condiciones</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div class="sq-acts"><button type="button" class="btn s" id="sqAdd">+ Añadir paso</button><span class="dim">El día cuenta desde que el lead entró al CRM o desde su última respuesta. Lo que no se hace en su día sube como atrasado. Los pasos de email son solo sugerencia.</span></div></div>'+
+    '<div class="card"><h3>Mensajes</h3><div class="sq-var">Puedes usar <code>{nombre}</code> <code>{asesor}</code> <code>{cliente}</code> <code>{cita}</code> <code>{vehiculo}</code>; se llenan solos con los datos del lead.</div>'+
+      '<div class="sq-pls">'+plCard(SQ_PL)+'</div>'+
+      '<details class="sq-more"><summary>Mensajes por etapa</summary><div class="sq-pls">'+plCard(Object.keys(WA_E).map(function(e){return 'wa_e_'+e}))+'</div></details>'+
+      '<details class="sq-more"><summary>Guiones de llamada por etapa</summary><div class="sq-pls">'+plCard(Object.keys(CALL_E).map(function(e){return 'call_'+e}))+'</div></details></div>'+
+    '<div class="card"><h3>Reglas automáticas</h3>'+
+      '<label class="sq-rg"><input type="checkbox" data-rg="noAsistio"'+(R.noAsistio?' checked':'')+'><div><b>No asistió a la cita</b><span>Al marcar «No asistió», el lead pasa a Por reagendar y se crea una tarea de llamada para el día siguiente.</span></div></label>'+
+      '<label class="sq-rg"><input type="checkbox" data-rg="recordatorio"'+(R.recordatorio?' checked':'')+'><div><b>Recordatorio de cita</b><span>Las citas de mañana salen hoy en la cola con el mensaje de recordatorio listo, si nadie las ha contactado.</span></div></label>'+
+      '<label class="sq-rg"><input type="checkbox" data-rg="sinTocar"'+(R.sinTocar?' checked':'')+'><div><b>Leads fríos</b><span>Un lead activo con más de 3 días sin contacto se marca como Frío y sube en la cola. No cambia ningún dato del lead.</span></div></label></div>'+
+    '<div class="card sq-loc"><h3>En este dispositivo</h3>'+(loc.length?'<span>Tienes '+loc.length+(loc.length===1?' mensaje editado':' mensajes editados')+' desde el panel de un lead. En este dispositivo esos mandan sobre los del equipo.</span><button type="button" class="btn s" id="sqLoc">Usar los del equipo</button>':'<span class="dim">Usas los mensajes del equipo.</span>')+
+      '<div class="sp"></div><button type="button" class="btn s" id="sqFab">Volver a la secuencia de fábrica</button></div>'+
+  '</div>';
+}
+function sqMod(){if(!S.seqDirty){S.seqDirty=true;var b=$('sqSave'),u=$('sqUndo');if(b)b.disabled=false;if(u)u.disabled=false;var t=document.querySelector('.sq-top .sp');if(t&&!document.querySelector('.sq-dirty'))t.insertAdjacentHTML('afterend','<span class="sq-dirty">Cambios sin guardar</span>')}}
+function sqPaso(e){var tr=e.target.closest('tr[data-i]');return tr?S.seqEd.secuencias[S.seqI].pasos[+tr.dataset.i]:null}
+document.addEventListener('input',function(e){
+  if(!e.target.closest||!e.target.closest('#seqBody'))return;
+  var t=e.target,x=sqPaso(e);
+  if(t.id==='sqNom'){S.seqEd.secuencias[S.seqI].nombre=t.value;var pl=document.querySelector('#seqBody [data-sq="'+S.seqI+'"]');if(pl)pl.textContent=t.value||'Sin nombre';sqMod();return}
+  if(t.dataset.pl){S.seqEd.plantillas[t.dataset.pl]=t.value;sqMod();return}
+  if(x&&(t.dataset.sf==='t'||t.dataset.sf==='dia')){x[t.dataset.sf]=t.dataset.sf==='dia'?Math.max(0,Math.min(60,+t.value||0)):t.value;sqMod();sqTl()}
+});
+document.addEventListener('change',function(e){
+  if(!e.target.closest||!e.target.closest('#seqBody'))return;
+  var t=e.target,x=sqPaso(e);
+  if(t.dataset.rg){S.seqEd.reglas[t.dataset.rg]=t.checked;sqMod();return}
+  if(t.id==='sqNom'||t.dataset.pl)return;
+  if(!x||!t.dataset.sf||t.dataset.sf==='t'||t.dataset.sf==='dia')return;
+  if(t.type==='checkbox')x[t.dataset.sf]=t.checked;
+  else if(t.dataset.sf==='canal'){x.canal=t.value;if(t.value!=='WhatsApp')delete x.p;if(t.value!=='WhatsApp')delete x.oEmail}
+  else if(t.dataset.sf==='p'){if(t.value)x.p=t.value;else delete x.p}
+  sqMod();renderSeq();
+});
+document.addEventListener('click',function(e){
+  if(!e.target.closest||!e.target.closest('#seqBody'))return;
+  var b=e.target.closest('button');if(!b)return;
+  var E=S.seqEd,q=E.secuencias[S.seqI];
+  if(b.dataset.sq!=null){S.seqI=+b.dataset.sq;renderSeq();return}
+  if(b.dataset.sqnew){E.secuencias.push({id:'s'+Date.now().toString(36),nombre:'Nueva secuencia',pasos:[{dia:0,canal:'Llamada',t:'Llamar'}]});S.seqI=E.secuencias.length-1;sqMod();renderSeq();return}
+  if(b.id==='sqDelSeq'){if(!confirm('¿Eliminar la secuencia «'+q.nombre+'»? Los leads que la tenían vuelven a la de «'+E.secuencias[0].nombre+'».'))return;E.secuencias.splice(S.seqI,1);S.seqI=0;sqMod();renderSeq();return}
+  if(b.id==='sqAdd'){var u=q.pasos[q.pasos.length-1];q.pasos.push({dia:u?u.dia+1:0,canal:'Llamada',t:'Llamar'});sqMod();renderSeq();return}
+  if(b.dataset.sqdel!=null){q.pasos.splice(+b.dataset.sqdel,1);sqMod();renderSeq();return}
+  if(b.dataset.plrst){delete E.plantillas[b.dataset.plrst];sqMod();renderSeq();return}
+  if(b.id==='sqUndo'){S.seqEd=null;S.seqDirty=false;renderSeq();return}
+  if(b.id==='sqLoc'){sqLocales().forEach(function(k){try{localStorage.removeItem(k)}catch(x){}});toast('Ahora usas los mensajes del equipo');renderSeq();return}
+  if(b.id==='sqFab'){if(!confirm('¿Volver a la secuencia, los mensajes y las reglas de fábrica para todo el equipo? Se borran las secuencias que hayas creado.'))return;
+    b.disabled=true;run('setSecuencias',{}).then(function(c){S.seq=c;S.seqEd=null;S.seqDirty=false;S.colaItems=null;toast('Secuencia de fábrica restaurada');renderSeq()}).catch(function(){b.disabled=false});return}
+  if(b.id==='sqSave'){
+    if(!q.pasos.length){toast('La secuencia necesita al menos un paso');return}
+    var out=sqClone(E);Object.keys(out.plantillas).forEach(function(k){if(!String(out.plantillas[k]).trim()||out.plantillas[k]===sqDefTxt(k))delete out.plantillas[k]});
+    b.disabled=true;run('setSecuencias',out).then(function(c){S.seq=c;S.seqEd=null;S.seqDirty=false;S.colaItems=null;toast('Secuencias guardadas para todo el equipo');renderSeq()}).catch(function(){b.disabled=false});
+  }
+});
+// salir con cambios sin guardar
+document.querySelector('nav').addEventListener('click',function(e){
+  var b=e.target.closest('button[data-v]');if(!b||S.view!=='seq'||!S.seqDirty||b.dataset.v==='seq')return;
+  if(!confirm('Tienes cambios sin guardar en Secuencias. ¿Salir sin guardar?')){e.stopImmediatePropagation();e.preventDefault();return}
+  S.seqEd=null;S.seqDirty=false;
+},true);
 /* ---------- agenda de citas: semana por vendedor con estado y acciones rápidas (sale de la memoria, sin lecturas) ---------- */
 S.ag={lunes:'',owner:lsGet('ag_owner')||''};
 function agLunes(k){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
@@ -1034,7 +1142,7 @@ document.addEventListener('click',function(e){
   if(e.target.closest('a'))return;
   if(b){var id=c.dataset.id,v2=b.classList.contains('on')?'':b.dataset.asis;
     c.querySelectorAll('button').forEach(function(x){x.disabled=true});
-    run('updateLead',id,{asistencia:v2}).then(function(l){replaceLead(l);toast(v2?'Cita marcada: '+agEstado(l)[1]:'Estado de la cita borrado');renderAgenda();if(v2==='Reagendar')openLead(id)})
+    run('updateLead',id,{asistencia:v2}).then(function(l){replaceLead(l);toast(v2?(/^NO/.test(v2)&&S.seq&&S.seq.reglas.noAsistio?'No asistió: pasa a Por reagendar con una llamada para mañana':'Cita marcada: '+agEstado(l)[1]):'Estado de la cita borrado');renderAgenda();if(v2==='Reagendar')openLead(id)})
       .catch(function(){c.querySelectorAll('button').forEach(function(x){x.disabled=false})});return}
   openLead(c.dataset.id);
 });
@@ -1048,7 +1156,7 @@ function renderHome(){
     var t=today(),citas=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===t&&l.etapa!=='Perdido'}).sort(function(a,b){return String(a.citaFecha).localeCompare(String(b.citaFecha))});
     var ml=getMeta('llam'),ll=(ctl&&ctl.hoy&&ctl.hoy.llamadas)||0,nom=lsGet('rep_name')||'';
     function kp(ico,n,tx,sub,go,cls){return '<div class="cq-kpi '+(cls||'')+'" data-go="'+go+'" style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+tx+'</span><small class="hm-s">'+sub+'</small></div></div>'}
-    function card(i){return '<div class="hm-c" data-open="'+esc(i.id)+'"><div class="hm-n"><b>'+esc(i.nombre||'(sin nombre)')+'</b><span class="chip">'+(i.tipo==='reactivacion'?'Reactivación':'Nuevo')+'</span></div>'+
+    function card(i){return '<div class="hm-c" data-open="'+esc(i.id)+'"><div class="hm-n"><b>'+esc(i.nombre||'(sin nombre)')+'</b><span class="chip">'+(i.tipo==='reactivacion'?'Reactivación':i.cita?'Cita mañana':'Nuevo')+'</span></div>'+
       '<small>Día '+i.dia+(i.atraso>0?' · atrasado '+i.atraso+(i.atraso===1?' día':' días'):'')+'</small>'+
       '<div class="hm-t">'+(i.grupo==='exito'?'Contacto logrado hoy':esc(String(i.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||i.paso))+'</div></div>'}
     function col(tit,cls,arr){return '<div class="hm-col '+cls+'"><div class="hm-ch"><b>'+tit+'</b><span>'+arr.length+'</span></div>'+
@@ -1079,9 +1187,11 @@ function espera(i){if(i.ultimo||!i.ts)return -1;var d=new Date(i.ts),n=new Date(
 function esperaChip(i){var m=espera(i);if(m<0)return '';return ' <span class="urg '+(m>15?'r':m>=5?'a':'g')+'" title="Entró hoy y aún no se ha contactado">'+svg('clock')+'Entró hace '+durTxt(m)+'</span>'}
 function qrRow(i,gc){
         var sug=i.sugerencia?String(i.sugerencia).replace(/^[^A-Za-zÁ-ú]+/,''):'';
-        var sIc=/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
+        var sIc=i.canal==='Llamada'?'phone':i.canal==='WhatsApp'?'wa':i.canal==='Email'?'mail':/llam/i.test(sug)?'phone':/whats/i.test(sug)?'wa':/mail|correo/i.test(sug)?'mail':'';
+        var pasoTx=sug&&/^(Día \d+|Recordatorio|Tarea)/.test(i.paso||'')?String(i.paso).replace(/^Día \d+: /,''):'';
+        if(pasoTx&&pasoTx.toLowerCase()===sug.toLowerCase())pasoTx='';
         return '<div class="qr '+gc+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
-          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+esperaChip(i)+
+          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+(i.cita?' <span class="chip cm">'+svg('cal')+'Cita mañana</span>':'')+(i.frio?' <span class="chip fr" title="Lleva más de 3 días sin contacto">Frío</span>':'')+esperaChip(i)+
             (i.vencido?'<small class="due">'+svg('flag')+' Seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
           '<div class="cq-c">'+esc(String(i.fecha||'').replace(/\s.*$/,''))+(i.fecha&&/\s/.test(i.fecha)?'<small>'+esc(i.fecha.replace(/^\S+\s/,''))+'</small>':'')+'</div>'+
           '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
@@ -1089,7 +1199,7 @@ function qrRow(i,gc){
           '<div class="cq-t">'+qaCell(i)+'</div>'+
           '<div class="cq-u">'+ultCell(i)+'</div>'+
           '<div class="cq-a"><b>'+i.dia+'</b></div>'+
-          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
+          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(pasoTx?'<small>'+esc(pasoTx)+'</small>':'')+(i.extra?'<small class="cq-x">'+svg('mail')+esc(i.extra)+'</small>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
           '<div class="cq-go">'+svg('chev')+'</div></div>';
 }
 /* ---------- cola personalizada: se arma filtrando los leads que ya están en memoria (sin lecturas) ---------- */
@@ -1155,6 +1265,7 @@ function ccList(){
   return '<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm">'+svg('flag')+'</span>Cola personalizada · '+esc(q.label)+'<em>'+q.ids.length+'</em></h3>'+
     '<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>'+rows+'</div></div>';
 }
+function colaTipoOk(i,tf){return !tf||i.tipo===tf||(tf==='cita'&&!!i.cita)}
 function renderCola(){
   cqRestore();
   $('colaFilters').innerHTML='';renderCC();
@@ -1164,12 +1275,12 @@ function renderCola(){
     var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente+c.cuenta.sinexito,['pendiente','sinexito']],['exito','Con éxito hoy','check','ex',c.cuenta.exito,['exito']],['completo','Sin respuesta hoy','ban','cp',c.cuenta.completo,['completo']],['aldia','Sin tarea hoy','clock','',c.cuenta.aldia,['aldia']]];
     S.colaItems=c.items;S.colaTipos=c.tipos||{};
     var tf=S.colaTipo||'',its0=c.items;
-    $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button><button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Sin tocar ('+c.items.filter(function(i){return !i.ultimo&&(!tf||i.tipo===tf)}).length+')</button></div>';
+    $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button>'+(c.items.some(function(i){return i.cita})?'<button type="button" class="pill'+(tf==='cita'?' on':'')+'" data-ct="cita">Citas de mañana ('+(S.colaTipos.cita||0)+' por recordar)</button>':'')+'<button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Sin tocar ('+c.items.filter(function(i){return !i.ultimo&&colaTipoOk(i,tf)}).length+')</button></div>';
     var h=cqBanner(c)+ccList()+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
     h+='</div><div class="cq-note">'+svg('flag')+'<span>Primero los <b>leads nuevos del mes</b>; los de meses anteriores van como <b>Reactivación</b>. Cada lead muestra solo lo que le toca hoy; lo atrasado sube. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
     G.forEach(function(g){
-      var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&(!tf||i.tipo===tf)&&(!S.colaSin||!i.ultimo)});
+      var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&colaTipoOk(i,tf)&&(!S.colaSin||!i.ultimo)});
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
       if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
       h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
@@ -1214,7 +1325,7 @@ $('colaBody').addEventListener('click',function(e){
 },true);
 $('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0)S.cq.i=k;openLead(q.dataset.id)}});
 // ---------- cola como tareas (estilo HubSpot): se entra y van pasando al finalizar ----------
-function cqPendientes(){return (S.colaItems||[]).filter(function(i){return (i.grupo==='pendiente'||i.grupo==='sinexito')&&(!S.colaTipo||i.tipo===S.colaTipo)}).map(function(i){return i.id})}
+function cqPendientes(){return (S.colaItems||[]).filter(function(i){return (i.grupo==='pendiente'||i.grupo==='sinexito')&&colaTipoOk(i,S.colaTipo)}).map(function(i){return i.id})}
 function cqBanner(c){
   var n=cqPendientes().length;
   if(S.cq){var d=Object.keys(S.cq.done).length;
