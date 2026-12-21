@@ -16,3 +16,8 @@ Por el teléfono del chat (últimos 10 dígitos contra teléfono, teléfono 2 y 
 - Necesita la pestaña del CRM abierta. Lee los leads que el CRM ya tiene cargados (no hace lecturas extra a Firestore).
 - Depende de cómo WhatsApp Web arma su página; si WhatsApp la cambia, puede dejar de detectar el chat.
 - WhatsApp no permite herramientas no oficiales en sus términos. Esta solo lee el chat abierto, pero el riesgo no es cero.
+
+## Novedades 1.1
+- **Crear lead desde el chat** si el contacto no está en el CRM (con el teléfono del chat; si ya existe, lo abre en vez de duplicarlo).
+- **Seguimiento:** crea una tarea (llamada, WhatsApp o email) para mañana, en 3 días o en 1 semana, y muestra las pendientes.
+- **Robustez:** el panel muestra «Lectura OK» o «No pude leer WhatsApp» (si WhatsApp cambia su página) y el botón **Copiar diagnóstico**, que no incluye teléfonos ni nombres.

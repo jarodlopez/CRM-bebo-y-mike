@@ -12,15 +12,8 @@
   }
   function h(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
 
-  function chatActual() {
-    var main = document.querySelector('#main'); if (!main) return null;
-    var tel = '', ids = main.querySelectorAll('[data-id]');
-    for (var i = 0; i < ids.length && !tel; i++) tel = L.telDeDataId(ids[i].getAttribute('data-id'));
-    var t = main.querySelector('header span[title]'), titulo = t ? (t.getAttribute('title') || t.textContent || '').trim() : '';
-    if (!tel) tel = L.telDeTitulo(titulo);
-    if (!tel && !titulo) return null;
-    return { tel: tel, nombre: tel ? '' : titulo, clave: tel || ('n:' + titulo) };
-  }
+  var VERSION = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '?';
+  var inicio = Date.now(), avisoApp = false;
 
   function montar() {
     var p = h('div'); p.id = 'bm-panel';
@@ -28,6 +21,7 @@
     var x = h('button', '', '×'); x.title = 'Cerrar panel'; x.onclick = function () { p.style.display = 'none'; document.documentElement.classList.remove('bm-on'); };
     hd.appendChild(x); p.appendChild(hd);
     el.body = h('div', 'b'); p.appendChild(el.body);
+    el.pie = h('div', 'pie'); p.appendChild(el.pie);
     document.body.appendChild(p); document.documentElement.classList.add('bm-on'); el.panel = p;
   }
   function mensaje(t, err) { if (el.msg) { el.msg.textContent = t || ''; el.msg.className = 'msg' + (err ? ' e' : ''); } }
@@ -67,6 +61,17 @@
     });
     b.appendChild(t);
 
+    b.appendChild(h('label', '', 'Seguimiento'));
+    (lead.tareas || []).forEach(function (t) { b.appendChild(h('div', 's', t.fecha + ' · ' + t.tipo + (t.nota ? ' · ' + t.nota : ''))); });
+    var tr = h('div', 'row'), tsel = h('select'); ['Llamada', 'WhatsApp', 'Email'].forEach(function (x) { tsel.appendChild(h('option', '', x)); });
+    tsel.style.width = 'auto'; tr.appendChild(tsel);
+    [['Mañana', 1], ['En 3 días', 3], ['En 1 semana', 7]].forEach(function (d) {
+      var bt = h('button', 'btn', d[0]);
+      bt.onclick = function () { accion({ op: 'tarea', id: lead.id, tipo: tsel.value, fecha: L.ymdMas(new Date(), d[1]), nota: 'Desde WhatsApp' }, 'Tarea creada: ' + tsel.value + ' ' + d[0].toLowerCase()); };
+      tr.appendChild(bt);
+    });
+    b.appendChild(tr);
+
     b.appendChild(h('label', '', 'Nota'));
     var ta = h('textarea'); ta.placeholder = 'Qué dijo el cliente…'; b.appendChild(ta);
     var nb = h('button', 'btn', 'Guardar nota'); nb.style.marginTop = '6px';
@@ -93,18 +98,44 @@
         return vacio(r.error, extra);
       }
       var d = r.data; cur.op = d.opciones;
-      if (!d.leads.length) return vacio('Este contacto no está en el CRM' + (chat.tel ? ' (+' + chat.tel + ')' : '') + '.');
+      if (!d.leads.length) {
+        var cr = h('button', 'btn r', 'Crear lead con este chat'); cr.style.marginTop = '8px';
+        cr.onclick = function () {
+          cr.disabled = true; cr.textContent = 'Creando…';
+          pedir({ op: 'crear', tel: chat.tel, nombre: chat.nombre || chat.titulo || '' }).then(function (r2) {
+            if (!r2.ok) { cr.disabled = false; cr.textContent = 'Crear lead con este chat'; return vacio(r2.error || 'No se pudo crear', cr); }
+            cur.lead = r2.data.leads[0]; pintar(cur.lead, cur.op); mensaje(r2.data.yaExistia ? 'Ya existía este lead' : 'Lead creado en el CRM');
+          });
+        };
+        return vacio('Este contacto no está en el CRM' + (chat.tel ? ' (+' + chat.tel + ')' : '') + '.', cr);
+      }
       cur.lead = d.leads[0]; pintar(cur.lead, cur.op);
       if (d.leads.length > 1) mensaje('Hay ' + d.leads.length + ' leads con este dato; se muestra el primero', true);
     });
   }
 
+  function diag() { return JSON.stringify(L.diagnostico(document, VERSION), null, 1); }
+  function salud(estado) {
+    var pie = el.pie; pie.textContent = ''; pie.className = 'pie' + (estado === 'mal' ? ' mal' : '');
+    pie.appendChild(h('span', '', estado === 'mal' ? 'No pude leer WhatsApp' : 'Lectura OK'));
+    pie.appendChild(h('span', '', ' · v' + VERSION + ' '));
+    var c = h('button', 'lnk', 'Copiar diagnóstico');
+    c.onclick = function () { navigator.clipboard.writeText(diag()).then(function () { c.textContent = 'Copiado'; }, function () { c.textContent = 'No se pudo copiar'; }); };
+    pie.appendChild(c);
+  }
   function vigilar() {
-    var c = chatActual(), clave = c ? c.clave : null;
-    if (clave === cur.clave) return;
-    cur.clave = clave; cur.lead = null;
-    if (!c) return vacio('Abre un chat para ver su lead.');
-    cargar(c);
+    try {
+      if (!document.querySelector('#app')) {
+        if (!avisoApp && Date.now() - inicio > 20000) { avisoApp = true; salud('mal'); vacio('WhatsApp Web cambió su página y la extensión no la reconoce. Copia el diagnóstico y pásaselo a quien mantiene el CRM.'); }
+        return;
+      }
+      var c = L.leerChat(document), clave = c.estado === 'ok' ? c.clave : c.estado;
+      if (clave === cur.clave) return;
+      cur.clave = clave; cur.lead = null;
+      if (c.estado === 'sin-chat') { salud('ok'); return vacio('Abre un chat para ver su lead.'); }
+      if (c.estado === 'ilegible') { salud('mal'); return vacio('No pude leer este chat. Puede que WhatsApp haya cambiado su página; copia el diagnóstico abajo.'); }
+      salud('ok'); c.titulo = c.nombre; cargar(c);
+    } catch (e) { salud('mal'); vacio('Error leyendo WhatsApp: ' + (e && e.message)); }
   }
 
   chrome.storage.local.get('etiquetas').then(function (c) { if (c.etiquetas && c.etiquetas.length) etiquetasRapidas = c.etiquetas; });

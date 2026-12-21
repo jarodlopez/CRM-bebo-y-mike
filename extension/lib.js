@@ -13,6 +13,40 @@
       var d = s.replace(/\D/g, '');
       return d.length >= 7 && d.length <= 15 ? d : '';
     },
+    /** Lee el chat abierto. Devuelve { estado:'sin-chat' } | { estado:'ilegible' } | { estado:'ok', tel, nombre, clave }. */
+    leerChat: function (doc) {
+      var main = doc.querySelector('#main');
+      if (!main) return { estado: 'sin-chat' };
+      var tel = '', ids = main.querySelectorAll('[data-id]');
+      for (var i = 0; i < ids.length && !tel; i++) tel = L.telDeDataId(ids[i].getAttribute('data-id'));
+      var titulo = L.tituloChat(main);
+      if (!tel) tel = L.telDeTitulo(titulo);
+      if (!tel && !titulo) return { estado: 'ilegible' };
+      return { estado: 'ok', tel: tel, nombre: tel ? '' : titulo, clave: tel || ('n:' + titulo) };
+    },
+    tituloChat: function (main) {
+      var sel = ['header span[title]', 'header [data-testid="conversation-info-header-chat-title"]', 'header [title]', 'header span[dir="auto"]'];
+      for (var i = 0; i < sel.length; i++) {
+        var n = main.querySelector(sel[i]);
+        var t = n && ((n.getAttribute('title') || n.textContent || '').trim());
+        if (t) return t;
+      }
+      return '';
+    },
+    /** Estado de la lectura para el diagnóstico. Sin datos personales: los números se enmascaran. */
+    diagnostico: function (doc, version) {
+      var main = doc.querySelector('#main'), ids = main ? main.querySelectorAll('[data-id]') : [], muestra = {};
+      for (var i = 0; i < ids.length && i < 40; i++) {
+        var f = String(ids[i].getAttribute('data-id')).replace(/\d/g, 'N').replace(/[A-F]{2,}/g, 'X').replace(/[0-9A-F]{8,}/g, 'X');
+        muestra[f.substring(0, 40)] = (muestra[f.substring(0, 40)] || 0) + 1;
+      }
+      return { extension: version, app: !!doc.querySelector('#app'), main: !!main, header: !!(main && main.querySelector('header')),
+        titulo: !!(main && L.tituloChat(main)), mensajesConId: ids.length, formatosDeId: muestra };
+    },
+    ymdMas: function (d, dias) {
+      var x = new Date(d.getTime()); x.setDate(x.getDate() + dias);
+      return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+    },
     etiquetasLista: function (s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); },
     conEtiqueta: function (s, t) { var a = L.etiquetasLista(s); if (a.indexOf(t) === -1) a.push(t); return a.join(', '); },
     sinEtiqueta: function (s, t) { return L.etiquetasLista(s).filter(function (x) { return x !== t; }).join(', '); },

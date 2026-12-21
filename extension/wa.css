@@ -19,3 +19,6 @@ html.bm-on #app{width:calc(100% - 290px)!important}
 #bm-panel .msg{margin-top:10px;font-size:12px;min-height:16px;color:#1e7d4f}
 #bm-panel .msg.e{color:#a6192e}
 #bm-panel .vacio{color:#7c98b6;padding:20px 4px;text-align:center}
+#bm-panel .pie{border-top:1px solid #dfe3eb;padding:6px 12px;font-size:11px;color:#7c98b6}
+#bm-panel .pie.mal{color:#a6192e;background:#fff4f4}
+#bm-panel .lnk{background:none;border:0;color:#2f7be5;cursor:pointer;font:inherit;padding:0;text-decoration:underline}
