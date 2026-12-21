@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   var TAG = 'bmExt';
+  function nrm(s) { return String(s || '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/^~\s*/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
   function d10(p) { var d = String(p || '').replace(/[^\d]/g, ''); return d.length > 10 ? d.slice(-10) : d; }
   function leads() { return (window.S && window.S.leads) || []; }
   function resumen(l) {
@@ -27,12 +28,33 @@
   var OPS = {
     ping: function () { return { listo: !!(window.api && leads().length), n: leads().length }; },
     buscar: function (m) {
-      var t = d10(m.tel), nom = String(m.nombre || '').trim().toLowerCase(), r = [];
+      var t = d10(m.tel), nom = nrm(m.nombre), r = [], posibles = [];
+      if (m.id && byId(m.id)) r.push(byId(m.id)); // chat vinculado a mano
+      if (!r.length && t.length >= 7) leads().forEach(function (l) { if ([l.telefono, l.telefono2, l.whatsapp].some(function (x) { return d10(x) === t; })) r.push(l); });
+      if (!r.length && nom.length >= 3) leads().forEach(function (l) { if (nrm(l.nombre) === nom) r.push(l); });
+      if (!r.length && nom.length >= 3) { // parecidos: todas las palabras del nombre del chat están en el del lead
+        var pal = nom.split(' ').filter(function (w) { return w.length >= 3; });
+        if (pal.length) leads().forEach(function (l) { var n = nrm(l.nombre); if (posibles.length < 5 && pal.every(function (w) { return n.indexOf(w) !== -1; })) posibles.push(resumen(l)); });
+      }
+      return { leads: r.slice(0, 3).map(resumen), posibles: posibles, opciones: opciones() };
+    },
+    // búsqueda libre desde el panel: nombre, teléfono o correo
+    texto: function (m) {
+      var q = nrm(m.q), dq = String(m.q || '').replace(/\D/g, ''), r = [];
+      if (q.length < 2) return { leads: [] };
       leads().forEach(function (l) {
-        if (t.length >= 7 && [l.telefono, l.telefono2, l.whatsapp].some(function (x) { return d10(x) === t; })) r.push(l);
+        if (r.length >= 8) return;
+        var okN = nrm(l.nombre).indexOf(q) !== -1 || nrm(l.correo).indexOf(q) !== -1;
+        var okT = dq.length >= 4 && [l.telefono, l.telefono2, l.whatsapp].some(function (x) { return String(x || '').replace(/\D/g, '').indexOf(dq) !== -1; });
+        if (okN || okT) r.push(resumen(l));
       });
-      if (!r.length && nom.length >= 3) leads().forEach(function (l) { if (String(l.nombre || '').trim().toLowerCase() === nom) r.push(l); });
-      return { leads: r.slice(0, 3).map(resumen), opciones: opciones() };
+      return { leads: r };
+    },
+    // vincular el chat a un lead: si el chat tiene número y el lead no lo tiene, se guarda como su WhatsApp
+    vincular: function (m) {
+      var l = byId(m.id), t = String(m.tel || '').replace(/\D/g, '');
+      if (!t || [l.telefono, l.telefono2, l.whatsapp].some(function (x) { return d10(x) === d10(t); })) return resumen(l);
+      return window.api.updateLead(m.id, { whatsapp: '+' + t }).then(aplicar);
     },
     intento: function (m) { return window.api.registrarIntento(m.id, 'WhatsApp', m.resultado).then(aplicar); },
     etapa: function (m) { return window.api.updateLead(m.id, { etapa: m.etapa }).then(aplicar); },

@@ -31,3 +31,8 @@ Por el teléfono del chat (últimos 10 dígitos contra teléfono, teléfono 2 y 
 - **Pipeline** dentro de WhatsApp: arrastra la tarjeta para cambiar el estatus.
 - Abrir un chat desde el panel usa la búsqueda de WhatsApp: escribe el número en el buscador, nunca en el chat.
 - **Liviana:** un solo índice de leads en memoria (se renueva cada 3 min), la lista se revisa como mucho 2 veces por segundo y solo las filas visibles, y nada corre con la pestaña en segundo plano. **Modo ligero** en Opciones apaga la barra y las insignias.
+
+## 1.2.1
+- Reconoce los números como los escribe WhatsApp (con caracteres invisibles y guiones especiales).
+- Nombres sin importar tildes ni espacios raros.
+- Si no encuentra el lead: sugiere parecidos, deja **buscar en el CRM** y **vincular** con «Es este». Si el chat tiene número, queda guardado como WhatsApp del lead; si no (contactos sin número visible), el vínculo se recuerda en este equipo.

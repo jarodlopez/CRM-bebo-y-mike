@@ -17,6 +17,8 @@ ok(L.telDeDataId('true_120363000000@g.us_AAA') === '', 'los grupos no tienen tel
 ok(L.telDeDataId('false_1234567890123@lid_AAA') === '', 'los chats @lid no inventan teléfono');
 ok(L.telDeTitulo('+1 787-555-0199') === '17875550199', 'teléfono desde el título');
 ok(L.telDeTitulo('Prueba Meta') === '', 'un nombre no es teléfono');
+ok(L.telDeTitulo('\u202A+1 (787) 555\u20110199\u202C') === '17875550199', 'teléfono con los caracteres invisibles y guiones de WhatsApp');
+ok(L.norm('~\u00a0José  Pérez') === 'jose perez', 'nombre sin tildes, espacios raros ni la ~ de WhatsApp');
 ok(L.conEtiqueta('ad_id.1', 'Pidió precio') === 'ad_id.1, Pidió precio' && L.conEtiqueta('a, b', 'b') === 'a, b', 'añadir etiqueta sin repetir');
 ok(L.sinEtiqueta('a, b, c', 'b') === 'a, c', 'quitar etiqueta');
 
@@ -57,6 +59,7 @@ const MAN2 = (() => { const d = new Date(); d.setDate(d.getDate() + 2); return d
 const CRM = `<!DOCTYPE html><meta charset=utf-8><title>CRM</title><script>
 const MAN=(()=>{const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 window.S={leads:[{id:'L1',nombre:'Prueba Meta',telefono:'+1 787-555-0199',etapa:'Nuevo',etiquetas:'ad_id.1',vehiculo:'Outlander',intentos:0,ultimoContacto:'',ultResultado:'',historial:'[21/12/2026] Mike: Lead creado'},
+ {id:'L4',nombre:'Carmen Rivera Prueba',telefono:'+17875550144',etapa:'Contactado',etiquetas:'',intentos:1,ultimoContacto:'',ultResultado:''},
  {id:'L3',nombre:'Luis Ejemplo',telefono:'+17875550123',etapa:'Por agendar',etiquetas:'',intentos:2,citaFecha:MAN+'T11:00',ultimoContacto:'',ultResultado:''}],stages:['Nuevo','Intentando contacto','Contactado','Por agendar'],resultados:{WhatsApp:['Respondió','Sin respuesta']},resAgendar:'Pidió agendar'};
 function cp(o){return JSON.parse(JSON.stringify(o))}
 window.api={
@@ -67,7 +70,7 @@ window.api={
 api.createLead=async(d)=>{window.__c.push(['crear',d]);return {id:'L2',nombre:d.nombre,telefono:d.telefono,whatsapp:d.whatsapp,etapa:'Nuevo',etiquetas:'',intentos:0,fecha:''}};
 api.addTarea=async(id,t)=>{window.__c.push(['tarea',id,t]);const l=S.leads.find(x=>x.id===id);l.tareas=(l.tareas||[]).concat([{tipo:t.tipo,fecha:t.fecha,nota:t.nota,hecha:false}]);return cp(l)};</script><script src="/puente.js"></script>`;
 const WA = `<!DOCTYPE html><meta charset=utf-8><title>WA</title><div id=app><div id=side><div contenteditable=true id=sb></div><div class=col><div id=pane-side>
-<div role=listitem><span title="+1 787-555-0199">a</span></div><div role=listitem><span title="Luis Ejemplo">b</span></div><div role=listitem><span title="Desconocido">c</span></div></div></div></div>
+<div role=listitem><span title="\u202A+1 787\u2011555\u20110199\u202C">a</span></div><div role=listitem><span title="Luis Ejemplo">b</span></div><div role=listitem><span title="Desconocido">c</span></div></div></div></div>
 <div id=main><header><span title="Prueba Meta">Prueba Meta</span></header><div data-id="false_17875550199@c.us_3EB0AA">hola</div></div></div>
 <script>document.addEventListener('click',e=>{const r=e.target.closest('[role=listitem]');if(!r)return;const t=r.querySelector('span[title]').title;
 document.querySelector('#main').innerHTML='<header><span title="'+t+'">x</span></header>'+(t==='Luis Ejemplo'?'<div data-id="false_17875550123@c.us_Z"></div>':'')})</script>`;
@@ -151,13 +154,37 @@ try {
   ok(c.find((x) => x[0] === 'nota' && /Outlander/.test(x[2])), 'el CRM recibió la nota');
   // contacto que no está en el CRM
   await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<header><span title="Otro">x</span></header><div data-id="false_17870000000@c.us_X"></div>'; });
-  await wa.waitForSelector('#bm-panel .vacio:text("no está en el CRM")');
+  await wa.waitForSelector('#bm-panel .vacio:text("No encontré este chat")');
   ok(true, 'avisa cuando el contacto no está en el CRM');
+  await wa.fill('#bm-panel input[placeholder^="Nombre"]', 'Luis');
+  await wa.waitForSelector('#bm-panel .q:has-text("Luis Ejemplo") .btn');
+  ok(true, 'buscar el lead a mano desde el panel');
+  // chat sin número (@lid) con un nombre parecido: sugiere y se vincula en este equipo
+  await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<header><span title="Carmen Rivera">x</span></header><div data-id="false_9988776655443@lid_A"></div>'; });
+  await wa.waitForSelector('#bm-panel .q:has-text("Carmen Rivera Prueba") .btn');
+  await wa.click('#bm-panel .q:has-text("Carmen Rivera Prueba") .btn');
+  await wa.waitForSelector('#bm-panel .msg:text("Vinculado en este equipo")');
+  ok((await wa.textContent('#bm-panel h3')) === 'Carmen Rivera Prueba', 'vincular un chat sin número a su lead');
+  await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<header><span title="Otra">x</span></header>'; });
+  await wa.waitForSelector('#bm-panel .vacio:text("No encontré este chat")');
+  await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<header><span title="Carmen Rivera">x</span></header>'; });
+  await wa.waitForFunction(() => document.querySelector('#bm-panel h3') && document.querySelector('#bm-panel h3').textContent === 'Carmen Rivera Prueba');
+  ok(true, 'el vínculo se recuerda al volver a ese chat');
+  // chat con número que no está en el CRM: vincular guarda el número como WhatsApp del lead
+  await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<header><span title="Otro">x</span></header><div data-id="false_17870000000@c.us_X"></div>'; });
+  await wa.waitForSelector('#bm-panel .vacio:text("No encontré este chat")');
   await wa.click('#bm-panel .btn:text("Crear lead con este chat")');
   await wa.waitForSelector('#bm-panel .msg:text("Lead creado")');
   const cr = (await crm.evaluate(() => window.__c)).find((x) => x[0] === 'crear')[1];
   ok(cr.telefono === '+17870000000' && cr.canal === 'WhatsApp', 'crear lead desde el chat con el teléfono del chat');
-  ok(await crm.evaluate(() => S.leads.length === 3), 'el lead nuevo queda en la lista del CRM');
+  ok(await crm.evaluate(() => S.leads.length === 4), 'el lead nuevo queda en la lista del CRM');
+  // vincular un chat con número a un lead existente: el número queda como su WhatsApp
+  await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<header><span title="Alguien">x</span></header><div data-id="false_17879990000@c.us_Q"></div>'; });
+  await wa.waitForSelector('#bm-panel .vacio:text("No encontré este chat")');
+  await wa.fill('#bm-panel input[placeholder^="Nombre"]', 'Luis');
+  await wa.click('#bm-panel .q:has-text("Luis Ejemplo") .btn');
+  await wa.waitForSelector('#bm-panel .msg:text("número quedó como WhatsApp")');
+  ok((await crm.evaluate(() => window.__c)).some((x) => x[0] === 'upd' && x[1] === 'L3' && x[2].whatsapp === '+17879990000'), 'vincular por número guarda el WhatsApp del lead en el CRM');
   // página irreconocible
   await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<div>raro</div>'; });
   await wa.waitForSelector('#bm-panel .pie.mal');

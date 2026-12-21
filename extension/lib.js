@@ -7,8 +7,13 @@
       return m ? m[1] : '';
     },
     /** Si el título del chat es un número («+1 787-555-0199») devuelve sus dígitos. */
+    /** Quita los caracteres invisibles que WhatsApp pone alrededor de números y nombres. */
+    limpio: function (t) {
+      return String(t || '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/[\u00a0\u2007\u202f]/g, ' ')
+        .replace(/[\u2010-\u2015\u2212]/g, '-').trim();
+    },
     telDeTitulo: function (t) {
-      var s = String(t || '').trim();
+      var s = L.limpio(t);
       if (!/^\+?[\d\s().-]{7,}$/.test(s)) return '';
       var d = s.replace(/\D/g, '');
       return d.length >= 7 && d.length <= 15 ? d : '';
@@ -22,13 +27,13 @@
       var titulo = L.tituloChat(main);
       if (!tel) tel = L.telDeTitulo(titulo);
       if (!tel && !titulo) return { estado: 'ilegible' };
-      return { estado: 'ok', tel: tel, nombre: tel ? '' : titulo, clave: tel || ('n:' + titulo) };
+      return { estado: 'ok', tel: tel, nombre: titulo, clave: tel || ('n:' + titulo) };
     },
     tituloChat: function (main) {
       var sel = ['header span[title]', 'header [data-testid="conversation-info-header-chat-title"]', 'header [title]', 'header span[dir="auto"]'];
       for (var i = 0; i < sel.length; i++) {
         var n = main.querySelector(sel[i]);
-        var t = n && ((n.getAttribute('title') || n.textContent || '').trim());
+        var t = n && L.limpio(n.getAttribute('title') || n.textContent || '');
         if (t) return t;
       }
       return '';
@@ -41,27 +46,34 @@
         muestra[f.substring(0, 40)] = (muestra[f.substring(0, 40)] || 0) + 1;
       }
       return { extension: version, app: !!doc.querySelector('#app'), main: !!main, header: !!(main && main.querySelector('header')),
-        titulo: !!(main && L.tituloChat(main)), mensajesConId: ids.length, formatosDeId: muestra };
+        titulo: !!(main && L.tituloChat(main)), formaTitulo: main ? L.forma((main.querySelector('header span[title]') || {}).getAttribute ? main.querySelector('header span[title]').getAttribute('title') : '') : '',
+        tituloEsNumero: !!(main && L.telDeTitulo(L.tituloChat(main))), mensajesConId: ids.length, formatosDeId: muestra };
+    },
+    /** Forma de un texto sin datos: dígitos → N, letras → a, invisibles → su código. */
+    forma: function (t) {
+      return String(t || '').replace(/\d/g, 'N').replace(/[a-záéíóúñü]/gi, 'a').replace(/a+/g, 'a').replace(/[^\x20-\x7e]/g, function (c) { return '<' + c.charCodeAt(0).toString(16) + '>'; }).substring(0, 60);
     },
     ymdMas: function (d, dias) {
       var x = new Date(d.getTime()); x.setDate(x.getDate() + dias);
       return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
     },
-    norm: function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); },
+    norm: function (s) { return L.limpio(s).replace(/^~\s*/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); },
     /** Mapa teléfono (10 dígitos) → lead y nombre normalizado → lead (solo si el nombre es único). */
     indexar: function (leads) {
-      var tel = {}, nom = {}, dup = {};
+      var tel = {}, nom = {}, dup = {}, id = {};
       (leads || []).forEach(function (l) {
+        id[l.id] = l;
         (l.t || []).forEach(function (x) { tel[x] = l; });
         var k = L.norm(l.n); if (!k) return;
         if (nom[k]) dup[k] = 1; else nom[k] = l;
       });
       Object.keys(dup).forEach(function (k) { delete nom[k]; });
-      return { tel: tel, nom: nom };
+      return { tel: tel, nom: nom, id: id };
     },
     /** Lead de una fila de la lista de chats: por número si el título es un número, si no por nombre único. */
-    leadDeTitulo: function (ix, titulo) {
-      var t = L.telDeTitulo(titulo);
+    leadDeTitulo: function (ix, titulo, vinc) {
+      var t = L.telDeTitulo(titulo), v = vinc && vinc[t ? 't:' + t.slice(-10) : 'n:' + L.norm(titulo)];
+      if (v && ix.id && ix.id[v]) return ix.id[v];
       if (t) return ix.tel[t.slice(-10)] || null;
       return ix.nom[L.norm(titulo)] || null;
     },

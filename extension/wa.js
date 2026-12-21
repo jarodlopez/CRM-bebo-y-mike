@@ -7,6 +7,9 @@
   var L = BMLib, VERSION = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '?';
   var el = {}, cur = { clave: null, lead: null, op: null, chat: null }, etiquetasRapidas = L.ETIQUETAS, ligero = false;
   var idx = { list: [], ix: { tel: {}, nom: {} }, t: 0, error: '' }, cargandoIdx = false, memo = {}, cola = null, colaT = 0;
+  var vinc = {}; // chats vinculados a mano: 't:<10 dígitos>' o 'n:<nombre>' → id del lead (solo en este equipo)
+  function claveVinc(chat) { return chat.tel ? 't:' + chat.tel.slice(-10) : 'n:' + L.norm(chat.nombre); }
+  function nombreChat(chat) { return chat.nombre && !L.telDeTitulo(chat.nombre) ? chat.nombre : ''; }
   var tab = 'lead', filtro = '', abierto = true, inicio = Date.now(), avisoApp = false;
   var ROWS = '[role="listitem"]', ROWS2 = '[role="row"]';
 
@@ -164,13 +167,13 @@
     });
   }
   function cargar(chat) {
-    var m = memo[chat.clave], rapido = chat.tel ? idx.ix.tel[chat.tel.slice(-10)] : idx.ix.nom[L.norm(chat.nombre)];
+    var vid = vinc[claveVinc(chat)], m = memo[chat.clave], rapido = (vid && idx.ix.id && idx.ix.id[vid]) || (chat.tel ? idx.ix.tel[chat.tel.slice(-10)] : idx.ix.nom[L.norm(chat.nombre)]);
     if (m && Date.now() - m.t < 45000 && m.r.ok && m.r.data.leads.length) { cur.op = m.r.data.opciones; cur.lead = m.r.data.leads[0]; pintarHeader(); return render(); }
     if (tab === 'lead') {
       if (rapido) { el.body.textContent = ''; el.body.appendChild(h('h3', '', rapido.n)); el.body.appendChild(chip(rapido.e)); el.body.appendChild(h('div', 's', 'Cargando detalles…')); }
       else vacio('Buscando en el CRM…');
     }
-    pedir({ op: 'buscar', tel: chat.tel, nombre: chat.nombre }).then(function (r) {
+    pedir({ op: 'buscar', tel: chat.tel, nombre: nombreChat(chat), id: vid || '' }).then(function (r) {
       if (chat.clave !== cur.clave) return;
       memo[chat.clave] = { t: Date.now(), r: r };
       if (!r.ok) {
@@ -179,22 +182,56 @@
         return tab === 'lead' && vacio(r.error, extra);
       }
       var d = r.data; cur.op = d.opciones;
-      if (!d.leads.length) { pintarHeader(); return tab === 'lead' && sinLead(chat); }
+      if (!d.leads.length) { pintarHeader(); return tab === 'lead' && sinLead(chat, d.posibles || []); }
       cur.lead = d.leads[0]; pintarHeader(); if (tab === 'lead') pintar(cur.lead, cur.op);
       if (d.leads.length > 1) mensaje('Hay ' + d.leads.length + ' leads con este dato; se muestra el primero', true);
     });
   }
-  function sinLead(chat) {
-    var cr = h('button', 'btn r', 'Crear lead con este chat'); cr.style.marginTop = '8px';
+  function sinLead(chat, posibles) {
+    var b = el.body; b.textContent = '';
+    b.appendChild(h('div', 'vacio', 'No encontré este chat en el CRM' + (chat.tel ? ' (+' + chat.tel + ')' : '') + '.'));
+    function filaVinc(l) {
+      var q = h('div', 'q'), tx = h('div', 'qt'); tx.appendChild(h('b', '', l.nombre || 'Sin nombre')); tx.appendChild(h('span', 's', [l.telefono, l.etapa].filter(Boolean).join(' · ')));
+      var v = h('button', 'btn', 'Es este'); q.appendChild(tx); q.appendChild(v);
+      v.onclick = function (e) { e.stopPropagation(); vincular(chat, l); };
+      return q;
+    }
+    if (posibles.length) { b.appendChild(h('label', '', '¿Es alguno de estos?')); posibles.forEach(function (l) { b.appendChild(filaVinc(l)); }); }
+    b.appendChild(h('label', '', 'Buscar el lead en el CRM'));
+    var qi = h('input'); qi.placeholder = 'Nombre, teléfono o correo'; b.appendChild(qi);
+    var res = h('div'); b.appendChild(res);
+    var tmr = null;
+    qi.oninput = function () {
+      clearTimeout(tmr);
+      tmr = setTimeout(function () {
+        pedir({ op: 'texto', q: qi.value }).then(function (r) {
+          res.textContent = '';
+          if (!r.ok) return res.appendChild(h('div', 's', r.error || 'No se pudo buscar'));
+          if (!r.data.leads.length && qi.value.trim().length >= 2) res.appendChild(h('div', 's', 'Sin resultados'));
+          r.data.leads.forEach(function (l) { res.appendChild(filaVinc(l)); });
+        });
+      }, 300);
+    };
+    var cr = h('button', 'btn r', 'Crear lead con este chat'); cr.style.marginTop = '12px';
     cr.onclick = function () {
       cr.disabled = true; cr.textContent = 'Creando…';
-      pedir({ op: 'crear', tel: chat.tel, nombre: chat.nombre || chat.titulo || '' }).then(function (r2) {
-        if (!r2.ok) { cr.disabled = false; cr.textContent = 'Crear lead con este chat'; return vacio(r2.error || 'No se pudo crear', cr); }
+      pedir({ op: 'crear', tel: chat.tel, nombre: nombreChat(chat) }).then(function (r2) {
+        if (!r2.ok) { cr.disabled = false; cr.textContent = 'Crear lead con este chat'; return mensaje(r2.error || 'No se pudo crear', true); }
         memo = {}; cur.op = r2.data.opciones; cur.lead = r2.data.leads[0]; actualizarIdx(cur.lead); pintar(cur.lead, cur.op);
         mensaje(r2.data.yaExistia ? 'Ya existía este lead' : 'Lead creado en el CRM');
       });
     };
-    vacio('Este contacto no está en el CRM' + (chat.tel ? ' (+' + chat.tel + ')' : '') + '.', cr);
+    b.appendChild(h('div', 's', 'Si no lo encuentras:')); b.appendChild(cr);
+    el.msg = h('div', 'msg'); b.appendChild(el.msg);
+  }
+  function vincular(chat, l) {
+    vinc[claveVinc(chat)] = l.id;
+    chrome.storage.local.set({ vinculos: vinc });
+    pedir({ op: 'vincular', id: l.id, tel: chat.tel || '' }).then(function (r) {
+      if (!r.ok) return mensaje(r.error || 'No se pudo vincular', true);
+      memo = {}; cur.lead = r.data; actualizarIdx(r.data); pintar(r.data, cur.op); pintarHeader();
+      mensaje(chat.tel ? 'Vinculado: el número quedó como WhatsApp del lead' : 'Vinculado en este equipo');
+    });
   }
 
   // ---------- pestañas Cola, Agenda y Filtro ----------
@@ -261,7 +298,7 @@
       n++;
       var pane = document.querySelector('#pane-side'), rs = pane ? filas(pane) : [];
       for (var i = 0; i < rs.length; i++) {
-        var sp = rs[i].querySelector('span[title]'), ti = sp ? sp.getAttribute('title') : '', l = L.leadDeTitulo(idx.ix, ti), tt = L.telDeTitulo(ti);
+        var sp = rs[i].querySelector('span[title]'), ti = sp ? sp.getAttribute('title') : '', l = L.leadDeTitulo(idx.ix, ti, vinc), tt = L.telDeTitulo(ti);
         if ((tt && tt.slice(-10) === d.slice(-10)) || (l && l.id === id)) { clic(rs[i]); clearInterval(t); return; }
       }
       if (n > 12) { clearInterval(t); aviso('Busqué el número en WhatsApp. Si no aparece, aún no hay chat con ese lead.'); }
@@ -320,7 +357,7 @@
       var ti = sp.getAttribute('title') || '', key = ti + '|' + sello;
       if (!force && row.dataset.bmk === key) continue;
       row.dataset.bmk = key;
-      var l = L.leadDeTitulo(idx.ix, ti), b = row.querySelector('.bm-b');
+      var l = L.leadDeTitulo(idx.ix, ti, vinc), b = row.querySelector('.bm-b');
       if (l) {
         if (!b) { b = h('span', 'bm-b'); sp.parentNode.insertBefore(b, sp.nextSibling); }
         var c = L.COLORES[l.e] || ['#eef1f5', '#516f90']; b.textContent = L.CORTO[l.e] || l.e || 'CRM'; b.style.background = c[0]; b.style.color = c[1];
@@ -437,7 +474,8 @@
     } catch (e) { salud('mal'); vacio('Error leyendo WhatsApp: ' + (e && e.message)); }
   }
 
-  chrome.storage.local.get(['etiquetas', 'ligero']).then(function (c) {
+  chrome.storage.local.get(['etiquetas', 'ligero', 'vinculos']).then(function (c) {
+    vinc = c.vinculos || {};
     if (c.etiquetas && c.etiquetas.length) etiquetasRapidas = c.etiquetas;
     ligero = !!c.ligero;
     if (ligero && el.bar) el.bar.remove();
