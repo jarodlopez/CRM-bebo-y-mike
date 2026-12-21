@@ -446,8 +446,8 @@ function renderPipe(){
   var t=today();
   $('kanban').innerHTML=S.stages.filter(function(s){return s!==REACT}).map(function(s){
     var arr=by[s].sort(function(a,b){return b._t-a._t}),show=arr.slice(0,40);
-    return '<div class="col" data-stage="'+esc(s)+'"><h4><span><input type="checkbox" class="kcol" title="Seleccionar toda la columna"'+(arr.length&&arr.every(function(x){return S.sel[x.id]})?' checked':'')+'> '+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
-      show.map(function(l){return '<div class="k'+(S.sel[l.id]?' sel':'')+'" draggable="true" data-id="'+l.id+'"><input type="checkbox" class="kcb"'+(S.sel[l.id]?' checked':'')+'><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+
+    return '<div class="col c'+(ST_N[s]!=null?ST_N[s]:0)+'" data-stage="'+esc(s)+'"><h4><span><input type="checkbox" class="kcol" title="Seleccionar toda la columna"'+(arr.length&&arr.every(function(x){return S.sel[x.id]})?' checked':'')+'> '+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
+      show.map(function(l){return '<div class="k c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+(S.sel[l.id]?' sel':'')+'" draggable="true" data-id="'+l.id+'"><input type="checkbox" class="kcb"'+(S.sel[l.id]?' checked':'')+'><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+
         (l.proximo?'<div class="'+(l.proximo<=t?'due':'user')+'">Seguimiento: '+esc(l.proximo)+'</div>':'')+'</div>'}).join('')+
       (arr.length>40?'<div class="user" style="text-align:center">+'+(arr.length-40)+' más (usa filtros o la vista Tabla)</div>':'')+'</div>';
   }).join('');
@@ -479,7 +479,7 @@ function renderList(){
   var pages=Math.max(1,Math.ceil(rows.length/S.perPage));if(S.page>=pages)S.page=pages-1;
   var slice=rows.slice(S.page*S.perPage,(S.page+1)*S.perPage),t=today();
   $('tbl').innerHTML='<thead><tr><th><input type="checkbox" id="selAll"></th>'+COLS.map(function(c){return '<th data-sort="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.d>0?' ▲':' ▼'):'')+'</th>'}).join('')+'</tr></thead><tbody>'+
-   slice.map(function(l){return '<tr class="row" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
+   slice.map(function(l){return '<tr class="row c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+'" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
   $('pager').innerHTML='<span>'+rows.length+' leads</span><button class="btn s" id="pp"'+(S.page===0?' disabled':'')+'>←</button><span>Pág. '+(S.page+1)+' / '+pages+'</span><button class="btn s" id="pn"'+(S.page>=pages-1?' disabled':'')+'>→</button>';
   updBulk();
 }

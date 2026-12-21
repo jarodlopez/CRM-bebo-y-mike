@@ -704,3 +704,20 @@ table.sq-t .sq-d{width:64px;min-width:0}
 /* estatus de contacto: Intentando contacto (ámbar suave) y Contactado (verde azulado) */
 .chip.st8,.drawer .chip.st8{background:#fff4d6;color:#8a5a00}
 .chip.st9,.drawer .chip.st9{background:#dff5ec;color:#1e7d4f}
+/* tarjetas y columnas con el color de su estatus (mismos colores que las etiquetas) */
+.col.c0,.k.c0,tr.row.c0{--sc:#516f90;--st:#f2f5f9}
+.col.c8,.k.c8,tr.row.c8{--sc:#e0a100;--st:#fff8e3}
+.col.c9,.k.c9,tr.row.c9{--sc:#1e9d6b;--st:#e9f8f1}
+.col.c1,.k.c1,tr.row.c1{--sc:#2f7be5;--st:#eaf2ff}
+.col.c2,.k.c2,tr.row.c2{--sc:#e08a00;--st:#fff1db}
+.col.c3,.k.c3,tr.row.c3{--sc:#7a56e0;--st:#f0ebff}
+.col.c4,.k.c4,tr.row.c4{--sc:#1596a8;--st:#e2f7fa}
+.col.c5,.k.c5,tr.row.c5{--sc:#5e9c12;--st:#eef8dc}
+.col.c6,.k.c6,tr.row.c6{--sc:#d23b36;--st:#fdeceb}
+.col.c7,.k.c7,tr.row.c7{--sc:#c98a00;--st:#fdf3dc}
+.col[class*=" c"]{background:var(--st);border-color:var(--sc);border-top:4px solid var(--sc)}
+.col[class*=" c"] h4{color:var(--sc)}.col[class*=" c"] h4 span:last-child{background:var(--sc);color:#fff;border-radius:999px;padding:0 9px;font-size:12px;line-height:20px}
+.k[class*=" c"]{background:#fff;border-left:5px solid var(--sc);box-shadow:0 1px 2px rgba(45,62,80,.08)}
+.k[class*=" c"]:hover{border-color:var(--sc)}
+.k.sel[class*=" c"]{box-shadow:0 0 0 2px var(--sc)}
+@media (max-width:760px){tr.row[class*=" c"]{border-left:5px solid var(--sc)!important;background:linear-gradient(90deg,var(--st),#fff 55%)!important}}
