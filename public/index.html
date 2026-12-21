@@ -186,7 +186,8 @@ function parseDate(s){ // "12/09/2026 1:14am" (mm/dd/yyyy)
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function adId(l){var m=/ad_id\.(\d+)/.exec(l.etiquetas||'');return m?m[1]:''}
 function owner(l){return (!l.propietario||l.propietario==='Unassigned')?'Sin asignar':l.propietario}
-function stageCls(s){return 'st'+Math.max(0,S.stages.indexOf(s))}
+var ST_N={'Nuevo':0,'Intentando contacto':8,'Contactado':9,'Por agendar':1,'Por reagendar':2,'Confirmación de cita':3,'En proceso de documentos':4,'Ganado':5,'Perdido':6,'Reactivación':7};
+function stageCls(s){return 'st'+(ST_N[s]!=null?ST_N[s]:0)}
 var QUICK=[['Llamada','Buzón de voz','Buzón de voz'],['Llamada','No contesta','No contesta'],['Llamada','Responde llamada','Responde llamada'],['WhatsApp','Se envió mensaje de WhatsApp','WhatsApp enviado'],['WhatsApp','Respondió por WhatsApp','Respondió'],['Email','Se envió email','Email enviado']];
 function phone(l){return l.whatsapp||l.telefono||l.telefono2||''}
 function digits(p){return String(p||'').replace(/[^\d]/g,'')}
@@ -877,7 +878,7 @@ $('v-react').addEventListener('click',function(e){
   if(e.target.classList.contains('rcb')){var id=e.target.closest('tr').dataset.id;if(e.target.checked)S.rsel[id]=1;else delete S.rsel[id];return}
   var tr=e.target.closest('tr.row');if(tr&&!e.target.closest('button,input'))openLead(tr.dataset.id);
 });
-var ACT=['Nuevo','Por agendar','Por reagendar'];
+var ACT=['Nuevo','Intentando contacto','Contactado','Por agendar','Por reagendar'];
 function paintCtl(){
   var el=$('ctl');if(!el)return;
   var c=S.ctl,mi=getMeta('int'),ma=getMeta('agm'),t=today(),mk=t.substring(0,7);
@@ -979,7 +980,7 @@ function tkCard(){
   return '<div class="card" style="margin-top:14px"><h3>Tareas'+(arr.length?' ('+arr.length+')':'')+'</h3>'+(arr.length?arr.slice(0,8).map(function(a){return '<div class="hm-ag" data-open="'+esc(a.l.id)+'"><span class="hm-dot'+(a.x.fecha<t?' r':'')+'"></span><div><span>'+esc(a.l.nombre)+'</span><small>'+esc(a.x.tipo)+' · '+tkFecha(a.x.fecha)+(a.x.nota?' · '+esc(a.x.nota):'')+'</small></div></div>'}).join(''):'<div class="user">No tienes tareas para hoy.</div>')+'</div>';
 }
 /* ---------- alertas dentro de la app (sin notificaciones push): salen de lo que ya está en memoria ---------- */
-var ACTIVOS=['Nuevo','Por agendar','Por reagendar'];
+var ACTIVOS=['Nuevo','Intentando contacto','Contactado','Por agendar','Por reagendar'];
 function alertas(venc){
   var t=today(),m=ymd(new Date(Date.now()+864e5)),lim=ymd(new Date(Date.now()-3*864e5)),A=[];
   var cm=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===m&&l.etapa!=='Perdido'&&l.etapa!=='Ganado'&&String(l.ultimoContacto||'').substring(0,10)!==t});

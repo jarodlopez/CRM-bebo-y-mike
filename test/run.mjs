@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -466,6 +466,31 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     assert.strictEqual(fm.fecha, '12/19/2026 2:37pm'); assert.strictEqual(fm.cargado, dayKey(new Date()), 'cargado sigue siendo el día en que entró al CRM');
     await api2.deleteLeads([fm.id]);
     console.log('fecha de Meta OK');
+    // estatus automáticos tras un intento
+    assert.deepStrictEqual(['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Ganado', 'Reactivación'].map((e) => etapaTrasIntento(e, 'Buzón de voz')), ['Intentando contacto', '', '', '', '', '']);
+    assert.deepStrictEqual(['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar'].map((e) => etapaTrasIntento(e, 'Contestó')), ['Contactado', 'Contactado', '', '']);
+    assert.deepStrictEqual(['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar'].map((e) => etapaTrasIntento(e, 'Pidió agendar')), ['Por agendar', 'Por agendar', 'Por agendar', '']);
+    const s1 = await api2.createLead({ nombre: 'Auto Est', whatsapp: '509101' });
+    assert.strictEqual(s1.etapa, 'Nuevo');
+    let r1 = await api2.registrarIntento(s1.id, 'Llamada', 'No contestó'); assert.strictEqual(r1.etapa, 'Intentando contacto');
+    r1 = await api2.registrarIntento(s1.id, 'WhatsApp', 'Sin respuesta'); assert.strictEqual(r1.etapa, 'Intentando contacto', 'otro intento sin respuesta no cambia nada');
+    r1 = await api2.registrarIntento(s1.id, 'Llamada', 'Contestó'); assert.strictEqual(r1.etapa, 'Contactado');
+    r1 = await api2.registrarIntento(s1.id, 'Llamada', 'No contestó'); assert.strictEqual(r1.etapa, 'Contactado', 'nunca retrocede');
+    r1 = await api2.registrarIntento(s1.id, 'WhatsApp', 'Pidió agendar'); assert.strictEqual(r1.etapa, 'Por agendar');
+    assert.strictEqual(fs2.store.data.leads[s1.id].etapa, 'Por agendar', 'queda guardado');
+    const cambios = Object.values(fs2.store.data.log || {}).filter((x) => x.id === s1.id && x.action === 'Cambio de etapa').map((x) => x.detail);
+    assert.deepStrictEqual(cambios.sort(), ['Contactado → Por agendar', 'Intentando contacto → Contactado', 'Nuevo → Intentando contacto'].sort(), 'cada cambio queda en el historial');
+    // etapa elegida a mano manda sobre la automática
+    const s2 = await api2.createLead({ nombre: 'Auto Est2', whatsapp: '509102' });
+    assert.strictEqual((await api2.logActivity(s2.id, 'Llamada', 'Contestó', '', { etapa: 'Perdido' })).etapa, 'Perdido');
+    // en lote
+    const s3 = await api2.createLead({ nombre: 'Auto Est3', whatsapp: '509103' }); await api2.bulkLog([s3.id], 'Llamada', 'Buzón de voz');
+    assert.strictEqual(fs2.store.data.leads[s3.id].etapa, 'Intentando contacto');
+    // siguen en la cola y en la cadencia
+    await api2.getBootstrap(); const cc = await api2.getCola();
+    assert.ok(cc.items.find((x) => x.id === s3.id), 'Intentando contacto sigue en la cola');
+    await api2.deleteLeads([s1.id, s2.id, s3.id]);
+    console.log('estatus automáticos OK');
   }
   console.log('tareas OK');
 }

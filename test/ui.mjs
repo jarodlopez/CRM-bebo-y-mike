@@ -300,6 +300,8 @@ try {
   await pg.locator('.qres [data-qres]').first().click();
   await pg.waitForFunction((a) => byId(a[0]).historial !== a[1], [qid, h0], { timeout: 8000 });
   ok(/Llamada/.test(await pg.evaluate((id) => byId(id).historial.split('\n')[0], qid)), 'cola: llamar en un toque y anotar cómo salió registra el intento');
+  ok(await pg.evaluate((id) => byId(id).etapa, qid) === 'Contactado', 'estatus automático: «Contestó» pasa el lead de Nuevo a Contactado');
+  ok((await pg.evaluate(() => S.stages)).slice(0, 3).join('|') === 'Nuevo|Intentando contacto|Contactado', 'los estatus nuevos están en el orden del embudo');
   await pg.click('nav [data-v=home]'); await pg.waitForSelector('#homeBody .al, #homeBody .al-ok', { timeout: 8000 });
   await pg.evaluate(() => { localStorage.removeItem('bkp_last'); }); await pg.click('nav [data-v=list]'); await pg.click('nav [data-v=home]');
   await pg.waitForSelector('.al-i[data-al=bk]', { timeout: 8000 }); ok(true, 'Inicio: alerta de respaldo pendiente');

@@ -3,7 +3,7 @@
 // para poder probar todo con una base en memoria.
 
 export const CONFIG = {
-  STAGES: ['Nuevo', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos', 'Ganado', 'Perdido', 'Reactivación'],
+  STAGES: ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos', 'Ganado', 'Perdido', 'Reactivación'],
   STAGE_REACT: 'Reactivación', // cola de reactivación: fuera del pipeline
   DIAS_SIN_RESPUESTA: 8, // sin respuesta en este plazo (contado desde la carga al CRM) pasan a Reactivación: 8 para poder hacer el último contacto de la cadencia (día 7)
   STAGE_CITA: 'Confirmación de cita',
@@ -57,6 +57,16 @@ export const CONFIG = {
 };
 
 const AGENDADAS = ['Confirmación de cita', 'En proceso de documentos', 'Ganado']; // los que cuentan como agendados
+const ACTIVAS = ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Por reagendar']; // leads que siguen en la cadencia de seguimiento
+/** Estatus que toca tras un intento de contacto (solo avanza, y solo desde Nuevo / Intentando contacto / Contactado):
+ *  sin respuesta -> Intentando contacto · respondió -> Contactado · pidió agendar -> Por agendar. '' = no cambia. */
+export function etapaTrasIntento(etapa, texto) {
+  const t = str(texto);
+  if (etapa !== 'Nuevo' && etapa !== 'Intentando contacto' && etapa !== 'Contactado') return '';
+  if (t === CONFIG.RES_AGENDAR) return 'Por agendar';
+  if (EFECTIVO.test(t)) return etapa === 'Contactado' ? '' : 'Contactado';
+  return etapa === 'Nuevo' ? 'Intentando contacto' : '';
+}
 const PROPUESTAS = ['Por agendar', 'Por reagendar', 'Confirmación de cita']; // pasar a estos estatus = "llamada propuesta" del FDL
 const TOUCH_FDL = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 }; // acciones que cuentan como "gestión" del día
 const EFECTIVO = /^(Responde llamada|Pidió que lo llamen|Respondió|Contestó|Pidió agendar)/i; // resultados que cuentan como "contactado"
@@ -360,7 +370,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
   }
   async function barridoReactivacion() {
     const hoy = dayKey(new Date()), ops = [], movidos = [];
-    const activas = [CONFIG.STAGES[0], 'Por agendar', 'Por reagendar'];
+    const activas = ACTIVAS;
     const fecha = (v) => (/^\d{4}-\d{2}-\d{2}/.test(str(v)) ? str(v).substring(0, 10) : '');
     Array.from(cache.values()).forEach((l) => {
       if (!fecha(l.cargado)) {
@@ -522,6 +532,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       if (extra && extra.etapa) p.etapa = str(extra.etapa);
       if (extra && extra.proximo) p.proximo = str(extra.proximo);
       const texto = activityText(tipo, resultado, nota);
+      if (!p.etapa) { const nu = etapaTrasIntento(before.etapa, str(resultado).trim() === CONFIG.RES_AGENDAR ? CONFIG.RES_AGENDAR : texto); if (nu) p.etapa = nu; } // el estatus avanza solo
       const line = '[' + stampDMY(new Date()) + '] ' + user() + ': ' + tipo + ': ' + texto;
       const hoyKey = dayKey(new Date()), ck = CONTADOR[tipo];
       const hoy = (before.ultIntento === hoyKey ? before.intentosDia : 0) + 1;
@@ -564,8 +575,10 @@ export function createApi({ fs, db, getEmail, onLive }) {
           const ck = CONTADOR[tipo], hoy = (before.ultIntento === today ? before.intentosDia : 0) + 1;
           const upd = { historial: prepend(before.historial, line), ultimoContacto: today, ultIntento: today, ultResultado: tipo + ': ' + texto };
           if (EFECTIVO.test(texto)) upd.ultRespuesta = today;
+          const nu = etapaTrasIntento(before.etapa, texto); if (nu) upd.etapa = nu;
           ops.push(['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })]);
           ops.push(logOp(before.id, before.nombre, tipo, texto));
+          if (nu) ops.push(logOp(before.id, before.nombre, 'Cambio de etapa', before.etapa + ' → ' + nu));
           done.push(Object.assign({}, before, upd, { intentosDia: hoy, intentos: before.intentos + 1, [ck]: before[ck] + 1 }));
         });
         await commit(ops);
@@ -795,7 +808,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
      */
     async getCola() {
       await ensureLeads();
-      const hoy = dayKey(new Date()), act = ['Nuevo', 'Por agendar', 'Por reagendar'];
+      const hoy = dayKey(new Date()), act = ACTIVAS;
       const f10 = (v) => (/^\d{4}-\d{2}-\d{2}/.test(str(v)) ? str(v).substring(0, 10) : '');
       const leads = Array.from(cache.values()).filter((l) => act.indexOf(l.etapa) !== -1);
       const baseDe = (l) => [l.cargado, l.reintegro, l.ultRespuesta].map(f10).filter(Boolean).sort().pop() || fechaToKey(l.fecha) || hoy;
@@ -1123,7 +1136,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
     const mesRef = hasta.substring(0, 7);
     const esNuevo = (id) => { const l = leadById.get(id), f = l && fechaToKey(l.fecha); return !f || f.substring(0, 7) === mesRef; };
     const todos = Array.from(leadById.values());
-    const activos = todos.filter((l) => ['Nuevo', 'Por agendar', 'Por reagendar'].indexOf(l.etapa) !== -1);
+    const activos = todos.filter((l) => ACTIVAS.indexOf(l.etapa) !== -1);
     const nResp = Object.keys(resp).filter((id) => !perdSem[id]).length, nTrab = trabajados.length;
     const nSinResp = Object.keys(trab).filter((id) => !resp[id] && !perdSem[id]).length;
     const citas = todos.filter((l) => { const k = /^\d{4}-\d{2}-\d{2}/.test(str(l.citaFecha)) ? str(l.citaFecha).substring(0, 10) : ''; return k && k >= lunes && k <= hasta && l.etapa !== 'Perdido'; });
