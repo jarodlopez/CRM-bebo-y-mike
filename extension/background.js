@@ -1,12 +1,14 @@
 // Registra el puente en la dirección del CRM (la que se elige en Opciones) y reenvía los pedidos de WhatsApp a esa pestaña.
 const ID = 'bm-puente';
-async function registrar() {
+let cadena = Promise.resolve();
+function registrar() { cadena = cadena.then(registrarYa, registrarYa); return cadena; } // en serie: varios avisos a la vez no chocan
+async function registrarYa() {
   const { crmUrl } = await chrome.storage.local.get('crmUrl');
   try { await chrome.scripting.unregisterContentScripts({ ids: [ID] }); } catch (e) {}
   if (!crmUrl) return;
   let o; try { o = new URL(crmUrl).origin; } catch (e) { return; }
   if (!(await chrome.permissions.contains({ origins: [o + '/*'] }))) return;
-  await chrome.scripting.registerContentScripts([{ id: ID, matches: [o + '/*'], js: ['bridge.js'], runAt: 'document_idle', allFrames: false }]);
+  try { await chrome.scripting.registerContentScripts([{ id: ID, matches: [o + '/*'], js: ['bridge.js'], runAt: 'document_idle', allFrames: false }]); } catch (e) {}
 }
 chrome.runtime.onInstalled.addListener(registrar);
 chrome.runtime.onStartup.addListener(registrar);

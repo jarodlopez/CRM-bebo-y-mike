@@ -10,6 +10,7 @@
     return { id: l.id, nombre: l.nombre || '', etapa: l.etapa || '', vehiculo: l.vehiculo || '', etiquetas: l.etiquetas || '',
       ultimoContacto: l.ultimoContacto || '', ultResultado: l.ultResultado || '', citaFecha: l.citaFecha || '',
       propietario: l.propietario || '', intentos: l.intentos || 0, telefono: l.whatsapp || l.telefono || '',
+      hist: String(l.historial || '').split('\n').filter(Boolean).slice(0, 5),
       tareas: (l.tareas || []).filter(function (t) { return !t.hecha; }).slice(0, 5).map(function (t) { return { tipo: t.tipo, fecha: t.fecha, nota: t.nota || '' }; }) };
   }
   function opciones() {
@@ -37,6 +38,25 @@
     etapa: function (m) { return window.api.updateLead(m.id, { etapa: m.etapa }).then(aplicar); },
     etiquetas: function (m) { return window.api.updateLead(m.id, { etiquetas: String(m.etiquetas || '') }).then(aplicar); },
     nota: function (m) { return window.api.addNote(m.id, m.texto).then(aplicar); },
+    // índice liviano para las insignias de la lista de chats, la barra de estatus, la agenda y el pipeline
+    indice: function () {
+      return { stages: opciones().stages, leads: leads().map(function (l) {
+        var t = [l.telefono, l.telefono2, l.whatsapp].map(d10).filter(function (x, i, a) { return x.length >= 7 && a.indexOf(x) === i; });
+        return { id: l.id, n: l.nombre || '', t: t, e: l.etapa || '', c: l.citaFecha || '', p: l.propietario || '' };
+      }) };
+    },
+    cola: function () {
+      return window.api.getCola().then(function (c) {
+        var items = (c.items || []).filter(function (i) { return i.grupo === 'pendiente' || i.grupo === 'sinexito'; }).slice(0, 60).map(function (i) {
+          return { id: i.id, nombre: i.nombre || '', etapa: i.etapa || '', telefono: i.telefono || '', paso: i.paso || '', sugerencia: i.sugerencia || '', frio: !!i.frio, cita: !!i.cita, vencido: !!i.vencido, grupo: i.grupo };
+        });
+        return { items: items, cuenta: c.cuenta || {} };
+      });
+    },
+    agendar: function (m) {
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(m.cita || ''))) return Promise.reject(new Error('Elige fecha y hora de la cita'));
+      return window.api.updateLead(m.id, { citaFecha: m.cita, etapa: 'Confirmación de cita' }).then(aplicar);
+    },
     tarea: function (m) { return window.api.addTarea(m.id, { tipo: m.tipo, fecha: m.fecha, nota: m.nota }).then(aplicar); },
     crear: function (m) {
       var t = d10(m.tel), ya = [];

@@ -1,5 +1,6 @@
 const $ = (i) => document.getElementById(i);
-chrome.storage.local.get(['crmUrl', 'etiquetas']).then((c) => {
+chrome.storage.local.get(['crmUrl', 'etiquetas', 'ligero']).then((c) => {
+  $('ligero').checked = !!c.ligero;
   $('url').value = c.crmUrl || '';
   $('tags').value = (c.etiquetas && c.etiquetas.length ? c.etiquetas : BMLib.ETIQUETAS).join('\n');
 });
@@ -13,6 +14,6 @@ $('g').onclick = async () => {
     if (!ok) { msg.style.color = '#a6192e'; msg.textContent = 'Hace falta el permiso para leer la pestaña del CRM'; return; }
   }
   const etiquetas = $('tags').value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 12);
-  await chrome.storage.local.set({ crmUrl: o ? url : '', etiquetas });
+  await chrome.storage.local.set({ crmUrl: o ? url : '', etiquetas, ligero: $('ligero').checked });
   msg.textContent = 'Guardado. Recarga WhatsApp Web y la pestaña del CRM.';
 };

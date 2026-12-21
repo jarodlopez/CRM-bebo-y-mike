@@ -21,3 +21,13 @@ Por el teléfono del chat (últimos 10 dígitos contra teléfono, teléfono 2 y 
 - **Crear lead desde el chat** si el contacto no está en el CRM (con el teléfono del chat; si ya existe, lo abre en vez de duplicarlo).
 - **Seguimiento:** crea una tarea (llamada, WhatsApp o email) para mañana, en 3 días o en 1 semana, y muestra las pendientes.
 - **Robustez:** el panel muestra «Lectura OK» o «No pude leer WhatsApp» (si WhatsApp cambia su página) y el botón **Copiar diagnóstico**, que no incluye teléfonos ni nombres.
+
+## Novedades 1.2
+- **Riel de iconos** a la derecha: Lead, Cola del día, Agenda, Pipeline y esconder el panel (queda solo el riel).
+- **Barra de estatus** sobre la lista de chats con contadores (Citas hoy, Citas mañana, Nuevo, Intentando…). Al tocar uno, la lista resalta esos chats y el panel muestra los leads.
+- **Insignias** con el estatus del lead en cada chat de la lista (por número o por nombre exacto si es único).
+- **Encabezado del chat:** estatus, «Agendar» y «Siguiente ›» (abre el próximo lead de la cola).
+- **Cita:** fecha y hora + «Se agendó» (pasa a Confirmación de cita). **Historial** reciente del lead.
+- **Pipeline** dentro de WhatsApp: arrastra la tarjeta para cambiar el estatus.
+- Abrir un chat desde el panel usa la búsqueda de WhatsApp: escribe el número en el buscador, nunca en el chat.
+- **Liviana:** un solo índice de leads en memoria (se renueva cada 3 min), la lista se revisa como mucho 2 veces por segundo y solo las filas visibles, y nada corre con la pestaña en segundo plano. **Modo ligero** en Opciones apaga la barra y las insignias.

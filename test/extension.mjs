@@ -53,16 +53,24 @@ fs.cpSync(EXT, tmp, { recursive: true });
 const mf = JSON.parse(fs.readFileSync(path.join(tmp, 'manifest.json'), 'utf8'));
 mf.host_permissions.push('http://localhost/*'); fs.writeFileSync(path.join(tmp, 'manifest.json'), JSON.stringify(mf));
 const calls = [];
+const MAN2 = (() => { const d = new Date(); d.setDate(d.getDate() + 2); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
 const CRM = `<!DOCTYPE html><meta charset=utf-8><title>CRM</title><script>
-window.S={leads:[{id:'L1',nombre:'Prueba Meta',telefono:'+1 787-555-0199',etapa:'Nuevo',etiquetas:'ad_id.1',vehiculo:'Outlander',intentos:0,ultimoContacto:'',ultResultado:''}],stages:['Nuevo','Intentando contacto','Contactado','Por agendar'],resultados:{WhatsApp:['Respondió','Sin respuesta']},resAgendar:'Pidió agendar'};
+const MAN=(()=>{const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+window.S={leads:[{id:'L1',nombre:'Prueba Meta',telefono:'+1 787-555-0199',etapa:'Nuevo',etiquetas:'ad_id.1',vehiculo:'Outlander',intentos:0,ultimoContacto:'',ultResultado:'',historial:'[21/12/2026] Mike: Lead creado'},
+ {id:'L3',nombre:'Luis Ejemplo',telefono:'+17875550123',etapa:'Por agendar',etiquetas:'',intentos:2,citaFecha:MAN+'T11:00',ultimoContacto:'',ultResultado:''}],stages:['Nuevo','Intentando contacto','Contactado','Por agendar'],resultados:{WhatsApp:['Respondió','Sin respuesta']},resAgendar:'Pidió agendar'};
 function cp(o){return JSON.parse(JSON.stringify(o))}
 window.api={
- registrarIntento:async(id,t,r)=>{window.__c.push(['intento',id,t,r]);const l=S.leads[0];l.intentos++;l.ultResultado=t+': '+r;l.etapa=r==='Respondió'?'Contactado':l.etapa;return cp(l)},
- updateLead:async(id,p)=>{window.__c.push(['upd',id,p]);Object.assign(S.leads[0],p);return cp(S.leads[0])},
- addNote:async(id,t)=>{window.__c.push(['nota',id,t]);return cp(S.leads[0])}};window.__c=[];
+ registrarIntento:async(id,t,r)=>{window.__c.push(['intento',id,t,r]);const l=S.leads.find(x=>x.id===id);l.intentos++;l.ultResultado=t+': '+r;l.etapa=r==='Respondió'?'Contactado':l.etapa;return cp(l)},
+ updateLead:async(id,p)=>{window.__c.push(['upd',id,p]);const l=S.leads.find(x=>x.id===id);Object.assign(l,p);return cp(l)},
+ getCola:async()=>({cuenta:{},items:[{id:'L1',nombre:'Prueba Meta',etapa:'Nuevo',telefono:'+17875550199',paso:'Día 0',grupo:'pendiente'},{id:'L3',nombre:'Luis Ejemplo',etapa:'Por agendar',telefono:'+17875550123',paso:'Recordatorio: cita mañana',grupo:'pendiente',cita:true}]}),
+ addNote:async(id,t)=>{window.__c.push(['nota',id,t]);return cp(S.leads.find(x=>x.id===id))}};window.__c=[];
 api.createLead=async(d)=>{window.__c.push(['crear',d]);return {id:'L2',nombre:d.nombre,telefono:d.telefono,whatsapp:d.whatsapp,etapa:'Nuevo',etiquetas:'',intentos:0,fecha:''}};
 api.addTarea=async(id,t)=>{window.__c.push(['tarea',id,t]);const l=S.leads.find(x=>x.id===id);l.tareas=(l.tareas||[]).concat([{tipo:t.tipo,fecha:t.fecha,nota:t.nota,hecha:false}]);return cp(l)};</script><script src="/puente.js"></script>`;
-const WA = `<!DOCTYPE html><meta charset=utf-8><title>WA</title><div id=app><div id=main><header><span title="Prueba Meta">Prueba Meta</span></header><div data-id="false_17875550199@c.us_3EB0AA">hola</div></div></div>`;
+const WA = `<!DOCTYPE html><meta charset=utf-8><title>WA</title><div id=app><div id=side><div contenteditable=true id=sb></div><div class=col><div id=pane-side>
+<div role=listitem><span title="+1 787-555-0199">a</span></div><div role=listitem><span title="Luis Ejemplo">b</span></div><div role=listitem><span title="Desconocido">c</span></div></div></div></div>
+<div id=main><header><span title="Prueba Meta">Prueba Meta</span></header><div data-id="false_17875550199@c.us_3EB0AA">hola</div></div></div>
+<script>document.addEventListener('click',e=>{const r=e.target.closest('[role=listitem]');if(!r)return;const t=r.querySelector('span[title]').title;
+document.querySelector('#main').innerHTML='<header><span title="'+t+'">x</span></header>'+(t==='Luis Ejemplo'?'<div data-id="false_17875550123@c.us_Z"></div>':'')})</script>`;
 const srv = http.createServer((q, s) => {
   if (q.url === '/puente.js') { s.setHeader('content-type', 'text/javascript'); return s.end(fs.readFileSync(path.join(PUB, 'puente.js'))); }
   s.setHeader('content-type', 'text/html'); s.end(CRM);
@@ -73,7 +81,8 @@ const ctx = await chromium.launchPersistentContext(path.join(tmp, 'perfil'), { h
 try {
   let sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   await sw.evaluate((u) => chrome.storage.local.set({ crmUrl: u, etiquetas: [] }), 'http://localhost:' + port);
-  await sw.evaluate(async (o) => { try { await chrome.scripting.unregisterContentScripts({ ids: ['bm-puente'] }); } catch (e) {} await chrome.scripting.registerContentScripts([{ id: 'bm-puente', matches: [o + '/*'], js: ['bridge.js'], runAt: 'document_idle' }]); }, 'http://localhost');
+  for (let i = 0; i < 30 && !(await sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length)); i++) await new Promise((r) => setTimeout(r, 200));
+  ok(await sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length === 1), 'el puente queda registrado en la dirección del CRM');
   const crm = await ctx.newPage(); await crm.goto('http://localhost:' + port + '/');
   const wa = await ctx.newPage();
   await wa.route('https://web.whatsapp.com/**', (r) => r.fulfill({ contentType: 'text/html', body: WA }));
@@ -94,21 +103,61 @@ try {
   await wa.click('#bm-panel .btn:text("En 3 días")');
   await wa.waitForSelector('#bm-panel .msg:text("Tarea creada")');
   await wa.waitForSelector('#bm-panel .s:text("Desde WhatsApp")');
+  // insignias, barra, filtro, agenda, cola, encabezado, pipeline
+  await wa.waitForSelector('#pane-side [role=listitem]:nth-child(2) .bm-b');
+  ok((await wa.textContent('#pane-side [role=listitem]:nth-child(2) .bm-b')) === 'Por agendar', 'insignia por nombre en la lista de chats');
+  ok((await wa.textContent('#pane-side [role=listitem]:nth-child(1) .bm-b')) !== '', 'insignia por número en la lista de chats');
+  ok((await wa.$$('#pane-side [role=listitem]:nth-child(3) .bm-b')).length === 0, 'sin insignia si no está en el CRM');
+  ok(await wa.isVisible('#bm-bar .bc:text("Citas mañana")'), 'barra de estatus con contadores');
+  ok((await wa.textContent('#bm-hd .st')) !== '', 'estatus en el encabezado del chat');
+  await wa.click('#bm-bar .bc:text("Citas mañana")');
+  await wa.waitForSelector('#pane-side [role=listitem]:nth-child(3).bm-dim');
+  ok(!(await wa.$eval('#pane-side [role=listitem]:nth-child(2)', (e) => e.classList.contains('bm-dim'))), 'el filtro resalta los chats del estatus y atenúa el resto');
+  ok(/Luis Ejemplo/.test(await wa.textContent('#bm-panel .b')), 'el filtro lista los leads en el panel');
+  await wa.click('#bm-bar .bc:text("Todos")');
+  await wa.click('#bm-rail .rb[data-t=agenda]');
+  await wa.waitForSelector('#bm-panel .dia:text("Mañana")');
+  ok(true, 'agenda con las citas de mañana');
+  await wa.click('#bm-rail .rb[data-t=cola]');
+  await wa.waitForSelector('#bm-panel .q:has-text("Luis Ejemplo")');
+  await wa.click('#bm-panel .q:has-text("Luis Ejemplo")');
+  await wa.waitForFunction(() => document.querySelector('#bm-panel h3') && document.querySelector('#bm-panel h3').textContent === 'Luis Ejemplo');
+  ok((await wa.textContent('#sb')).includes('17875550123'), 'abrir chat desde la cola usa la búsqueda de WhatsApp (sin escribir en el chat)');
+  await wa.waitForSelector('#bm-cita');
+  if (process.env.SHOTS) { await wa.setViewportSize({ width: 1400, height: 860 }); await wa.waitForTimeout(300); await wa.screenshot({ path: path.join(process.env.SHOTS, 'ext-wa.png') }); }
+  await wa.fill('#bm-cita', MAN2 + 'T15:30');
+  await wa.click('#bm-panel .btn:text("Se agendó")');
+  await wa.waitForSelector('#bm-panel .msg:text("Cita guardada")');
+  await wa.click('#bm-hd .hb:text("Siguiente")');
+  await wa.waitForFunction(() => document.querySelector('#bm-panel h3') && document.querySelector('#bm-panel h3').textContent === 'Prueba Meta');
+  ok(true, 'botón Siguiente abre el próximo lead de la cola');
+  await wa.click('#bm-rail .rb[data-t=pipe]');
+  await wa.waitForSelector('#bm-pipe .pc:has-text("Luis Ejemplo")');
+  if (process.env.SHOTS) await wa.screenshot({ path: path.join(process.env.SHOTS, 'ext-pipe.png') });
+  await wa.dragAndDrop('#bm-pipe .pc:has-text("Luis Ejemplo")', '#bm-pipe .pcol[data-e="Contactado"]');
+  await wa.waitForSelector('#bm-pipe .pcol[data-e="Contactado"] .pc:has-text("Luis Ejemplo")');
+  await wa.click('#bm-pipe .px');
+  await wa.click('#bm-rail .rb[data-t=min]');
+  ok(!(await wa.isVisible('#bm-panel')) && await wa.isVisible('#bm-rail'), 'el panel se esconde y queda el riel');
+  await wa.click('#bm-rail .rb[data-t=lead]');
   const c = await crm.evaluate(() => window.__c);
+  ok(c.some((x) => x[0] === 'upd' && x[1] === 'L3' && x[2].citaFecha === MAN2 + 'T15:30' && x[2].etapa === 'Confirmación de cita'), 'agendar guarda la cita y pasa a Confirmación de cita');
+  await new Promise((r) => setTimeout(r, 600));
+  ok((await crm.evaluate(() => window.__c)).some((x) => x[0] === 'upd' && x[1] === 'L3' && x[2].etapa === 'Contactado'), 'arrastrar en el pipeline cambia el estatus en el CRM');
   ok(c.find((x) => x[0] === 'tarea')[2].tipo === 'Llamada' && /^\d{4}-\d{2}-\d{2}$/.test(c.find((x) => x[0] === 'tarea')[2].fecha), 'el CRM recibió la tarea con fecha');
   ok(JSON.stringify(c[0]) === '["intento","L1","WhatsApp","Respondió"]', 'el CRM recibió el intento de WhatsApp');
   ok(c[1][2].etiquetas === 'ad_id.1, Pidió precio', 'el CRM recibió la etiqueta sin perder las de Meta');
   ok(c[2][2].etapa === 'Por agendar', 'el CRM recibió el cambio de estatus');
   ok(c.find((x) => x[0] === 'nota' && /Outlander/.test(x[2])), 'el CRM recibió la nota');
   // contacto que no está en el CRM
-  await wa.evaluate(() => { document.querySelector('[data-id]').setAttribute('data-id', 'false_17870000000@c.us_X'); document.querySelector('header span').setAttribute('title', 'Otro'); });
+  await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<header><span title="Otro">x</span></header><div data-id="false_17870000000@c.us_X"></div>'; });
   await wa.waitForSelector('#bm-panel .vacio:text("no está en el CRM")');
   ok(true, 'avisa cuando el contacto no está en el CRM');
   await wa.click('#bm-panel .btn:text("Crear lead con este chat")');
   await wa.waitForSelector('#bm-panel .msg:text("Lead creado")');
   const cr = (await crm.evaluate(() => window.__c)).find((x) => x[0] === 'crear')[1];
   ok(cr.telefono === '+17870000000' && cr.canal === 'WhatsApp', 'crear lead desde el chat con el teléfono del chat');
-  ok(await crm.evaluate(() => S.leads.length === 2), 'el lead nuevo queda en la lista del CRM');
+  ok(await crm.evaluate(() => S.leads.length === 3), 'el lead nuevo queda en la lista del CRM');
   // página irreconocible
   await wa.evaluate(() => { document.querySelector('#main').innerHTML = '<div>raro</div>'; });
   await wa.waitForSelector('#bm-panel .pie.mal');

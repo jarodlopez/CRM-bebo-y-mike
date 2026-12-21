@@ -47,6 +47,29 @@
       var x = new Date(d.getTime()); x.setDate(x.getDate() + dias);
       return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
     },
+    norm: function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); },
+    /** Mapa teléfono (10 dígitos) → lead y nombre normalizado → lead (solo si el nombre es único). */
+    indexar: function (leads) {
+      var tel = {}, nom = {}, dup = {};
+      (leads || []).forEach(function (l) {
+        (l.t || []).forEach(function (x) { tel[x] = l; });
+        var k = L.norm(l.n); if (!k) return;
+        if (nom[k]) dup[k] = 1; else nom[k] = l;
+      });
+      Object.keys(dup).forEach(function (k) { delete nom[k]; });
+      return { tel: tel, nom: nom };
+    },
+    /** Lead de una fila de la lista de chats: por número si el título es un número, si no por nombre único. */
+    leadDeTitulo: function (ix, titulo) {
+      var t = L.telDeTitulo(titulo);
+      if (t) return ix.tel[t.slice(-10)] || null;
+      return ix.nom[L.norm(titulo)] || null;
+    },
+    COLORES: { 'Nuevo': ['#eef1f5', '#516f90'], 'Intentando contacto': ['#fff4d6', '#8a5a00'], 'Contactado': ['#dff5ec', '#1e7d4f'],
+      'Por agendar': ['#e3efff', '#1d5fbf'], 'Por reagendar': ['#fdf0d4', '#9a6200'], 'Confirmación de cita': ['#ece6ff', '#5b3fc4'],
+      'En proceso de documentos': ['#dcf6fa', '#0f7a8a'], 'Ganado': ['#e5f6c8', '#43700a'], 'Perdido': ['#fde4e3', '#b32a26'], 'Reactivación': ['#fdf0d4', '#9a6200'] },
+    CORTO: { 'Intentando contacto': 'Intentando', 'Confirmación de cita': 'Cita', 'En proceso de documentos': 'Documentos', 'Reactivación': 'Reactivar' },
+    ACTIVAS: ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos'],
     etiquetasLista: function (s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); },
     conEtiqueta: function (s, t) { var a = L.etiquetasLista(s); if (a.indexOf(t) === -1) a.push(t); return a.join(', '); },
     sinEtiqueta: function (s, t) { return L.etiquetasLista(s).filter(function (x) { return x !== t; }).join(', '); },

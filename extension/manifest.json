@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CRM Bebo & Mike · WhatsApp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Panel junto a WhatsApp Web para ver el lead del chat, etiquetarlo y registrar el resultado en el CRM. No envía mensajes.",
   "icons": {
     "128": "icons/icon-128.png"
