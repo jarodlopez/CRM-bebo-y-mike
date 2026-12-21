@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "CRM Bebo & Mike · WhatsApp",
+  "version": "1.0.0",
+  "description": "Panel junto a WhatsApp Web para ver el lead del chat, etiquetarlo y registrar el resultado en el CRM. No envía mensajes.",
+  "icons": { "128": "icons/icon-128.png" },
+  "permissions": ["storage", "scripting", "tabs"],
+  "host_permissions": ["https://web.whatsapp.com/*"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "action": { "default_title": "CRM Bebo & Mike", "default_popup": "options.html" },
+  "content_scripts": [
+    { "matches": ["https://web.whatsapp.com/*"], "js": ["lib.js", "wa.js"], "css": ["wa.css"], "run_at": "document_idle" }
+  ]
+}
