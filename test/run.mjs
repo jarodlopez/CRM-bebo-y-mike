@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -460,6 +460,12 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     await api2.setSecuencias({}); // vuelve a lo de fábrica
     await api2.deleteLeads([e1.id, e2.id, e3.id, e4.id, e5.id, e6.id]);
     console.log('secuencias OK');
+    assert.strictEqual(fechaCreacion('2026-12-19T14:37'), '12/19/2026 2:37pm'); assert.strictEqual(fechaCreacion('12/19/2026 12:05am'), '12/19/2026 12:05am');
+    assert.ok(/^\d{2}\/\d{2}\/\d{4} /.test(fechaCreacion('2099-01-01T10:00')) && !fechaCreacion('2099-01-01T10:00').includes('2099'), 'fecha futura = ahora');
+    const fm = await api2.createLead({ nombre: 'Fecha Meta', whatsapp: '509001', fecha: '2026-12-19T14:37' });
+    assert.strictEqual(fm.fecha, '12/19/2026 2:37pm'); assert.strictEqual(fm.cargado, dayKey(new Date()), 'cargado sigue siendo el día en que entró al CRM');
+    await api2.deleteLeads([fm.id]);
+    console.log('fecha de Meta OK');
   }
   console.log('tareas OK');
 }

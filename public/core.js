@@ -92,6 +92,16 @@ export function fechaFmt(d) {
   const h = d.getHours();
   return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + '/' + d.getFullYear() + ' ' + (h % 12 || 12) + ':' + pad(d.getMinutes()) + (h >= 12 ? 'pm' : 'am');
 }
+/** Fecha de creación de un lead nuevo: la que trae el formulario (Meta) si es válida y no está en el futuro; si no, ahora.
+ *  Acepta "2026-12-19T14:37" (campo de fecha y hora) o "12/19/2026 2:37pm". */
+export function fechaCreacion(v) {
+  const s = String(v || '').trim(), ahora = new Date();
+  let d = null, m;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(s))) d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})\s*(am|pm)$/i.exec(s))) { let h = +m[4] % 12; if (m[6].toLowerCase() === 'pm') h += 12; d = new Date(+m[3], +m[1] - 1, +m[2], h, +m[5]); }
+  if (!d || isNaN(d) || d.getTime() > ahora.getTime() + 5 * 60000 || d.getFullYear() < 2000) d = ahora;
+  return fechaFmt(d);
+}
 /** "12/09/2026 1:14am" (mm/dd/yyyy) -> "2026-12-09" */
 export function fechaToKey(s) {
   const m = /(\d+)\/(\d+)\/(\d+)/.exec(String(s || ''));
@@ -570,7 +580,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       const ref = doc(leadsCol());
       const notas = str(data.notas).trim().replace(/\n/g, ' ');
       const lead = toLead(ref.id, {
-        fecha: fechaFmt(new Date()), nombre: str(data.nombre).trim(), correo: str(data.correo).trim(),
+        fecha: fechaCreacion(data.fecha), nombre: str(data.nombre).trim(), correo: str(data.correo).trim(),
         origen: str(data.origen) || 'Orgánica', canal: str(data.canal), formulario: str(data.formulario), etapa: CONFIG.STAGES[0],
         propietario: str(data.propietario) || 'Unassigned', telefono: str(data.telefono).trim(),
         whatsapp: str(data.whatsapp).trim(), prioridad: str(data.prioridad), vehiculo: str(data.vehiculo).trim(),

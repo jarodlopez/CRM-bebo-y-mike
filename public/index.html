@@ -1453,8 +1453,25 @@ $('cliBody').addEventListener('click',function(e){
 });
 
 // ---------- nuevo lead ----------
+// "Enviado el sábado, 19 de diciembre de 2026 14:37." o "Submitted on Saturday, December 19, 2026 2:37 PM" -> "2026-12-19T14:37"
+var MES_ES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+  MES_EN=['january','february','march','april','may','june','july','august','september','october','november','december'];
+function fechaForm(x){
+  var m=/(\d{1,2})\s+de\s+([a-záéíóú]+)\s+de\s+(\d{4})\D+?(\d{1,2}):(\d{2})\s*([ap]\.?\s*m\.?)?/i.exec(x),mes,dia,an,h,mi,ap;
+  if(m){mes=MES_ES.indexOf(m[2].toLowerCase().replace('setiembre','septiembre'));dia=+m[1];an=+m[3];h=+m[4];mi=m[5];ap=m[6]}
+  else if((m=/(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2}),?\s+(\d{4})\D+?(\d{1,2}):(\d{2})\s*(am|pm)?/i.exec(x))){mes=MES_EN.indexOf(m[1].toLowerCase());dia=+m[2];an=+m[3];h=+m[4];mi=m[5];ap=m[6]}
+  if(!m||mes<0||dia<1||dia>31||h>23)return '';
+  if(ap){var pm=/^p/i.test(ap);h=h%12+(pm?12:0)}
+  return an+'-'+('0'+(mes+1)).slice(-2)+'-'+('0'+dia).slice(-2)+'T'+('0'+h).slice(-2)+':'+mi;
+}
 function parseForm(t){
   var L=String(t||'').split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean);
+  // líneas de Meta que no son pregunta/respuesta: fecha de envío e identificador del lead
+  var fecha='',idMeta='';
+  L=L.filter(function(x){
+    if(/^(enviado el|submitted on|created|creado el)\b/i.test(x)){fecha=fechaForm(x)||fecha;return false}
+    var m=/^(identificador del formulario[^\d]*|lead id\s*:?\s*|id del lead\s*:?\s*)(\d{6,})\s*$/i.exec(x);if(m){idMeta=m[2];return false}
+    return true});
   var isKey=function(x){return /\?$/.test(x)||/^(first name|last name|full name|name|phone number|phone|e-?mail|nombre|apellidos?|tel[eé]fono|celular|correo|city|ciudad)\s*:?$/i.test(x)};
   var pairs=[];
   for(var i=0;i<L.length;i++){
@@ -1475,8 +1492,8 @@ function parseForm(t){
     else if(/comunique|contact|prefier/.test(k))o.pref=v;
     else o.extra.push(p[0].replace(/\?$/,'')+': '+v);
   });
-  o.nombre=o.full||[o.first,o.last].filter(Boolean).join(' ');
-  var n=[];if(o.cuando)n.push('Compra: '+o.cuando);if(o.pref)n.push('Prefiere contacto por: '+o.pref);
+  o.nombre=o.full||[o.first,o.last].filter(Boolean).join(' ');o.fecha=fecha;
+  var n=[];if(o.cuando)n.push('Compra: '+o.cuando);if(o.pref)n.push('Prefiere contacto por: '+o.pref);if(idMeta)o.extra.push('ID del lead en Meta: '+idMeta);
   o.notas=n.concat(o.extra).join(' | ');
   return o;
 }
@@ -1485,7 +1502,7 @@ function aplicarForm(){
   var o=parseForm($('pasteBox').value);
   if(!o.nombre&&!o.tel&&!o.mail){$('pasteMsg').textContent='No encontré campos. Pega el formulario completo.';return}
   if(o.nombre)$('n_nombre').value=o.nombre;if(o.tel){$('n_telefono').value=o.tel;$('n_whatsapp').value=o.tel}if(o.mail)$('n_correo').value=o.mail;
-  if(o.tipo)$('n_vehiculo').value=o.tipo;if(o.notas)$('n_notas').value=o.notas;
+  if(o.tipo)$('n_vehiculo').value=o.tipo;if(o.notas)$('n_notas').value=o.notas;if(o.fecha)$('n_fecha').value=o.fecha;
   setSel('n_canal',function(x){return x.indexOf('meta')!==-1});setSel('n_formulario',function(x){return x==='form'});
   $('pasteMsg').textContent='Listo, revisa y pulsa «Crear lead»';toast('Campos detectados');
 }
@@ -1499,6 +1516,7 @@ $('newBtn').onclick=function(){
    '<div><label>Canal</label><select id="n_canal">'+optsV(S.op.canal,'',true)+'</select></div>'+
    '<div><label>Fuente</label><select id="n_formulario">'+optsV(S.op.fuente,'',true)+'</select></div>'+
    '<div><label>Vehículo de interés</label><input id="n_vehiculo"></div>'+
+   '<div><label>Fecha y hora de creación</label><input type="datetime-local" id="n_fecha" max="'+ymd(new Date())+'T23:59" title="La que trae Meta en «Enviado el…». Vacía = ahora"></div>'+
    '<div><label>Propietario</label><select id="n_propietario">'+opts(['Unassigned'].concat(S.owners),'Unassigned')+'</select></div>'+
    '<div class="full"><label>Notas</label><textarea id="n_notas" rows="3" style="width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px"></textarea></div>'+
    '<div class="full"><button class="btn p" id="createBtn">Crear lead</button></div></div>';
@@ -1519,7 +1537,7 @@ $('dBody').addEventListener('click',function(e){var b=e.target.closest&&e.target
 $('dBody').addEventListener('input',function(e){if(/^n_(telefono|whatsapp|correo)$/.test(e.target.id)){var c=$('createBtn');if(c)delete c.dataset.force;var x=$('dupBox');if(x)x.remove()}});
 $('dBody').addEventListener('click',function(e){
   if(e.target.id!=='createBtn')return;
-  var d={};['nombre','telefono','whatsapp','correo','canal','formulario','vehiculo','propietario','notas'].forEach(function(k){d[k]=$('n_'+k).value});
+  var d={};['nombre','telefono','whatsapp','correo','canal','formulario','vehiculo','propietario','notas','fecha'].forEach(function(k){d[k]=$('n_'+k).value});
   if(!d.nombre&&!d.telefono&&!d.whatsapp&&!d.correo){toast('Escribe al menos un dato de contacto');return}
   var dup=e.target.dataset.force?[]:duplicados(d);
   if(dup.length){var bx=$('dupBox');if(!bx){bx=document.createElement('div');bx.id='dupBox';e.target.parentNode.insertBefore(bx,e.target)}
@@ -1528,7 +1546,7 @@ $('dBody').addEventListener('click',function(e){
       '<small>Si es otra persona, pulsa de nuevo «Crear lead» para crearlo de todas formas.</small>';
     e.target.dataset.force='1';return}
   e.target.disabled=true;
-  run('createLead',d).then(function(n){n._t=Date.now();n.intentos=0;S.leads.unshift(n);toast('Lead creado');openLead(n.id);buildFilters();render()}).catch(function(){e.target.disabled=false});
+  run('createLead',d).then(function(n){n._t=parseDate(n.fecha)||Date.now();n.intentos=0;S.leads.unshift(n);toast('Lead creado');openLead(n.id);buildFilters();render()}).catch(function(){e.target.disabled=false});
 });
 
 // ---------- reporte ----------

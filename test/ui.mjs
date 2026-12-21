@@ -180,6 +180,17 @@ try {
   await pg.click('#pasteGo');
   ok((await pg.inputValue('#n_nombre')) === 'Luz Cosme' && (await pg.inputValue('#n_telefono')) === '+1787555' && (await pg.inputValue('#n_vehiculo')) === 'Usado', 'pegar formulario detecta nombre, teléfono y vehículo');
   await pg.click('#createBtn'); await pg.waitForSelector('#toast.show'); await pg.click('#dClose');
+  // formulario de Meta con fecha de envío: el lead queda con esa fecha de creación (no la de cuando se pega)
+  await pg.click('#newBtn');
+  await pg.fill('#pasteBox', 'Identificador del formulario para clientes potenciales 1000000000000001\nEnviado el sábado, 19 de diciembre de 2026 14:37.\n¿Qué tipo de vehículo estás buscando?\nUsado\n¿Cuándo tienes pensado adquirir tu próximo vehículo?\nLo antes posible\n¿Cómo prefieres que nuestro equipo se comunique contigo?\nCorreo electrónico\nFirst name\nPrueba\nLast name\nMeta\nPhone number\n+17875550199\nEmail\nprueba.meta@example.com');
+  await pg.click('#pasteGo');
+  ok((await pg.inputValue('#n_fecha')) === '2026-12-19T14:37' && (await pg.inputValue('#n_nombre')) === 'Prueba Meta', 'pegar formulario de Meta detecta la fecha y hora de envío');
+  const nt = await pg.inputValue('#n_notas');
+  ok(/ID del lead en Meta: 1000000000000001/.test(nt) && /Compra: Lo antes posible/.test(nt) && !/Enviado|14:37/.test(nt), 'el ID de Meta va a las notas y la fecha no ensucia las notas: ' + nt);
+  await pg.click('#createBtn'); await pg.waitForSelector('#toast.show');
+  ok(await pg.evaluate(() => S.leads.some((l) => l.nombre === 'Prueba Meta' && l.fecha === '12/19/2026 2:37pm')), 'el lead queda creado el 12/19/2026 2:37pm (hora de Meta)');
+  await pg.click('#dClose');
+  await pg.evaluate(async () => { const l = S.leads.find((x) => x.nombre === 'Prueba Meta'); await api.deleteLeads([l.id]); S.leads = S.leads.filter((x) => x.id !== l.id); });
 
   await pg.click('nav [data-v=dash]'); await pg.waitForTimeout(1200); ok(/^40\s*\/ 150 puntos del día/.test(await pg.innerText('.pts')), '2 intentos (10) + 1 agendamiento (30) = 40 puntos');
   ok(/2\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')) || /1\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')), 'KPI de llamadas cuenta las llamadas registradas');
