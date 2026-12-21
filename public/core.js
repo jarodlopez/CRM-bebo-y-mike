@@ -321,10 +321,10 @@ export function createApi({ fs, db, getEmail, onLive }) {
     if (!tok && crear) { tok = nuevoToken(); await commit([['set', doc(db, 'config', 'vista'), { token: tok }]]); }
     return tok || '';
   }
-  const logOp = (id, nombre, action, detail) => ['set', doc(logCol()), {
+  const logOp = (id, nombre, action, detail, extra) => ['set', doc(logCol()), Object.assign({
     ts: nextTs(), day: dayKey(new Date()), user: me(), id: String(id), lead: str(nombre), action, detail: str(detail)
-  }];
-  function changeOps(before, after, patch) {
+  }, extra || {})];
+  function changeOps(before, after, patch, extra) {
     const ops = [];
     Object.keys(patch).forEach((k) => {
       if (EDITABLE.indexOf(k) === -1 || k === 'ultimoContacto') return;
@@ -338,7 +338,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       } else if (k === 'proximo') { action = 'Seguimiento'; detail = b || '(quitado)'; }
       else if (k === 'prioridad') { action = 'Prioridad'; detail = b || '(quitada)'; }
       else { action = 'Edición'; detail = k; }
-      ops.push(logOp(after.id, after.nombre, action, detail));
+      ops.push(logOp(after.id, after.nombre, action, detail, extra));
     });
     return ops;
   }
@@ -502,7 +502,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
           if (!before) return;
           const after = Object.assign({}, before, p);
           if (Object.keys(p).length) ops.push(['update', doc(db, 'leads', before.id), p]);
-          changeOps(before, after, p).forEach((o) => ops.push(o));
+          changeOps(before, after, p, { masivo: true }).forEach((o) => ops.push(o)); // edición masiva: no es gestión del lead
           done.push(after);
         });
         await commit(ops);
@@ -1069,6 +1069,28 @@ export function createApi({ fs, db, getEmail, onLive }) {
     const snap = await getDocs(query(logCol(), where('day', '>=', from), where('day', '<=', to)));
     return snap.docs.map((d) => d.data());
   }
+  /**
+   * Los cambios de estatus hechos en lote (edición masiva) no son gestión de cada lead: se quitan de los reportes.
+   * Los nuevos traen masivo:true; los de antes se reconocen por ráfaga: 5 o más cambios de estatus del mismo usuario
+   * con menos de 1 s entre uno y otro, sin una llamada, WhatsApp o email de ese lead a ±5 s (esos los hace el propio intento).
+   * En esos antiguos solo se quitan los cambios a estatus intermedios (Intentando contacto, Contactado, Por agendar…), nunca un resultado.
+   */
+  function sinMasivos(logs) {
+    const RESULTADO = /→ (Confirmación de cita|En proceso de documentos|Ganado|Perdido)$/; // un resultado nunca se descarta por ráfaga
+    const etapa = logs.filter((x) => x.action === 'Cambio de etapa' && !x.masivo && !RESULTADO.test(str(x.detail))), fuera = new Set();
+    const intentoCerca = {}; logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1) (intentoCerca[x.id] = intentoCerca[x.id] || []).push(x.ts); });
+    const porUser = {}; etapa.forEach((x) => { (porUser[x.user] = porUser[x.user] || []).push(x); });
+    Object.keys(porUser).forEach((u) => {
+      const arr = porUser[u].sort((a, b) => a.ts - b.ts);
+      let ini = 0;
+      for (let i = 1; i <= arr.length; i++) {
+        if (i < arr.length && arr[i].ts - arr[i - 1].ts <= 1000) continue;
+        if (i - ini >= 5) arr.slice(ini, i).forEach((x) => { if (!(intentoCerca[x.id] || []).some((t) => Math.abs(t - x.ts) <= 5000)) fuera.add(x); });
+        ini = i;
+      }
+    });
+    return logs.filter((x) => !(x.action === 'Cambio de etapa' && (x.masivo || fuera.has(x))));
+  }
   async function logsBetween(from, to) {
     const hoy = dayKey(new Date());
     if (Date.now() - pasadosTs > 600000) { pasados.clear(); pasadosTs = Date.now(); }
@@ -1080,7 +1102,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       docs = await pasados.get(k);
       if (to >= hoy) docs = docs.concat(await leerLogs(hoy, to));
     }
-    return docs.slice().sort((a, b) => a.ts - b.ts);
+    return sinMasivos(docs.slice().sort((a, b) => a.ts - b.ts));
   }
 
   const newAgg = () => ({ intentos: 0, llamadas: 0, whatsapp: 0, emails: 0, leads: {}, contactados: {}, agend: 0 });
@@ -1359,5 +1381,6 @@ export function createApi({ fs, db, getEmail, onLive }) {
     return out.join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
+  api.__sinMasivos = sinMasivos; // para las pruebas
   return api;
 }

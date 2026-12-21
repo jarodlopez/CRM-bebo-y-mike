@@ -99,6 +99,19 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
     await api.getReport('cierre', undefined, { usuario: 'all' });
     const fnh = api.ultimoDetalle.filas.find((x) => x.nombre === 'Nuevo Hoy Sin Tocar');
     assert.ok(fnh && fnh.nuevoHoy && !fnh.perdido, JSON.stringify(fnh));
+    // un cambio masivo de estatus no cuenta como lead trabajado ni gestionado
+    const m1 = await api.createLead({ nombre: 'Masivo Uno', whatsapp: '505881' }), m2 = await api.createLead({ nombre: 'Masivo Dos', whatsapp: '505882' });
+    await api.bulkUpdate([m1.id, m2.id], { etapa: 'Contactado' });
+    const rm = await api.getReport('cierre', undefined, { usuario: 'all' });
+    assert.ok(!rm.includes('Masivo Uno') && !api.ultimoDetalle.filas.some((x) => /^Masivo/.test(x.nombre)), 'la edición masiva no es gestión');
+    // ráfaga antigua (sin la marca masivo): 6 cambios en el mismo segundo, sin intentos → fuera; un intento real sí cuenta
+    const t0 = Date.now(), raf = [];
+    for (let i = 0; i < 6; i++) raf.push({ ts: t0 + i, day: h, user: 'yo@x', id: 'R' + i, lead: 'R' + i, action: 'Cambio de etapa', detail: 'Nuevo → Intentando contacto' });
+    raf.push({ ts: t0 + 2, day: h, user: 'yo@x', id: 'R2', lead: 'R2', action: 'Llamada', detail: 'Buzón de voz' });
+    raf.push({ ts: t0 + 3, day: h, user: 'yo@x', id: 'P1', lead: 'P1', action: 'Cambio de etapa', detail: 'Contactado → Perdido' });
+    const quedan = api.__sinMasivos(raf).filter((x) => x.action === 'Cambio de etapa').map((x) => x.id);
+    assert.deepStrictEqual(quedan, ['R2', 'P1'], 'ráfaga antigua: solo quedan el que tuvo intento y el resultado');
+    await api.deleteLeads([m1.id, m2.id]);
     console.log('detalle PDF OK');
   }
   await api.deleteLeads([pl.id]);
