@@ -1343,9 +1343,8 @@ export function createApi({ fs, db, getEmail, onLive }) {
     // detalle estructurado para el PDF (los datos ya están en memoria: no genera lecturas)
     {
       const MOT = /Motivo de pérdida:\s*([^\n]*)/i;
-      // los leads nuevos recibidos hoy aparecen siempre en el detalle, aunque todavía no tengan gestión
-      const nuevosHoy = Array.from(leadById.values()).filter((l) => fechaToKey(l.fecha) === day).map((l) => l.id);
-      const ids = orden.concat(nuevosHoy.filter((id) => !tocados[id]));
+      // solo los leads gestionados: los que no se tocaron no van en el cierre (los nuevos de hoy siguen marcados si se gestionaron)
+      const ids = orden;
       const filas = ids.filter((id) => leadById.get(id)).map((id) => {
         const l = leadById.get(id), f = fechaToKey(l.fecha) || '', que = quehizo(id);
         const perdido = perdidosIds().indexOf(id) !== -1, mm = MOT.exec(str(l.historial));

@@ -90,11 +90,15 @@ assert.ok(rep.includes('SEGUIMIENTO DE CITAS DEL DÍA') && rep.includes('SIN RES
     assert.ok(api.ultimoDetalle.filas.find((x) => x.nombre === 'Perdido Sin Llamada').gestion.includes('perdido'));
     { const L0 = api.ultimoDetalle.filas; assert.ok('origen' in L0[0] && 'canal' in L0[0]); const cf = L0.find((x) => x.f); assert.ok(!cf || /^\d{2}[-/]\d{2}[-/]\d{4}/.test(cf.fechaHora), JSON.stringify(cf)); }
     assert.strictEqual(typeof api.getUltimoDetalle, 'function'); assert.strictEqual((await api.getUltimoDetalle()).day, h);
-    // un lead nuevo de hoy sin gestión también aparece en el detalle, marcado como nuevo de hoy
+    // un lead nuevo de hoy sin gestión NO va en el cierre; si se gestiona, aparece marcado como nuevo de hoy
     const nh = await api.createLead({ nombre: 'Nuevo Hoy Sin Tocar', whatsapp: '505777' });
+    let rc = await api.getReport('cierre', undefined, { usuario: 'all' });
+    assert.ok(!api.ultimoDetalle.filas.some((x) => x.nombre === 'Nuevo Hoy Sin Tocar') && !rc.includes('Nuevo Hoy Sin Tocar'), 'el cierre no lista leads sin gestión');
+    assert.ok(!api.ultimoDetalle.filas.some((x) => x.gestion === 'Sin gestión aún'));
+    await api.registrarIntento(nh.id, 'Llamada', 'No contestó');
     await api.getReport('cierre', undefined, { usuario: 'all' });
     const fnh = api.ultimoDetalle.filas.find((x) => x.nombre === 'Nuevo Hoy Sin Tocar');
-    assert.ok(fnh && fnh.nuevoHoy && fnh.gestion === 'Sin gestión aún' && !fnh.perdido, JSON.stringify(fnh));
+    assert.ok(fnh && fnh.nuevoHoy && !fnh.perdido, JSON.stringify(fnh));
     console.log('detalle PDF OK');
   }
   await api.deleteLeads([pl.id]);
