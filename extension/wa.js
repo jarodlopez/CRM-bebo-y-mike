@@ -13,7 +13,8 @@
   function h(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
 
   var VERSION = (chrome.runtime.getManifest && chrome.runtime.getManifest().version) || '?';
-  var inicio = Date.now(), avisoApp = false;
+  var inicio = Date.now(), avisoApp = false, memo = {};
+  function memoLimpiar() { memo = {}; }
 
   function montar() {
     var p = h('div'); p.id = 'bm-panel';
@@ -84,13 +85,16 @@
     mensaje('Guardando…');
     pedir(pedido).then(function (r) {
       if (!r.ok) return mensaje(r.error || 'No se pudo guardar', true);
-      cur.lead = r.data; pintar(r.data, cur.op); mensaje(ok);
+      cur.lead = r.data; memoLimpiar(); pintar(r.data, cur.op); mensaje(ok);
     });
   }
 
   function cargar(chat) {
+    var m = memo[chat.clave];
+    if (m && Date.now() - m.t < 45000 && m.r.ok && m.r.data.leads.length) { cur.op = m.r.data.opciones; cur.lead = m.r.data.leads[0]; return pintar(cur.lead, cur.op); } // ya lo vimos hace poco: al instante
     vacio('Buscando en el CRM…');
     pedir({ op: 'buscar', tel: chat.tel, nombre: chat.nombre }).then(function (r) {
+      memo[chat.clave] = { t: Date.now(), r: r };
       if (chat.clave !== cur.clave) return;
       if (!r.ok) {
         var extra = null;
@@ -104,7 +108,7 @@
           cr.disabled = true; cr.textContent = 'Creando…';
           pedir({ op: 'crear', tel: chat.tel, nombre: chat.nombre || chat.titulo || '' }).then(function (r2) {
             if (!r2.ok) { cr.disabled = false; cr.textContent = 'Crear lead con este chat'; return vacio(r2.error || 'No se pudo crear', cr); }
-            cur.lead = r2.data.leads[0]; pintar(cur.lead, cur.op); mensaje(r2.data.yaExistia ? 'Ya existía este lead' : 'Lead creado en el CRM');
+            memoLimpiar(); cur.lead = r2.data.leads[0]; pintar(cur.lead, cur.op); mensaje(r2.data.yaExistia ? 'Ya existía este lead' : 'Lead creado en el CRM');
           });
         };
         return vacio('Este contacto no está en el CRM' + (chat.tel ? ' (+' + chat.tel + ')' : '') + '.', cr);
@@ -124,6 +128,7 @@
     pie.appendChild(c);
   }
   function vigilar() {
+    if (document.hidden) return;
     try {
       if (!document.querySelector('#app')) {
         if (!avisoApp && Date.now() - inicio > 20000) { avisoApp = true; salud('mal'); vacio('WhatsApp Web cambió su página y la extensión no la reconoce. Copia el diagnóstico y pásaselo a quien mantiene el CRM.'); }
@@ -140,5 +145,5 @@
 
   chrome.storage.local.get('etiquetas').then(function (c) { if (c.etiquetas && c.etiquetas.length) etiquetasRapidas = c.etiquetas; });
   montar(); vacio('Abre un chat para ver su lead.');
-  setInterval(vigilar, 800);
+  setInterval(vigilar, 1200);
 })();
