@@ -280,7 +280,21 @@ function vistasHtml() {
   return '<div class="lv"><span class="lv-t">Vistas</span>' +
     VISTAS.map(function (v) { var n = S.leads.filter(function (l) { return smartOk(l, v[0]); }).length; return '<button type="button" class="lv-c' + (S.fl.smart === v[0] && flKey(S.fl) === flKey({ smart: v[0] }) ? ' on' : '') + '" data-lv="' + v[0] + '">' + esc(v[1]) + ' <em>' + n + '</em></button>'; }).join('') +
     mias.map(function (v, k) { return '<span class="lv-c mia' + (flKey(v.f) === cur ? ' on' : '') + '"><button type="button" data-lvm="' + k + '">' + esc(v.n) + '</button><button type="button" class="lv-x" data-lvx="' + k + '" title="Borrar vista">×</button></span>'; }).join('') +
-    '<button type="button" class="lv-c add" data-lvs="1"' + (flKey(S.fl) === '{}' ? ' disabled title="Pon algún filtro primero"' : '') + '>+ Guardar vista</button></div>';
+    '<button type="button" class="lv-c add" data-lvs="1"' + (flKey(S.fl) === '{}' ? ' disabled title="Pon algún filtro primero"' : '') + '>+ Guardar vista</button></div>' + filtrosActivos();
+}
+/* aviso visible cuando la lista o el pipeline no muestran todos los leads */
+function filtrosActivos() {
+  var f = S.fl || {}, b = [], dm = function (k) { return String(k).split('-').reverse().join('/'); };
+  if (f.from || f.to) b.push('Creados ' + (f.from && f.to ? 'del ' + dm(f.from) + ' al ' + dm(f.to) : f.from ? 'desde ' + dm(f.from) : 'hasta ' + dm(f.to)));
+  if (f.q) b.push('Búsqueda «' + f.q + '»');
+  if (f.smart) { var v = VISTAS.filter(function (x) { return x[0] === f.smart; })[0]; b.push('Vista ' + (v ? v[1] : f.smart)); }
+  if (f.etapa) b.push('Etapa ' + f.etapa);
+  ['owner', 'canal', 'origen', 'ad'].forEach(function (k) { if (f[k]) b.push({ owner: 'Propietario ', canal: 'Canal ', origen: 'Origen ', ad: 'Anuncio ' }[k] + f[k]); });
+  if (f.tipo) b.push(f.tipo === 'nuevo' ? 'Solo nuevos del mes' : 'Solo reactivación');
+  if (f.due) b.push(f.due === 'hoy' ? 'Seguimiento vence hoy' : 'Sin seguimiento');
+  if (!b.length) return '';
+  var n = filtered(S.lmode === 'pipe').length;
+  return '<div class="fa">' + svg('alert') + '<span>Mostrando <b>' + n + '</b> de ' + S.leads.length + ' leads · filtros: ' + esc(b.join(' · ')) + '</span><button type="button" class="btn s" data-clear>Quitar filtros</button></div>';
 }
 function aplicarVista(f) { S.fl = Object.assign({ q: '', etapa: '', canal: '', owner: '', origen: '', ad: '', due: '', tipo: '', from: '', to: '', smart: '' }, f); S.page = 0; buildFilters(); render(); }
 document.addEventListener('click', function (e) {

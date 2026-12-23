@@ -321,6 +321,16 @@ try {
   await pg.click('nav [data-v=list]');
   await pg.click('nav [data-v=list]'); await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col');
   ok(!(await pg.locator('.col h4').allInnerTexts()).some((t) => t.includes('Reactivación')), 'el pipeline no muestra la columna Reactivación');
+  await pg.evaluate(() => { for (let k = 0; k < 45; k++) S.leads.push({ id: 'pp' + k, nombre: 'Prueba Pipe ' + k, etapa: 'Intentando contacto', fecha: '12/01/2026 9:00am', _t: Date.now() - k * 1000, propietario: 'Unassigned', historial: '', tareas: [], intentos: 1 }); renderPipe(); });
+  { const col = pg.locator('.col[data-stage="Intentando contacto"]');
+    ok((await col.locator('.k').count()) === 40 && /faltan 5/.test(await col.locator('[data-kmore]').innerText()), 'pipeline: muestra 40 y avisa cuántos faltan');
+    await col.locator('[data-kmore]').click(); await pg.waitForFunction(() => document.querySelectorAll('.col[data-stage="Intentando contacto"] .k').length === 45);
+    ok(true, 'pipeline: «Ver más» muestra el resto de la columna'); }
+  await pg.evaluate(() => { S.fl.from = today(); S.fl.to = today(); render(); });
+  ok(/Mostrando \d+ de \d+ leads · filtros: Creados del/.test(await pg.innerText('#lvBar .fa')), 'aviso visible cuando un filtro de fechas recorta el pipeline');
+  await pg.click('#lvBar .fa [data-clear]'); await pg.waitForFunction(() => !document.querySelector('#lvBar .fa') && !S.fl.from);
+  ok(true, '«Quitar filtros» vuelve a mostrar todos');
+  await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^pp/.test(l.id)); S.pipeN = {}; render(); });
   ok(await pg.isHidden('#tbl') && await pg.isVisible('#kanban'), 'Leads: el modo Pipeline de trabajo oculta la tabla');
   // edición masiva desde el pipeline
   const kids = await pg.$$eval('.k', (els) => els.slice(0, 2).map((e) => e.dataset.id));

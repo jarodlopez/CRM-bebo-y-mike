@@ -435,11 +435,11 @@ function renderPipe(){
   rows.forEach(function(l){(by[l.etapa]||(by[l.etapa]=[])).push(l)});
   var t=today();
   $('kanban').innerHTML=S.stages.filter(function(s){return s!==REACT}).map(function(s){
-    var arr=by[s].sort(function(a,b){return b._t-a._t}),show=arr.slice(0,40);
+    var arr=by[s].sort(function(a,b){return b._t-a._t}),lim=(S.pipeN&&S.pipeN[s])||40,show=arr.slice(0,lim);
     return '<div class="col c'+(ST_N[s]!=null?ST_N[s]:0)+'" data-stage="'+esc(s)+'"><h4><span><input type="checkbox" class="kcol" title="Seleccionar toda la columna"'+(arr.length&&arr.every(function(x){return S.sel[x.id]})?' checked':'')+'> '+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
       show.map(function(l){return '<div class="k c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+(S.sel[l.id]?' sel':'')+'" draggable="true" data-id="'+l.id+'"><input type="checkbox" class="kcb"'+(S.sel[l.id]?' checked':'')+'><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+(typeof kExtra==='function'?kExtra(l):'')+
         (l.proximo?'<div class="'+(l.proximo<=t?'due':'user')+'">Seguimiento: '+esc(l.proximo)+'</div>':'')+'</div>'}).join('')+
-      (arr.length>40?'<div class="user" style="text-align:center">+'+(arr.length-40)+' más (usa filtros o la vista Tabla)</div>':'')+'</div>';
+      (arr.length>lim?'<button type="button" class="btn s k-more" data-kmore="'+esc(s)+'">Ver '+Math.min(60,arr.length-lim)+' más · faltan '+(arr.length-lim)+'</button>':'')+'</div>';
   }).join('');
   updBulk();
 }
@@ -454,6 +454,7 @@ $('kanban').addEventListener('drop',function(e){
 });
 $('kanban').addEventListener('click',function(e){
   var t=e.target;
+  var km=t.closest('[data-kmore]');if(km){S.pipeN=S.pipeN||{};S.pipeN[km.dataset.kmore]=((S.pipeN[km.dataset.kmore])||40)+60;renderPipe();return}
   if(t.classList.contains('kcol')){var st=t.closest('.col').dataset.stage;S.leads.forEach(function(l){});filtered(true).forEach(function(l){if(l.etapa===st){if(t.checked)S.sel[l.id]=1;else delete S.sel[l.id]}});renderPipe();return}
   if(t.classList.contains('kcb')){var kk=t.closest('.k'),id=kk.dataset.id;if(t.checked)S.sel[id]=1;else delete S.sel[id];kk.classList.toggle('sel',t.checked);updBulk();return}
   var k=t.closest('.k');if(k)openLead(k.dataset.id)});
