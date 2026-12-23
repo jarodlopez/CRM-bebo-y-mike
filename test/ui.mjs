@@ -27,6 +27,7 @@ const CSV = 'Fecha de creación,Nombre,Correo electrónico,Origen,Canal,Etapa,Pr
 const SHEET_OK = '{"ok":true,"result":{"nuevos":0,"actualizados":0,"omitidos":0,"diasEscritos":0,"filas":[]}}';
 const srv = spawn('node', [path.join(ROOT, 'serve.js')], { stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r) => srv.stdout.once('data', r));
+let reportePdfHtmlT;
 const ok = (c, m) => { if (!c) throw new Error('FALLÓ: ' + m); console.log('OK:', m); };
 let browser;
 try {
@@ -239,6 +240,8 @@ try {
   const pdfH = await pg.evaluate((x) => reportePdfHtml(x, 'Reporte'), t);
   ok(/Bebo &amp; Mike/.test(pdfH) && pdfH.includes('logo-bm.png') && pdfH.includes('#E10600') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: logo de Bebo y Mike, rojo y negro, sin Kodialabs');
   ok(!/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/u.test(pdfH.replace(/<style>[\s\S]*?<\/style>/, '')), 'el PDF no lleva emojis');
+  ok(!/<h2><svg/.test(pdfH) && /class="(li|ln) z"/.test(reportePdfHtmlT = await pg.evaluate(() => reportePdfHtml('x *T*\n*s*\n\n\ud83d\udcca *Resumen*\n- Llamadas: 0 · WhatsApp: 0\n- Citas: 2\n- Ana: Seguimiento: 24-12-2026', 'R'))) && /<div class="li">Ana: Seguimiento/.test(reportePdfHtmlT) && /<div class="li">Citas: 2/.test(reportePdfHtmlT), 'PDF limpio: títulos sin icono repetido y líneas en cero en gris');
+  if (SH) { const c2 = await pg.context().browser().newContext({ viewport: { width: 800, height: 1000 } }); const p2 = await c2.newPage(); await p2.setContent(pdfH); await p2.screenshot({ path: process.env.SHOTS + '/pdf-cierre.png', fullPage: true }); await c2.close(); }
   // el botón PDF real debe llevar la tabla de detalle (datos que vienen de window.api, no de core directo)
   await pg.click('#repPdf'); await pg.waitForSelector('iframe', { state: 'attached' }); await pg.waitForTimeout(500);
   const ifr = await pg.evaluate(() => { const f = document.querySelector('iframe'); return f.contentDocument.documentElement.outerHTML; });
