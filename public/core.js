@@ -51,6 +51,17 @@ export const CONFIG = {
     asistencia: ['SI ✅', 'NO 🚫', 'Reagendar'],
     cierre: ['SI ✅', 'En proceso', 'NO 🚫']
   },
+  // por qué se pierde un negocio (lista corta para poder contarlos; siempre se puede añadir un detalle)
+  MOTIVOS_PERDIDA: ['Precio o mensualidad', 'Crédito no aprobado', 'Compró en otro dealer', 'No contesta', 'Solo estaba mirando', 'Otro'],
+  // perfil de compra: lo que un vendedor necesita saber antes de la cita. «q» = cómo se pregunta por teléfono
+  PERFIL: [
+    { k: 'pfCuando', t: '¿Cuándo compra?', c: 'cuándo compra', o: ['Este mes', '1 a 3 meses', 'Más adelante', 'Solo mirando'] },
+    { k: 'pfPago', t: 'Forma de pago', c: 'forma de pago', o: ['Contado', 'Financiado', 'No ha decidido'] },
+    { k: 'pfCredito', t: 'Crédito (según el cliente)', c: 'crédito', o: ['Bueno', 'Regular', 'Con problemas', 'No sabe'] },
+    { k: 'pfPronto', t: 'Pronto disponible', c: 'pronto', ph: 'Ej. $2,000' },
+    { k: 'pfMensual', t: 'Mensualidad que busca', c: 'mensualidad', ph: 'Ej. $400' },
+    { k: 'pfTrade', t: 'Trade-in', c: 'trade-in', ph: 'Modelo y año, o «No tiene»' }
+  ],
   REPORT_START_HOUR: 8,
   REPORT_END_HOUR: 17,
   DIAS_HABILES: [1, 2, 3, 4, 5] // 0=dom ... 6=sáb
@@ -60,7 +71,7 @@ const AGENDADAS = ['Confirmación de cita', 'En proceso de documentos', 'Ganado'
 const ACTIVAS = ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Por reagendar']; // leads que siguen en la cadencia de seguimiento
 const SEGUIMIENTO = ['Confirmación de cita', 'En proceso de documentos']; // ya agendados: entran a la cola por sus propias reglas (cita de hoy, asistencia sin marcar, documentos detenidos)
 const MOTIVO_TXT = { citahoy: 'Cita hoy', asistencia: 'Asistencia sin marcar', recordatorio: 'Cita mañana', vencido: 'Seguimiento vencido', tarea: 'Tarea de hoy', sinfecha: 'Cita sin fecha',
-  cerrar: 'Respondió: cerrar cita', agendar: 'Por agendar: fijar cita', docs: 'Documentos detenidos', rescate: 'Sin trabajar {n} días', primero: 'Primer contacto', cadencia: 'Cadencia', reactivacion: 'Reactivación' };
+  hoy: 'Seguimiento para hoy', cerrar: 'Respondió: cerrar cita', agendar: 'Por agendar: fijar cita', docs: 'Documentos detenidos', rescate: 'Sin tocar {n} días', primero: 'Primer contacto', cadencia: 'Seguimiento día {d}', reactivacion: 'Reactivación' };
 /** Estatus que toca tras un intento de contacto (solo avanza, y solo desde Nuevo / Intentando contacto / Contactado):
  *  sin respuesta -> Intentando contacto · respondió -> Contactado · pidió agendar -> Por agendar. '' = no cambia. */
 export function etapaTrasIntento(etapa, texto) {
@@ -78,13 +89,14 @@ const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado',
-  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia', 'etapaDesde']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
+  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia', 'etapaDesde',
+  'pfCuando', 'pfPago', 'pfCredito', 'pfPronto', 'pfMensual', 'pfTrade']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
 const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
 const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
 const EDITABLE = ['nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'telefono', 'telefono2',
   'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'etiquetas', 'vehiculo', 'citaFecha', 'proxAccion', 'reactivado',
-  'asistencia', 'cierre', 'secuencia'];
+  'asistencia', 'cierre', 'secuencia', 'pfCuando', 'pfPago', 'pfCredito', 'pfPronto', 'pfMensual', 'pfTrade'];
 // encabezados de la hoja de Google (CSV) -> campo
 export const CSV_HEADERS = {
   'Fecha de creación': 'fecha', 'Nombre': 'nombre', 'Correo electrónico': 'correo', 'Origen': 'origen',
@@ -93,13 +105,20 @@ export const CSV_HEADERS = {
   'Número de WhatsApp': 'whatsapp', 'Prioridad': 'prioridad', 'Último contacto': 'ultimoContacto',
   'Próximo seguimiento': 'proximo', 'Historial': 'historial', 'CRM ID': 'id',
   'Vehículo de interés': 'vehiculo', 'Fecha y hora de la cita': 'citaFecha', 'Próxima acción': 'proxAccion',
-  'Reactivación': 'reactivado', 'Asistencia': 'asistencia', 'Cierre - Pago': 'cierre'
+  'Reactivación': 'reactivado', 'Asistencia': 'asistencia', 'Cierre - Pago': 'cierre',
+  'Cuándo compra': 'pfCuando', 'Forma de pago': 'pfPago', 'Crédito': 'pfCredito', 'Pronto': 'pfPronto', 'Mensualidad': 'pfMensual', 'Trade-in': 'pfTrade'
 };
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 // ---------- fechas ----------
 const pad = (n) => String(n).padStart(2, '0');
 export const dayKey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** "2026-12-20" -> "20 dic" (con el año solo si no es el actual): el formato de fecha de toda la interfaz. */
+export function fechaHum(k) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(k || '')); if (!m) return String(k || '');
+  return +m[3] + ' ' + (MES3[+m[2] - 1] || '') + (+m[1] === new Date().getFullYear() ? '' : ' ' + m[1]);
+}
 const stampDMY = (d) => pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 export function fechaFmt(d) {
   const h = d.getHours();
@@ -119,6 +138,15 @@ export function fechaCreacion(v) {
 export function fechaToKey(s) {
   const m = /(\d+)\/(\d+)\/(\d+)/.exec(String(s || ''));
   return m ? m[3] + '-' + pad(+m[1]) + '-' + pad(+m[2]) : '';
+}
+/** Ajustes compartidos por el equipo (config/ajustes): gasto por anuncio y metas. Solo números positivos y claves conocidas. */
+const METAS = ['int', 'llam', 'agm', 'pi', 'pa'];
+export function limpiarAjustes(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const r = { gastos: {}, metas: {} }, g = o.gastos || {}, m = o.metas || {};
+  Object.keys(g).slice(0, 500).forEach((k) => { const v = Math.round(Number(g[k]) * 100) / 100; if (/^[\w.-]{1,60}$/.test(k) && v > 0 && v < 1e7) r.gastos[k] = v; });
+  METAS.forEach((k) => { const v = Math.round(Number(m[k])); if (v > 0 && v < 100000) r.metas[k] = v; });
+  return r;
 }
 // ---------- secuencias: pasos planos <-> cadencia agrupada por día ----------
 const ETQ = { Llamada: 'Llamar', WhatsApp: 'WhatsApp', Email: 'Email' };
@@ -309,9 +337,12 @@ export function createApi({ fs, db, getEmail, onLive }) {
   let seqCfg = limpiarSecuencias(seqDefault()), seqGrupos = {};
   function usarSecuencias(cfg) { seqCfg = limpiarSecuencias(cfg); seqGrupos = {}; seqCfg.secuencias.forEach((q) => { seqGrupos[q.id] = agruparPasos(q.pasos); }); }
   usarSecuencias(seqDefault());
+  let ajustes = limpiarAjustes({});
+  const leerAjustes = (snap) => { const a = snap.docs.find((x) => x.id === 'ajustes'); try { return limpiarAjustes(a ? JSON.parse(a.data().json || '{}') : {}); } catch (e) { return limpiarAjustes({}); } };
   async function cargarConfig() {
     try {
       const snap = await getDocs(query(collection(db, 'config')));
+      ajustes = leerAjustes(snap);
       const d = snap.docs.find((x) => x.id === 'secuencias');
       usarSecuencias(d ? JSON.parse(d.data().json || '{}') : seqDefault());
     } catch (e) { /* sin config: se queda con la secuencia por defecto */ }
@@ -360,7 +391,8 @@ export function createApi({ fs, db, getEmail, onLive }) {
     return Math.round((new Date(+pb[0], +pb[1] - 1, +pb[2]) - new Date(+pa[0], +pa[1] - 1, +pa[2])) / 86400000);
   };
   /**
-   * Los leads en Nuevo / Por agendar / Por reagendar que no responden en DIAS_SIN_RESPUESTA días pasan a la cola de Reactivación (salen del pipeline).
+   * Los leads activos (ACTIVAS: de Nuevo a Por reagendar) que no responden en DIAS_SIN_RESPUESTA días pasan a la cola de Reactivación (salen del pipeline).
+   * Se quedan los que tienen algo acordado: un seguimiento, una cita o una tarea pendiente con fecha de hoy en adelante (y 2 días más de margen para hacerlo).
    * El plazo cuenta desde el día en que se cargaron al CRM (campo «cargado», separado de la fecha del formulario), la última respuesta o el último reintegro.
    * Los leads que no tienen «cargado» (anteriores a esta regla) lo reciben hoy: su plazo empieza hoy.
    */
@@ -372,7 +404,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
     return respondio ? 'Contactado' : 'No contacto';
   }
   async function barridoReactivacion() {
-    const hoy = dayKey(new Date()), ops = [], movidos = [];
+    const hoy = dayKey(new Date()), ops = [], movidos = [], margen = addDays(hoy, -2);
     const activas = ACTIVAS;
     const fecha = (v) => (/^\d{4}-\d{2}-\d{2}/.test(str(v)) ? str(v).substring(0, 10) : '');
     Array.from(cache.values()).forEach((l) => {
@@ -384,6 +416,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       if (activas.indexOf(l.etapa) === -1) return;
       const base = [l.cargado, l.ultRespuesta, l.reintegro].map(fecha).filter(Boolean).sort().pop();
       if (diasEntre(base, hoy) < CONFIG.DIAS_SIN_RESPUESTA) return;
+      if ([l.proximo, l.citaFecha].concat((l.tareas || []).filter((t) => !t.hecha).map((t) => t.fecha)).some((v) => fecha(v) >= margen)) return; // hay algo acordado con el cliente
       const line = '[' + stampDMY(new Date()) + '] sistema: Sin respuesta en ' + (CONFIG.DIAS_SIN_RESPUESTA - 1) + ' días: pasa a Reactivación';
       const motivo = motivoReactivacion(l);
       const p = { etapa: CONFIG.STAGE_REACT, etapaDesde: hoy, reactivacionFecha: hoy, reactivacionMotivo: motivo, historial: prepend(l.historial, line.replace('pasa a Reactivación', 'pasa a Reactivación (' + motivo + ')')) };
@@ -397,14 +430,16 @@ export function createApi({ fs, db, getEmail, onLive }) {
   }
 
   const api = {
-    async getBootstrap() {
-      pasados.clear();
+    /** opts.todo: vuelve a leer también la bitácora de días pasados (botón «Recargar»). */
+    async getBootstrap(opts) {
+      if (opts && opts.todo) pasados.clear();
       await Promise.all([loadLeads(), cargarConfig()]);
       const movidos = await barridoReactivacion();
       return {
         movidos,
         leads: Array.from(cache.values()),
-        secuencias: seqCfg,
+        secuencias: seqCfg, ajustes,
+        motivosPerdida: CONFIG.MOTIVOS_PERDIDA, perfil: CONFIG.PERFIL,
         stages: CONFIG.STAGES, owners: CONFIG.OWNERS, priorities: CONFIG.PRIORITIES, presets: CONFIG.PRESETS,
         opciones: CONFIG.OPCIONES, resultados: CONFIG.RESULTADOS, resAgendar: CONFIG.RES_AGENDAR, maxIntentos: CONFIG.MAX_INTENTOS,
         user: String(getEmail() || '')
@@ -418,7 +453,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       Array.from(new Set((ids || []).map(String))).forEach((id) => {
         const before = cache.get(id);
         if (!before || before.etapa !== CONFIG.STAGE_REACT) return;
-        const p = { etapa: CONFIG.STAGES[0], reintegro: hoy, reactivado: 'Sí', reactivacionFecha: '', reactivacionMotivo: '' };
+        const p = { etapa: CONFIG.STAGES[0], etapaDesde: hoy, reintegro: hoy, reactivado: 'Sí', reactivacionFecha: '', reactivacionMotivo: '' };
         const after = Object.assign({}, before, p);
         ops.push(['update', doc(db, 'leads', id), p]);
         changeOps(before, after, { etapa: p.etapa, reactivado: p.reactivado }).forEach((o) => ops.push(o));
@@ -460,6 +495,19 @@ export function createApi({ fs, db, getEmail, onLive }) {
       return seqCfg;
     },
 
+    /**
+     * Ajustes del equipo. patch = { gastos: { idAnuncio: monto (0 = quitar) }, metas: { llam: 40, … } }.
+     * Antes de guardar se lee lo que haya en la base para no pisar lo que otro dispositivo cambió.
+     */
+    async setAjustes(patch) {
+      patch = patch || {};
+      const act = leerAjustes(await getDocs(query(collection(db, 'config'))));
+      const n = limpiarAjustes({ gastos: Object.assign({}, act.gastos, patch.gastos), metas: Object.assign({}, act.metas, patch.metas) });
+      await commit([['set', doc(db, 'config', 'ajustes'), { json: JSON.stringify(n), actualizado: new Date().toISOString(), por: me() }]]);
+      ajustes = n;
+      return n;
+    },
+
     /** Tareas manuales del lead (llamada, WhatsApp o email) con fecha: se guardan en el mismo documento del lead, sin leer nada más y sin tocar la hoja. */
     async addTarea(id, t) {
       await ensureLeads();
@@ -495,16 +543,18 @@ export function createApi({ fs, db, getEmail, onLive }) {
     // detalle de leads del último reporte de cierre generado (lo usa el PDF); es función para que window.api lo exponga a la interfaz
     async getUltimoDetalle() { return api.ultimoDetalle || null; },
 
-    async bulkUpdate(ids, patch) {
+    /** opts.motivo (solo al pasar a Perdido): se anota «Motivo de pérdida: …» en el historial de cada lead. Es un cambio en lote, no cuenta como gestión. */
+    async bulkUpdate(ids, patch, opts) {
       await ensureLeads();
-      const p = pick(patch);
+      const p = pick(patch), motivo = p.etapa === 'Perdido' ? str(opts && opts.motivo).trim().replace(/\n/g, ' ').substring(0, 200) : '';
       let count = 0;
       for (let i = 0; i < ids.length; i += 150) {
         const ops = [], done = [];
         ids.slice(i, i + 150).forEach((id) => {
           const before = cache.get(String(id));
           if (!before) return;
-          const pp = p.etapa && p.etapa !== str(before.etapa) ? Object.assign({}, p, { etapaDesde: dayKey(new Date()) }) : p;
+          const cambia = p.etapa && p.etapa !== str(before.etapa);
+          const pp = cambia ? Object.assign({}, p, { etapaDesde: dayKey(new Date()) }, motivo ? { historial: prepend(before.historial, '[' + stampDMY(new Date()) + '] ' + user() + ': Motivo de pérdida: ' + motivo) } : {}) : p;
           const after = Object.assign({}, before, pp);
           if (Object.keys(pp).length) ops.push(['update', doc(db, 'leads', before.id), pp]);
           changeOps(before, after, p, { masivo: true }).forEach((o) => ops.push(o)); // edición masiva: no es gestión del lead
@@ -609,7 +659,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         fecha: fechaCreacion(data.fecha), nombre: str(data.nombre).trim(), correo: str(data.correo).trim(),
         origen: str(data.origen) || 'Orgánica', canal: str(data.canal), formulario: str(data.formulario), etapa: CONFIG.STAGES[0], etapaDesde: dayKey(new Date()),
         propietario: str(data.propietario) || 'Unassigned', telefono: str(data.telefono).trim(),
-        whatsapp: str(data.whatsapp).trim(), prioridad: str(data.prioridad), vehiculo: str(data.vehiculo).trim(),
+        whatsapp: str(data.whatsapp).trim(), prioridad: str(data.prioridad), vehiculo: str(data.vehiculo).trim(), pfCuando: str(data.pfCuando),
         historial: notas ? '[' + stampDMY(new Date()) + '] ' + user() + ': ' + notas : '', intentos: 0, cargado: dayKey(new Date())
       });
       const body = Object.assign({}, lead); delete body.id;
@@ -857,13 +907,13 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const ultK = f10(l.ultimoContacto), frio = seqCfg.reglas.sinTocar && diasEntre(ultK || base, hoy) > CONFIG.DIAS_FRIO;
         const fk = fechaToKey(l.fecha), nuevoMes = !fk || fk.substring(0, 7) === hoy.substring(0, 7); // registrado este mes = nuevo; antes = reactivación del mes
         const tarea = (l.tareas || []).filter((x) => !x.hecha && x.fecha <= hoy).sort((a, b) => (a.fecha + a.hora < b.fecha + b.hora ? -1 : 1))[0];
-        const vencido = (!!l.proximo && l.proximo <= hoy) || (!!tarea && tarea.fecha < hoy), futuro = !!l.proximo && l.proximo > hoy;
+        const vencido = (!!l.proximo && l.proximo < hoy) || (!!tarea && tarea.fecha < hoy), paraHoy = !!l.proximo && l.proximo === hoy, futuro = !!l.proximo && l.proximo > hoy;
         let toca = !!sig && sig.desdeDia <= hoy && !futuro;
         const atraso = toca ? diasEntre(sig.desdeDia, hoy) : 0;
         let paso = toca ? 'Día ' + sig.m.dia + ': ' + sig.ac.t : '', sugerencia = toca ? sig.ac.s : '';
         if (tarea) { toca = true; paso = 'Tarea: ' + tarea.tipo + (tarea.nota ? ' · ' + tarea.nota : ''); sugerencia = tarea.tipo === 'Llamada' ? 'Llamar' : tarea.tipo === 'Email' ? 'Email' : 'WhatsApp'; }
         if (tarea && /^No asistió/.test(tarea.nota)) plantilla = 'wa_noasistio';
-        else if (vencido && !toca) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
+        else if ((vencido || paraHoy) && !toca) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
         // reglas de negocio además de la cadencia
         const ultDias = diasEntre(ultK || base, hoy), sinTrabajar = !delHoy.length && !futuro && ultDias > CONFIG.DIAS_FRIO;
         const ultCanal = (/^\[[^\]]*\]\s[^:]*:\s(Llamada|WhatsApp|Email):/m.exec(str(l.historial)) || [])[1] || '';
@@ -871,13 +921,13 @@ export function createApi({ fs, db, getEmail, onLive }) {
         if (seg && !toca) {
           const cf = f10(l.citaFecha);
           if (l.etapa === CONFIG.STAGE_CITA && !cf) { toca = true; paso = 'Cita sin fecha: fijar día y hora'; sugerencia = 'Llamar'; motivo = 'sinfecha'; }
-          else if (l.etapa === CONFIG.STAGE_CITA && cf < hoy && !str(l.asistencia).trim()) { toca = true; paso = 'La cita fue el ' + cf + ': confirmar si asistió o reagendar'; sugerencia = 'Llamar'; motivo = 'asistencia'; }
+          else if (l.etapa === CONFIG.STAGE_CITA && cf < hoy && !str(l.asistencia).trim()) { toca = true; paso = 'La cita fue el ' + fechaHum(cf) + ': confirmar si asistió o reagendar'; sugerencia = 'Llamar'; motivo = 'asistencia'; }
           else if (l.etapa === CONFIG.STAGE_CITA && cf === hoy && !delHoy.length) { toca = true; paso = 'Cita hoy: confirmar que viene'; sugerencia = 'WhatsApp'; motivo = 'citahoy'; }
           else if (l.etapa === 'En proceso de documentos' && sinTrabajar) { toca = true; paso = 'Documentos sin movimiento hace ' + ultDias + ' días'; sugerencia = 'Llamar'; motivo = 'docs'; }
         } else if (!seg && !toca && seqCfg.reglas.sinTocar && sinTrabajar) {
-          toca = true; paso = 'Sin trabajar hace ' + ultDias + ' días'; sugerencia = ultCanal === 'Llamada' ? 'WhatsApp' : 'Llamar'; motivo = 'rescate';
+          toca = true; paso = 'Sin tocar hace ' + ultDias + ' días'; sugerencia = ultCanal === 'Llamada' ? 'WhatsApp' : 'Llamar'; motivo = 'rescate';
         }
-        if (!toca) paso = futuro ? 'Contacto programado para ' + l.proximo : sig ? 'Próximo: día ' + sig.m.dia + ' (' + sig.desdeDia + ')' : 'Cadencia completa';
+        if (!toca) paso = futuro ? 'Seguimiento programado para el ' + fechaHum(l.proximo) : sig ? 'Próximo contacto: ' + fechaHum(sig.desdeDia) : 'Secuencia completa';
         // prioridad: qué se trabaja primero (más alto = antes)
         let prio = 0;
         if (toca) {
@@ -885,6 +935,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
           if (motivo === 'citahoy') prio = 92;
           else if (motivo === 'asistencia') prio = 88;
           else if (vencido) { prio = 85; motivo = motivo || 'vencido'; }
+          else if (paraHoy) { prio = 82; motivo = motivo || 'hoy'; }
           else if (tarea) { prio = 80; motivo = 'tarea'; }
           else if (motivo === 'sinfecha') prio = 78;
           else if (cerrar || l.etapa === 'Por agendar') { prio = motivo === 'rescate' ? 77 : 75; if (motivo !== 'rescate') motivo = cerrar ? 'cerrar' : 'agendar'; }
@@ -895,9 +946,9 @@ export function createApi({ fs, db, getEmail, onLive }) {
         }
         const grupo = exito ? 'exito' : toca ? (delHoy.length ? 'sinexito' : 'pendiente') : delHoy.length ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-          proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
+          proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, paraHoy, intentos: l.intentos, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
           sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy),
-          canal: tarea ? tarea.tipo : toca && sig ? sig.ac.canal : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' || grupo === 'sinexito' ? prio : 0, motivo, motivoTxt: MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias) : '',
+          canal: tarea ? tarea.tipo : toca && sig ? sig.ac.canal : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' || grupo === 'sinexito' ? prio : 0, motivo, motivoTxt: motivo === 'cadencia' && (!sig || !sig.m.dia) ? 'Completar el primer contacto' : MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias).replace('{d}', sig ? sig.m.dia : '') : '',
           extra: toca && grupo !== 'exito' && opc.length && !arr.some((a) => a.canal === 'Email') ? 'Tiene correo: también puedes enviarle un email (opcional)' : '' };
       });
       // regla: citas de mañana → recordatorio hoy (si nadie las ha contactado hoy)
@@ -912,7 +963,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
           const it = porId[l.id];
           if (it) { if (!dh.length) Object.assign(it, rec, { grupo: 'pendiente' }); else if (SEGUIMIENTO.indexOf(it.etapa) !== -1) Object.assign(it, rec, { sugerencia: '', grupo: ex ? 'exito' : 'completo', prio: 0 }); else it.cita = true; return; }
           items.push(Object.assign({ id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-            proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido: false, tipo: 'cita', hoy: dh.length,
+            proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido: false, paraHoy: false, intentos: l.intentos, tipo: 'cita', hoy: dh.length,
             grupo: ex ? 'exito' : dh.length ? 'completo' : 'pendiente', fecha: l.fecha, ts: fechaTs(l.fecha), dia: 0, atraso: 0, pasos: [], detalle: detalleIntentos(dh), frio: false, extra: '' }, rec));
         });
       }
@@ -1028,7 +1079,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
 
   // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
   let chain = Promise.resolve();
-  ['getBootstrap', 'setSecuencias', 'reactivarLeads', 'updateLead', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'setSecuencias', 'setAjustes', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });
@@ -1104,7 +1155,8 @@ export function createApi({ fs, db, getEmail, onLive }) {
   }
 
   // La bitácora de días ya cerrados no cambia (cada acción se registra con el día en que ocurre): se lee una vez y se reutiliza.
-  // Solo se consulta en vivo desde «hoy». «Recargar» (getBootstrap) y los 10 minutos vacían esta memoria.
+  // Solo se consulta en vivo desde «hoy». «Recargar» y las 6 horas vacían esta memoria (al cambiar de día la clave cambia sola).
+  // Antes se vaciaba cada 10 minutos y cada vez que se volvía a la pestaña: releía miles de registros que ya no cambian.
   const pasados = new Map();
   let pasadosTs = 0;
   async function leerLogs(from, to) {
@@ -1135,7 +1187,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
   }
   async function logsBetween(from, to) {
     const hoy = dayKey(new Date());
-    if (Date.now() - pasadosTs > 600000) { pasados.clear(); pasadosTs = Date.now(); }
+    if (Date.now() - pasadosTs > 6 * 36e5) { pasados.clear(); pasadosTs = Date.now(); }
     let docs;
     if (from >= hoy) docs = await leerLogs(from, to);
     else {

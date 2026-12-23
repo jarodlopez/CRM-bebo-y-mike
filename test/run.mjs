@@ -496,7 +496,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     // lead sin trabajar 3+ días entra a la cola aunque la cadencia no le toque nada
     await api2.setSecuencias({ secuencias: [{ id: 'base', nombre: 'Solo email', pasos: [{ dia: 0, canal: 'Email', t: 'Email' }] }] });
     const g5 = await api2.createLead({ nombre: 'Cola Rescate', whatsapp: '508105' }); fs2.store.data.leads[g5.id].cargado = dK(-5); await api2.getBootstrap();
-    { const x = (await api2.getCola()).items.find((i) => i.id === g5.id); assert.ok(x.grupo === 'pendiente' && x.motivo === 'rescate' && x.motivoTxt === 'Sin trabajar 5 días' && x.sugerencia === 'Llamar', 'rescate: ' + JSON.stringify(x)); }
+    { const x = (await api2.getCola()).items.find((i) => i.id === g5.id); assert.ok(x.grupo === 'pendiente' && x.motivo === 'rescate' && x.motivoTxt === 'Sin tocar 5 días' && x.sugerencia === 'Llamar', 'rescate: ' + JSON.stringify(x)); }
     await api2.setSecuencias({ secuencias: [{ id: 'base', nombre: 'Solo email', pasos: [{ dia: 0, canal: 'Email', t: 'Email' }] }], reglas: { sinTocar: false } });
     { const x = (await api2.getCola()).items.find((i) => i.id === g5.id); assert.ok(x.grupo !== 'pendiente', 'sin la regla, el lead sin trabajar no entra'); }
     await api2.setSecuencias({});
@@ -541,4 +541,55 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     console.log('estatus automáticos OK');
   }
   console.log('tareas OK');
+}
+
+// --- perfil de compra, motivo en lote, ajustes compartidos, seguimiento para hoy y excepciones del paso a Reactivación
+{
+  const { fechaHum, limpiarAjustes } = await import('../public/core.js');
+  const dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); };
+  const D = {}, L = () => fs.store.data.leads;
+  const a = createApi({ fs, db: D, getEmail: () => email }); await a.getBootstrap();
+  assert.strictEqual(fechaHum('2020-02-05'), '5 feb 2020'); assert.strictEqual(fechaHum(new Date().getFullYear() + '-12-20T10:00'), '20 dic'); assert.strictEqual(fechaHum(''), '');
+  // perfil
+  const p1 = await a.createLead({ nombre: 'Perfil Prueba', whatsapp: '+17875550101', pfCuando: 'Este mes' });
+  assert.strictEqual(p1.pfCuando, 'Este mes');
+  const p2 = await a.updateLead(p1.id, { pfPago: 'Financiado', pfPronto: '$2,000', pfTrade: 'Corolla 2018' });
+  assert.deepStrictEqual([p2.pfCuando, p2.pfPago, p2.pfPronto, p2.pfTrade, L()[p1.id].pfPago], ['Este mes', 'Financiado', '$2,000', 'Corolla 2018', 'Financiado']);
+  assert.ok(!Object.keys(sheetLead(p2)).some((k) => /^pf/.test(k)), 'el perfil no viaja a la hoja');
+  // motivo de pérdida en lote: queda en el historial de cada uno y no cuenta como nota (gestión) del día
+  const m1 = await a.createLead({ nombre: 'Lote Uno' }), m2 = await a.createLead({ nombre: 'Lote Dos' });
+  await a.updateLead(m2.id, { etapa: 'Perdido' }); const h2 = L()[m2.id].historial;
+  await a.bulkUpdate([m1.id, m2.id], { etapa: 'Perdido' }, { motivo: 'No contesta' });
+  assert.match(L()[m1.id].historial, /: Motivo de pérdida: No contesta$/); assert.strictEqual(L()[m2.id].historial, h2, 'el que ya estaba perdido no se toca');
+  assert.ok(!Object.values(fs.store.data.log).some((x) => x.id === m1.id && x.action === 'Nota'));
+  await a.bulkUpdate([p1.id], { prioridad: 'Alta' }, { motivo: 'No aplica' }); assert.ok(!/Motivo/.test(L()[p1.id].historial || ''), 'el motivo solo se anota al pasar a Perdido');
+  // ajustes: se juntan con lo que haya en la base, no se pisan
+  assert.deepStrictEqual(limpiarAjustes({ gastos: { 1: '50.5', 2: -3, 'x y': 5 }, metas: { llam: 40, otra: 9, int: 0 } }), { gastos: { 1: 50.5 }, metas: { llam: 40 } });
+  const b = createApi({ fs, db: D, getEmail: () => email }); await b.getBootstrap();
+  await a.setAjustes({ gastos: { ad1: 100 } }); await b.setAjustes({ metas: { llam: 45 }, gastos: { ad2: 20 } });
+  assert.deepStrictEqual((await a.getBootstrap()).ajustes, { gastos: { ad1: 100, ad2: 20 }, metas: { llam: 45 } });
+  await a.setAjustes({ gastos: { ad1: 0 } }); assert.deepStrictEqual((await b.getBootstrap()).ajustes.gastos, { ad2: 20 });
+  assert.ok(fs.store.data.config.ajustes && (!fs.store.data.config.secuencias || fs.store.data.config.secuencias.json), 'no toca los otros documentos de config');
+  // seguimiento para hoy ≠ vencido
+  const h = await a.createLead({ nombre: 'Para Hoy', whatsapp: '+17875550102' }), v = await a.createLead({ nombre: 'Ya Vencido', whatsapp: '+17875550103' });
+  await a.updateLead(h.id, { etapa: 'Contactado', proximo: dK(0) }); await a.updateLead(v.id, { etapa: 'Contactado', proximo: dK(-1) });
+  { const it = (await a.getCola()).items, H = it.find((x) => x.id === h.id), V = it.find((x) => x.id === v.id);
+    assert.ok(H.paraHoy && !H.vencido && H.motivoTxt === 'Seguimiento para hoy' && H.grupo === 'pendiente', JSON.stringify(H));
+    assert.ok(V.vencido && !V.paraHoy && V.motivoTxt === 'Seguimiento vencido' && V.prio > H.prio, JSON.stringify(V)); }
+  // Reactivación: lo que tiene algo acordado no se mueve; al reactivar, la etapa cuenta desde hoy
+  const mk = async (nombre, campos) => { const l = await a.createLead({ nombre }); Object.assign(L()[l.id], { cargado: dK(-12) }, campos); return l.id; };
+  const ids = [await mk('R Nada', {}), await mk('R Seguimiento', { proximo: dK(3) }), await mk('R Cita', { citaFecha: dK(1) + 'T10:00', etapa: 'Por agendar' }),
+    await mk('R Tarea', { tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(0), hecha: false }] }), await mk('R Tarea hecha', { tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(0), hecha: true }] }), await mk('R Ayer', { proximo: dK(-1) }), await mk('R Viejo', { proximo: dK(-5) })];
+  const mv = (await a.getBootstrap()).movidos;
+  assert.deepStrictEqual(ids.map((x) => mv.includes(x)), [true, false, false, false, true, false, true]);
+  L()[ids[0]].etapaDesde = '2020-01-01'; await a.getBootstrap(); await a.reactivarLeads([ids[0]]); assert.strictEqual(L()[ids[0]].etapaDesde, dK(0));
+  // volver a la pestaña no relee la bitácora de días pasados; «Recargar» sí
+  Object.assign(fs.store.data.log, { zz1: { ts: 1, day: dK(-3), user: 'x', id: ids[1], lead: 'R', action: 'Llamada', detail: 'Buzón de voz' } });
+  await a.getBootstrap({ todo: true }); await a.getCola();
+  await a.getBootstrap(); let r0 = fs.store.reads; await a.getCola(); assert.strictEqual(fs.store.reads - r0, 1, 'solo lee el día de hoy');
+  await a.getBootstrap({ todo: true }); r0 = fs.store.reads; await a.getCola(); assert.strictEqual(fs.store.reads - r0, 2, 'Recargar relee todo');
+  // dos tareas casi a la vez no se pisan
+  await Promise.all([a.addTarea(h.id, { tipo: 'Llamada', nota: 'una' }), a.addTarea(h.id, { tipo: 'WhatsApp', nota: 'dos' })]); assert.strictEqual(L()[h.id].tareas.length, 2);
+  await a.deleteLeads([p1.id, m1.id, m2.id, h.id, v.id].concat(ids)); delete fs.store.data.log.zz1;
+  console.log('perfil, ajustes y excepciones de Reactivación OK');
 }
