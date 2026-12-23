@@ -165,7 +165,8 @@ function enEtapa(l) {
    Prioridad de la cola: primero los que entraron hoy y esperan, luego por puntuación
    =================================================================== */
 function prioCola(items) {
-  var w = function (i) { var l = byId(i.id); return (l ? leadScore(l).v : 0) + (i.vencido ? 12 : 0) + (i.atraso > 0 ? Math.min(15, i.atraso * 5) : 0) + (i.cita ? 20 : 0); };
+  // la prioridad la pone el núcleo (motivo de negocio); la puntuación del lead desempata dentro del mismo motivo
+  var w = function (i) { var l = byId(i.id); return (i.prio || 0) * 1000 + (l ? leadScore(l).v : 0); };
   var esperando = items.filter(function (i) { return typeof espera === 'function' && espera(i) >= 0; }).sort(function (a, b) { return a.ts - b.ts; });
   var resto = items.filter(function (i) { return !(typeof espera === 'function' && espera(i) >= 0); })
     .map(function (i, k) { return { i: i, k: k, w: w(i) }; }).sort(function (a, b) { return b.w - a.w || a.k - b.k; }).map(function (x) { return x.i; });
@@ -322,3 +323,10 @@ document.addEventListener('click', function (e) {
   if (k === 'sig') { if (typeof cqGo === 'function') cqGo(1); return; }
   var id = S.cur; saveLead(id, { proximo: dMas(+k) }, true).then(function () { toast('Seguimiento: ' + dMas(+k)); if (S.cq && typeof cqGo === 'function') setTimeout(function () { var r = document.getElementById('attRes'); if (r) r.innerHTML = '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>'; }, 50); });
 });
+
+/* etiqueta con el motivo por el que el lead está hoy en la cola */
+var MOTIVO_CLS = { citahoy: 'r', asistencia: 'r', recordatorio: 'r', vencido: 'r', tarea: 'a', sinfecha: 'a', cerrar: 'g', agendar: 'g', docs: 'a', rescate: 'a', primero: 'b', cadencia: '', reactivacion: '' };
+function motivoChip(i) {
+  if (!i || !i.motivoTxt || i.grupo === 'exito' || i.grupo === 'completo' || i.grupo === 'aldia') return '';
+  return ' <span class="mo ' + (MOTIVO_CLS[i.motivo] || '') + '" title="Por qué está en la cola hoy">' + esc(i.motivoTxt) + '</span>';
+}

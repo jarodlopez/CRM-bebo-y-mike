@@ -479,9 +479,32 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     // regla: lead activo frío (más de 3 días sin contacto)
     const e6 = await api2.createLead({ nombre: 'Seq Frío', whatsapp: '508006' }); fs2.store.data.leads[e6.id].cargado = dK(-5);
     await api2.getBootstrap(); it = (await api2.getCola()).items.find((x) => x.id === e6.id); assert.ok(it.frio, JSON.stringify(it));
+    // reglas de la cola para leads ya agendados
+    const g1 = await api2.createLead({ nombre: 'Cola Asistencia', whatsapp: '508101' }); await api2.updateLead(g1.id, { etapa: CONFIG.STAGE_CITA, citaFecha: dK(-2) + 'T10:00' });
+    const g2 = await api2.createLead({ nombre: 'Cola Docs', whatsapp: '508102' }); await api2.updateLead(g2.id, { etapa: 'En proceso de documentos' });
+    fs2.store.data.leads[g2.id].ultimoContacto = dK(-5); fs2.store.data.leads[g2.id].cargado = dK(-10);
+    const g3 = await api2.createLead({ nombre: 'Cola Sin Fecha', whatsapp: '508103' }); await api2.updateLead(g3.id, { etapa: CONFIG.STAGE_CITA });
+    const g4 = await api2.createLead({ nombre: 'Cola Futura', whatsapp: '508104' }); await api2.updateLead(g4.id, { etapa: CONFIG.STAGE_CITA, citaFecha: dK(5) + 'T10:00' });
+    fs2.store.data.leads[g1.id].ultimoContacto = dK(-3); fs2.store.data.leads[g3.id].ultimoContacto = dK(-1); fs2.store.data.leads[g4.id].ultimoContacto = dK(-1);
+    await api2.getBootstrap();
+    { const cq = await api2.getCola(), by = (id) => cq.items.find((x) => x.id === id);
+      assert.ok(by(g1.id).grupo === 'pendiente' && by(g1.id).motivo === 'asistencia' && /confirmar si asistió/.test(by(g1.id).paso), 'cita pasada sin asistencia entra a la cola: ' + JSON.stringify(by(g1.id)));
+      assert.ok(by(g2.id).grupo === 'pendiente' && by(g2.id).motivo === 'docs' && by(g2.id).motivoTxt === 'Documentos detenidos', 'documentos sin movimiento 3+ días entran a la cola');
+      assert.ok(by(g3.id).grupo === 'pendiente' && by(g3.id).motivo === 'sinfecha', 'cita sin fecha entra a la cola');
+      assert.ok(!by(g4.id) || by(g4.id).grupo === 'aldia', 'cita futura con contacto reciente no entra a la cola');
+      const pend = cq.items.filter((x) => x.grupo === 'pendiente'); assert.ok(pend.indexOf(by(g1.id)) < pend.indexOf(by(g2.id)), 'asistencia pendiente va antes que documentos'); }
+    // lead sin trabajar 3+ días entra a la cola aunque la cadencia no le toque nada
+    await api2.setSecuencias({ secuencias: [{ id: 'base', nombre: 'Solo email', pasos: [{ dia: 0, canal: 'Email', t: 'Email' }] }] });
+    const g5 = await api2.createLead({ nombre: 'Cola Rescate', whatsapp: '508105' }); fs2.store.data.leads[g5.id].cargado = dK(-5); await api2.getBootstrap();
+    { const x = (await api2.getCola()).items.find((i) => i.id === g5.id); assert.ok(x.grupo === 'pendiente' && x.motivo === 'rescate' && x.motivoTxt === 'Sin trabajar 5 días' && x.sugerencia === 'Llamar', 'rescate: ' + JSON.stringify(x)); }
+    await api2.setSecuencias({ secuencias: [{ id: 'base', nombre: 'Solo email', pasos: [{ dia: 0, canal: 'Email', t: 'Email' }] }], reglas: { sinTocar: false } });
+    { const x = (await api2.getCola()).items.find((i) => i.id === g5.id); assert.ok(x.grupo !== 'pendiente', 'sin la regla, el lead sin trabajar no entra'); }
+    await api2.setSecuencias({});
+    await api2.deleteLeads([g1.id, g2.id, g3.id, g4.id, g5.id]);
+    console.log('reglas de la cola OK');
     // apagar reglas
     const off = api2.getSecuencias(); off.reglas = { noAsistio: false, recordatorio: false, sinTocar: false }; await api2.setSecuencias(off);
-    assert.ok(!(await api2.getCola()).items.find((x) => x.id === e5.id), 'sin la regla no sale el recordatorio');
+    { const x5 = (await api2.getCola()).items.find((x) => x.id === e5.id); assert.ok(!x5 || (!x5.cita && x5.grupo !== 'pendiente'), 'sin la regla no sale el recordatorio'); }
     await api2.setSecuencias({}); // vuelve a lo de fábrica
     await api2.deleteLeads([e1.id, e2.id, e3.id, e4.id, e5.id, e6.id]);
     console.log('secuencias OK');
