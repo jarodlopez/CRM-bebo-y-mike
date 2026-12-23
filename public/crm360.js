@@ -32,9 +32,11 @@ function leadScore(l) {
     var n = leadNums(l), v = PESO_ETAPA[l.etapa] != null ? PESO_ETAPA[l.etapa] : 10, f = [['Etapa ' + l.etapa, v]];
     var add = function (t, p) { if (p) { f.push([t, p]); v += p; } };
     if (n.positivos > 0 || l.ultRespuesta) add('Ha respondido', 15);
+    if (l.etapa === 'Reactivación') { var mv = String(l.reactivacionMotivo || ''); add(mv === 'Cita' ? 'Tuvo cita antes' : mv === 'Contactado' ? 'Ya había hablado contigo' : '', mv === 'Cita' ? 20 : mv === 'Contactado' ? 10 : 0); }
     if (n.dias != null) add(n.dias <= 1 ? 'Entró hoy o ayer' : n.dias <= 3 ? 'Entró hace pocos días' : 'Lead de hace más de 45 días', n.dias <= 1 ? 15 : n.dias <= 3 ? 10 : n.dias > 45 ? -10 : 0);
     add(n.sinResp + ' intento' + (n.sinResp === 1 ? '' : 's') + ' sin respuesta seguidos', -Math.min(20, n.sinResp * 4));
     var cita = String(l.citaFecha || '').substring(0, 10);
+    if (l.etapa === 'Reactivación' && cita && cita < today() && String(l.reactivacionMotivo || '') !== 'Cita') add('Tuvo cita antes', 20);
     if (cita && cita >= today()) add('Tiene cita', 10);
     if (String(l.vehiculo || '').trim()) add('Vehículo de interés definido', 5);
     if (n.sinContacto != null && n.sinContacto <= 2 && (n.positivos > 0 || l.ultRespuesta)) add('Contacto reciente', 5);
@@ -121,8 +123,8 @@ function kExtra(l) {
   var n = leadNums(l), act = ['Ganado', 'Perdido'].indexOf(l.etapa) === -1, cita = String(l.citaFecha || '');
   var ee = act ? enEtapa(l) : null;
   var bits = [n.sinResp ? n.sinResp + ' sin resp.' : '', cita ? 'Cita ' + cita.substring(5, 10).split('-').reverse().join('/') : ''].filter(Boolean);
-  var stale = act && (n.sinContacto == null ? (n.dias || 0) > 1 : n.sinContacto > 3);
-  return '<div class="k-x">' + scoreHtml(l, true) + (ee && ee.d != null ? '<span class="k-t' + (ee.tarde ? ' r' : '') + '" title="' + (ee.exacto ? 'Días en esta etapa' : 'Días sin movimiento (aprox.)') + (ee.lim != null ? ' · límite ' + ee.lim + ' d' : '') + '">' + svg('clock') + ee.d + 'd</span>' : '') + '<span>' + esc(bits.join(' · ')) + '</span>' + (stale ? '<span class="k-st" title="Más de 3 días sin contacto">Sin tocar</span>' : '') + '</div>';
+  var stale = sinTocar(l);
+  return '<div class="k-x">' + scoreHtml(l, true) + (ee && ee.d != null ? '<span class="k-t' + (ee.tarde ? ' r' : '') + '" title="' + (ee.exacto ? 'Días en esta etapa' : 'Días sin movimiento (aprox.)') + (ee.lim != null ? ' · límite ' + ee.lim + ' d' : '') + '">' + svg('clock') + ee.d + 'd</span>' : '') + '<span>' + esc(bits.join(' · ')) + '</span>' + (stale ? '<span class="k-st" title="Más de 3 días sin gestión">' + diasSinTocar(l) + 'd sin tocar</span>' : '') + '</div>';
 }
 
 /* ---------- acciones de la ficha ---------- */
@@ -262,7 +264,7 @@ function perdidasHtml(L) {
    Vistas guardadas de la lista de leads
    =================================================================== */
 var VISTAS = [
-  ['hot', 'Calientes'], ['resp', 'Respondieron sin cita'], ['atas', 'Atascados'], ['sint', 'Sin tocar +3 días'], ['cita7', 'Citas próximos 7 días']
+  ['hot', 'Calientes'], ['resp', 'Respondieron sin cita'], ['atas', 'Atascados'], ['sint', 'Sin tocar +3 días'], ['cita7', 'Citas próximos 7 días'], ['react', 'Reactivación']
 ];
 function smartOk(l, k) {
   if (!k) return true;
@@ -270,7 +272,8 @@ function smartOk(l, k) {
   if (k === 'hot') return abierta && leadScore(l).v >= 60;
   if (k === 'resp') return abierta && !!l.ultRespuesta && !(String(l.citaFecha || '').substring(0, 10) >= t);
   if (k === 'atas') return abierta && enEtapa(l).tarde;
-  if (k === 'sint') { var u = diasK(l.ultimoContacto); return abierta && (u == null ? (diasK(l.cargado) || 0) > 3 : u > 3); }
+  if (k === 'sint') return sinTocar(l);
+  if (k === 'react') return l.etapa === 'Reactivación';
   if (k === 'cita7') { var c = String(l.citaFecha || '').substring(0, 10); return !!c && c >= t && c <= dMas(7) && l.etapa !== 'Perdido'; }
   return true;
 }
@@ -278,7 +281,7 @@ function vistasGuardadas() { try { return JSON.parse(lsGet('lviews') || '[]') ||
 function flKey(f) { var o = {}; Object.keys(f || {}).sort().forEach(function (k) { if (f[k]) o[k] = f[k]; }); return JSON.stringify(o); }
 function vistasHtml() {
   var cur = flKey(S.fl), mias = vistasGuardadas();
-  return '<div class="lv"><span class="lv-t">Vistas</span>' +
+  return alertaSinTocar() + '<div class="lv"><span class="lv-t">Vistas</span>' +
     VISTAS.map(function (v) { var n = S.leads.filter(function (l) { return smartOk(l, v[0]); }).length; return '<button type="button" class="lv-c' + (S.fl.smart === v[0] && flKey(S.fl) === flKey({ smart: v[0] }) ? ' on' : '') + '" data-lv="' + v[0] + '">' + esc(v[1]) + ' <em>' + n + '</em></button>'; }).join('') +
     mias.map(function (v, k) { return '<span class="lv-c mia' + (flKey(v.f) === cur ? ' on' : '') + '"><button type="button" data-lvm="' + k + '">' + esc(v.n) + '</button><button type="button" class="lv-x" data-lvx="' + k + '" title="Borrar vista">×</button></span>'; }).join('') +
     '<button type="button" class="lv-c add" data-lvs="1"' + (flKey(S.fl) === '{}' ? ' disabled title="Pon algún filtro primero"' : '') + '>+ Guardar vista</button></div>' + filtrosActivos();
@@ -297,7 +300,7 @@ function filtrosActivos() {
   var n = filtered(S.lmode === 'pipe').length;
   return '<div class="fa">' + svg('alert') + '<span>Mostrando <b>' + n + '</b> de ' + S.leads.length + ' leads · filtros: ' + esc(b.join(' · ')) + '</span><button type="button" class="btn s" data-clear>Quitar filtros</button></div>';
 }
-function aplicarVista(f) { S.fl = Object.assign({ q: '', etapa: '', canal: '', owner: '', origen: '', ad: '', due: '', tipo: '', from: '', to: '', smart: '' }, f); S.page = 0; buildFilters(); render(); }
+function aplicarVista(f) { S.fl = Object.assign({ q: '', etapa: '', canal: '', owner: '', origen: '', ad: '', due: '', tipo: '', from: '', to: '', smart: '' }, f); S.page = 0; if (f.smart === 'react' || f.smart === 'hot') S.sort = { k: 'score', d: -1 }; else if (S.sort && S.sort.k === 'score') S.sort = { k: 'fecha', d: -1 }; buildFilters(); render(); }
 document.addEventListener('click', function (e) {
   if (!e.target.closest) return;
   var b = e.target.closest('#lvBar [data-lv],#lvBar [data-lvm],#lvBar [data-lvx],#lvBar [data-lvs]'); if (!b) return;
@@ -330,3 +333,61 @@ function motivoChip(i) {
   if (!i || !i.motivoTxt || i.grupo === 'exito' || i.grupo === 'completo' || i.grupo === 'aldia') return '';
   return ' <span class="mo ' + (MOTIVO_CLS[i.motivo] || '') + '" title="Por qué está en la cola hoy">' + esc(i.motivoTxt) + '</span>';
 }
+
+/* ===================================================================
+   Leads sin tocar: aviso en Leads y Pipeline, y envío a la cola por prioridad
+   =================================================================== */
+var ST_ACT = ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Por reagendar', 'En proceso de documentos'];
+function diasSinTocar(l) {
+  var u = diasK(l.ultimoContacto); if (u != null) return u;
+  var c = diasK(l.cargado); if (c != null) return c;
+  return l._t ? Math.max(0, Math.floor((Date.now() - l._t) / 864e5)) : null;
+}
+/** Activo, sin gestión en más de 3 días y sin un seguimiento programado a futuro (la misma regla que usa la cola). */
+function sinTocar(l) {
+  if (ST_ACT.indexOf(l.etapa) === -1) return false;
+  if (l.proximo && l.proximo > today()) return false;
+  var d = diasSinTocar(l); return d != null && d > 3;
+}
+function prioLead(l) {
+  var ci = (S.colaItems || []).filter(function (i) { return i.id === l.id; })[0];
+  return (ci && ci.prio ? ci.prio : 0) * 1000 + leadScore(l).v * 10 + Math.min(9, diasSinTocar(l) || 0);
+}
+/** Manda leads a la cola ordenados por prioridad: se suman a la cola en curso o crean una nueva. */
+function aCola(ids, label, abrir) {
+  var go = function () {
+    var ls = ids.map(byId).filter(function (l) { return l && l.etapa !== 'Ganado' && l.etapa !== 'Perdido'; });
+    ls.sort(function (a, b) { return prioLead(b) - prioLead(a); });
+    var nuevos = ls.map(function (l) { return l.id; }), q = S.cq, n;
+    if (!nuevos.length) { toast('No hay leads para agregar a la cola'); return; }
+    if (q) {
+      var en = {}; q.ids.forEach(function (x) { en[x] = 1; });
+      var nu = nuevos.filter(function (x) { return !en[x]; }).slice(0, Math.max(0, 500 - q.ids.length));
+      if (!nu.length) { toast('Esos leads ya están en la cola'); if (abrir) abrirCola(); return; }
+      q.ids = q.ids.concat(nu); q.label = (q.label || (q.custom ? '' : 'Cola del día')) + (q.label || !q.custom ? ' + ' : '') + label + ' (' + nu.length + ')'; q.custom = 1; n = nu.length;
+    } else {
+      nuevos = nuevos.slice(0, 500); S.cq = { ids: nuevos, i: 0, done: {}, custom: 1, label: label + ' (' + nuevos.length + ')' }; n = nuevos.length;
+    }
+    cqSave(); S.sel = {};
+    toast((n === 1 ? 'Se agregó 1 lead' : 'Se agregaron ' + n + ' leads') + ' a la cola, en orden de prioridad');
+    if (abrir) abrirCola(); else render();
+  };
+  if (!S.colaItems) run('getCola').then(function (c) { S.colaItems = c.items; go(); }).catch(go); else go();
+}
+function abrirCola() { var b = document.querySelector('nav [data-v=cola]'); if (b) b.click(); if (S.cq) setTimeout(cqOpen, 0); }
+function alertaSinTocar() {
+  var ls = filtered(true).filter(sinTocar); if (!ls.length) return '';
+  var mas7 = ls.filter(function (l) { return diasSinTocar(l) > 7; }).length, nunca = ls.filter(function (l) { return !String(l.ultimoContacto || '').trim(); }).length;
+  var det = [mas7 ? mas7 + ' con más de 7 días' : '', nunca ? nunca + (nunca === 1 ? ' nunca contactado' : ' nunca contactados') : ''].filter(Boolean).join(' · ');
+  var on = S.fl.smart === 'sint';
+  return '<div class="st-al"><span class="st-ic">' + svg('alert') + '</span><div class="st-t"><b>' + ls.length + (ls.length === 1 ? ' lead lleva' : ' leads llevan') + ' más de 3 días sin tocar</b><span>' + esc(det || 'Activos sin gestión y sin seguimiento programado') + (flKey(S.fl) !== '{}' && !on ? ' · con los filtros actuales' : '') + '</span></div>' +
+    '<div class="st-b"><button type="button" class="btn s" data-st="ver">' + (on ? 'Ver todos los leads' : 'Ver solo estos') + '</button><button type="button" class="btn s" data-st="cola">Agregar a la cola</button><button type="button" class="btn s p" data-st="ya">Trabajarlos ahora</button></div></div>';
+}
+function stChip(l) { if (!sinTocar(l)) return ''; var d = diasSinTocar(l); return ' <span class="st-c" title="Días sin gestión">' + d + 'd sin tocar</span>'; }
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('#lvBar [data-st]'); if (!b) return;
+  var k = b.dataset.st;
+  if (k === 'ver') { aplicarVista(S.fl.smart === 'sint' ? {} : { smart: 'sint' }); return; }
+  var ids = filtered(true).filter(sinTocar).map(function (l) { return l.id; });
+  aCola(ids, 'Sin tocar 3+ días', k === 'ya');
+});

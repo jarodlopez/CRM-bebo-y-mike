@@ -821,3 +821,10 @@ nav button.nx{display:none!important}
 /* motivo por el que el lead está en la cola */
 .mo{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:#eef1f5;color:#4a5b6c;vertical-align:1px;white-space:nowrap}
 .mo.r{background:#fde4e7;color:#a6192e}.mo.a{background:#fff1d6;color:#8a5a00}.mo.g{background:#d5efe0;color:#1e6b44}.mo.b{background:#e3edf7;color:#2e5c8a}
+
+/* aviso tipo Salesforce: leads sin tocar */
+.st-al{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;padding:11px 14px;border-radius:12px;background:#fff6f7;border:1px solid #f3cdd3;border-left:4px solid var(--brand)}
+.st-ic{width:32px;height:32px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;flex:none}.st-ic .ic{width:17px;height:17px}
+.st-t{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}.st-t b{font-size:14px;color:#1f2d3a}.st-t span{font-size:12.5px;color:var(--mut)}
+.st-b{display:flex;gap:6px;flex-wrap:wrap}
+.st-c{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:#8a5a00;background:#fff1d6;padding:1px 6px;border-radius:99px;vertical-align:1px;white-space:nowrap}

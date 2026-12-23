@@ -278,6 +278,14 @@ try {
   });
   await pg.click('nav [data-v=react]'); await pg.waitForSelector('#reactBody tr.row');
   ok((await pg.locator('#reactBody tr.row').count()) === 2, 'cola de reactivación lista los leads con su leyenda');
+  { const sc = await pg.locator('#reactBody tr.row .sc').allInnerTexts(); ok(sc.length === 2 && +sc[0] > +sc[1] && /Rx Cita/.test(await pg.innerText('#reactBody tr.row >> nth=0')), 'Reactivación: ordenada por puntuación (el que tuvo cita primero): ' + sc.join(' > ')); }
+  await pg.click('nav [data-v=list]'); await pg.click('#vmode [data-lm=tabla]'); await pg.click('#lvBar [data-lv=react]'); await pg.waitForSelector('#lvBar [data-lv=react].on');
+  { const rs = await pg.locator('#tbl tr.row').allInnerTexts(); ok(rs.length === 2 && /Rx Cita/.test(rs[0]) && /Rx Nada/.test(rs[1]), 'Leads: vista «Reactivación» ordenada por puntuación'); }
+  await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col[data-stage="Reactivación"] .k');
+  ok((await pg.locator('.col[data-stage="Reactivación"] .k').count()) === 2, 'Pipeline: con la vista Reactivación aparece su columna');
+  if (SH) await shot('pc-pipe-react');
+  await pg.evaluate(() => aplicarVista({})); await pg.click('#vmode [data-lm=tabla]');
+  await pg.click('nav [data-v=react]'); await pg.waitForSelector('#reactBody tr.row');
   await pg.selectOption('#rfM', 'Cita');
   ok((await pg.locator('#reactBody tr.row').count()) === 1 && (await pg.innerText('#reactBody tr.row')).includes('Cita'), 'filtro por leyenda Cita');
   await pg.fill('#rfQ', 'buz'); ok((await pg.locator('#reactBody tr.row').count()) === 0, 'búsqueda por última gestión');
@@ -332,6 +340,29 @@ try {
   await pg.click('#lvBar .fa [data-clear]'); await pg.waitForFunction(() => !document.querySelector('#lvBar .fa') && !S.fl.from);
   ok(true, '«Quitar filtros» vuelve a mostrar todos');
   await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^pp/.test(l.id)); S.pipeN = {}; render(); });
+  // aviso de leads sin tocar 3+ días y envío a la cola por prioridad
+  await pg.evaluate(() => { const hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
+    S.cq = null; lsSet('cc_queue', ''); S.fl.smart = '';
+    S.leads.push({ id: 'st1', nombre: 'Prueba Frio Uno', etapa: 'Intentando contacto', ultimoContacto: hace(5), cargado: hace(9), fecha: '12/01/2026 9:00am', _t: Date.now() - 9 * 864e5, propietario: 'Unassigned', historial: '[1/12/2026 10:00] a: Llamada: No contestó', tareas: [], intentos: 1 },
+      { id: 'st2', nombre: 'Prueba Frio Dos', etapa: 'Por agendar', ultimoContacto: hace(8), cargado: hace(12), fecha: '12/01/2026 9:00am', _t: Date.now() - 12 * 864e5, propietario: 'Unassigned', historial: '', tareas: [], intentos: 1, ultRespuesta: hace(8) },
+      { id: 'st3', nombre: 'Prueba Programado', etapa: 'Contactado', ultimoContacto: hace(6), proximo: hace(-2), cargado: hace(10), fecha: '12/01/2026 9:00am', _t: Date.now() - 10 * 864e5, propietario: 'Unassigned', historial: '', tareas: [], intentos: 1 });
+    render(); });
+  await pg.click('#vmode [data-lm=tabla]'); await pg.waitForSelector('#lvBar .st-al');
+  ok(/más de 3 días sin tocar/.test(await pg.innerText('#lvBar .st-al')) && await pg.evaluate(() => sinTocar(byId('st1')) && sinTocar(byId('st2')) && !sinTocar(byId('st3'))), 'Leads: aviso de leads sin tocar 3+ días (respeta el seguimiento programado): ' + (await pg.innerText('#lvBar .st-al b')));
+  ok(/\d+d sin tocar/.test(await pg.innerText('#tbl tr.row[data-id=st2]')), 'la tabla marca cuántos días lleva sin tocar');
+  await pg.click('#lvBar [data-st=ver]'); await pg.waitForFunction(() => S.fl.smart === 'sint');
+  ok((await pg.locator('#tbl tr.row[data-id=st3]').count()) === 0 && (await pg.locator('#tbl tr.row[data-id=st1]').count()) === 1, '«Ver solo estos» filtra la lista');
+  await pg.click('#lvBar [data-st=cola]'); await pg.waitForFunction(() => S.cq && S.cq.ids.includes('st1') && S.cq.ids.includes('st2'), null, { timeout: 8000 });
+  ok(await pg.evaluate(() => S.cq.custom && S.cq.ids.indexOf('st2') < S.cq.ids.indexOf('st1') && /Sin tocar 3\+ días/.test(S.cq.label) && !S.cq.ids.includes('st3')), 'agregar a la cola en orden de prioridad (Por agendar antes que Intentando contacto): ' + await pg.evaluate(() => S.cq.label));
+  await pg.evaluate(() => { aplicarVista({}); S.sel = { st3: 1 }; render(); }); await pg.waitForSelector('#bulk.on');
+  await pg.click('#bulkCola'); await pg.waitForFunction(() => S.cq.ids.includes('st3'));
+  ok(await pg.evaluate(() => /\+ Selección \(1\)/.test(S.cq.label) && !Object.keys(S.sel).length), 'seleccionados → «Agregar a la cola» los suma a la cola en curso');
+  await pg.evaluate(() => { S.cq = null; render(); });
+  await pg.click('#lvBar [data-st=ya]'); await pg.waitForSelector('#dTask:not(.hide)', { timeout: 8000 });
+  ok(/TAREA 1 DE/.test(await pg.innerText('#dTask')) && (await pg.innerText('#dName')) === 'Prueba Frio Dos', '«Trabajarlos ahora» abre la cola en el lead de mayor prioridad');
+  if (SH) { await pg.click('#cqExit'); await pg.click('nav [data-v=list]'); await pg.waitForSelector('#lvBar .st-al'); await shot('pc-sin-tocar'); }
+  await pg.evaluate(() => { $('drawer').classList.remove('open'); S.cur = null; S.cq = null; lsSet('cc_queue', ''); S.leads = S.leads.filter((l) => !/^st\d/.test(l.id)); render(); });
+  await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col');
   ok(await pg.isHidden('#tbl') && await pg.isVisible('#kanban'), 'Leads: el modo Pipeline de trabajo oculta la tabla');
   // edición masiva desde el pipeline
   const kids = await pg.$$eval('.k', (els) => els.slice(0, 2).map((e) => e.dataset.id));

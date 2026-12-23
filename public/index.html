@@ -136,6 +136,7 @@
       <button class="btn s" id="bulkApply">Aplicar</button>
       <button class="btn s p" id="bulkEdit">Edición masiva…</button>
       <button class="btn s" id="bulkClear">Limpiar</button>
+      <button class="btn s" id="bulkCola" title="Los manda a la cola en orden de prioridad">Agregar a la cola</button>
       <button class="btn s bad" id="bulkDel">Eliminar</button>
     </div>
     <div id="wTabla"><div class="tw"><table id="tbl"></table></div>
@@ -434,8 +435,9 @@ function renderPipe(){
   S.stages.forEach(function(s){by[s]=[]});
   rows.forEach(function(l){(by[l.etapa]||(by[l.etapa]=[])).push(l)});
   var t=today();
-  $('kanban').innerHTML=S.stages.filter(function(s){return s!==REACT}).map(function(s){
-    var arr=by[s].sort(function(a,b){return b._t-a._t}),lim=(S.pipeN&&S.pipeN[s])||40,show=arr.slice(0,lim);
+  var verReact=S.fl.smart==='react'||S.fl.etapa===REACT,porPts=(S.fl.smart==='react'||S.fl.smart==='hot')&&typeof leadScore==='function';
+  $('kanban').innerHTML=S.stages.filter(function(s){return verReact?s===REACT||by[s].length:s!==REACT}).map(function(s){
+    var arr=by[s].sort(function(a,b){return porPts?leadScore(b).v-leadScore(a).v:b._t-a._t}),lim=(S.pipeN&&S.pipeN[s])||40,show=arr.slice(0,lim);
     return '<div class="col c'+(ST_N[s]!=null?ST_N[s]:0)+'" data-stage="'+esc(s)+'"><h4><span><input type="checkbox" class="kcol" title="Seleccionar toda la columna"'+(arr.length&&arr.every(function(x){return S.sel[x.id]})?' checked':'')+'> '+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
       show.map(function(l){return '<div class="k c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+(S.sel[l.id]?' sel':'')+'" draggable="true" data-id="'+l.id+'"><input type="checkbox" class="kcb"'+(S.sel[l.id]?' checked':'')+'><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc(owner(l))+' · '+esc(l.canal)+'</small>'+(typeof kExtra==='function'?kExtra(l):'')+
         (l.proximo?'<div class="'+(l.proximo<=t?'due':'user')+'">Seguimiento: '+esc(l.proximo)+'</div>':'')+'</div>'}).join('')+
@@ -459,24 +461,24 @@ $('kanban').addEventListener('click',function(e){
   if(t.classList.contains('kcb')){var kk=t.closest('.k'),id=kk.dataset.id;if(t.checked)S.sel[id]=1;else delete S.sel[id];kk.classList.toggle('sel',t.checked);updBulk();return}
   var k=t.closest('.k');if(k)openLead(k.dataset.id)});
 
-var COLS=[['nombre','Nombre'],['fecha','Creado'],['cargado','Cargado'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['vehiculo','Vehículo'],['asistencia','Asistencia'],['cierre','Cierre - Pago'],['proximo','Seguimiento']];
+var COLS=[['score','Puntos'],['nombre','Nombre'],['fecha','Creado'],['cargado','Cargado'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['vehiculo','Vehículo'],['asistencia','Asistencia'],['cierre','Cierre - Pago'],['proximo','Seguimiento']];
 function renderList(){
   var rows=filtered(false),k=S.sort.k,d=S.sort.d;
   rows.sort(function(a,b){
     var x,y;
-    if(k==='fecha'){x=a._t;y=b._t}else if(k==='tel'){x=phone(a);y=phone(b)}else if(k==='propietario'){x=owner(a);y=owner(b)}else{x=(a[k]||'').toString().toLowerCase();y=(b[k]||'').toString().toLowerCase()}
+    if(k==='score'&&typeof leadScore==='function'){x=leadScore(a).v;y=leadScore(b).v}else if(k==='fecha'){x=a._t;y=b._t}else if(k==='tel'){x=phone(a);y=phone(b)}else if(k==='propietario'){x=owner(a);y=owner(b)}else{x=(a[k]||'').toString().toLowerCase();y=(b[k]||'').toString().toLowerCase()}
     return x<y?-d:x>y?d:0;
   });
   var pages=Math.max(1,Math.ceil(rows.length/S.perPage));if(S.page>=pages)S.page=pages-1;
   var slice=rows.slice(S.page*S.perPage,(S.page+1)*S.perPage),t=today();
   $('tbl').innerHTML='<thead><tr><th><input type="checkbox" id="selAll"></th>'+COLS.map(function(c){return '<th data-sort="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.d>0?' ▲':' ▼'):'')+'</th>'}).join('')+'</tr></thead><tbody>'+
-   slice.map(function(l){return '<tr class="row c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+'" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l,true)+' ':'')+'<b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
+   slice.map(function(l){return '<tr class="row c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+'" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l,true):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b>'+(typeof stChip==='function'?stChip(l):'')+'</td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(l.proximo)+'</td></tr>'}).join('')+'</tbody>';
   $('pager').innerHTML='<span>'+rows.length+' leads</span><button class="btn s" id="pp"'+(S.page===0?' disabled':'')+'>←</button><span>Pág. '+(S.page+1)+' / '+pages+'</span><button class="btn s" id="pn"'+(S.page>=pages-1?' disabled':'')+'>→</button>';
   updBulk();
 }
 $('tbl').addEventListener('click',function(e){
   var th=e.target.closest('th[data-sort]');
-  if(th){var k=th.dataset.sort;S.sort=S.sort.k===k?{k:k,d:-S.sort.d}:{k:k,d:1};renderList();return}
+  if(th){var k=th.dataset.sort;S.sort=S.sort.k===k?{k:k,d:-S.sort.d}:{k:k,d:k==='score'?-1:1};renderList();return}
   if(e.target.id==='selAll'){var on=e.target.checked;document.querySelectorAll('#tbl .row').forEach(function(r){if(on)S.sel[r.dataset.id]=1;else delete S.sel[r.dataset.id]});renderList();return}
   if(e.target.classList.contains('cb')){var id=e.target.closest('tr').dataset.id;if(e.target.checked)S.sel[id]=1;else delete S.sel[id];updBulk();return}
   var tr=e.target.closest('tr.row');if(tr)openLead(tr.dataset.id);
@@ -496,6 +498,7 @@ function eliminar(ids,etq){
     buildFilters();render();
   });
 }
+$('bulkCola').onclick=function(){var ids=Object.keys(S.sel);if(ids.length&&typeof aCola==='function')aCola(ids,'Selección',false)};
 $('bulkDel').onclick=function(){var ids=Object.keys(S.sel);eliminar(ids,ids.length+' leads seleccionados')};
 $('dBody').addEventListener('click',function(e){if(e.target.closest('#delBtn')&&S.cur){var l=byId(S.cur);eliminar([S.cur],'a «'+(l&&l.nombre||'este lead')+'»')}});
 $('bulkApply').onclick=function(){
@@ -860,7 +863,7 @@ function renderReact(){
   todos.forEach(function(l){cnt[motivoDe(l)]++});
   var f=S.rf=S.rf||{m:'',q:''},q=f.q.toLowerCase();
   var rows=todos.filter(function(l){return (!f.m||motivoDe(l)===f.m)&&(!q||[l.nombre,l.telefono,l.whatsapp,l.correo,l.ultResultado].join(' ').toLowerCase().indexOf(q)>=0)})
-    .sort(function(a,b){return String(b.reactivacionFecha).localeCompare(String(a.reactivacionFecha))});
+    .sort(function(a,b){return (typeof leadScore==='function'?leadScore(b).v-leadScore(a).v:0)||String(b.reactivacionFecha).localeCompare(String(a.reactivacionFecha))});
   var enRiesgo=S.leads.filter(function(l){
     if(ACT.indexOf(l.etapa)<0)return false;
     var b=[l.cargado,l.ultRespuesta,l.reintegro].filter(Boolean).sort().pop();return b&&diasDesde(b)>=DIAS_REACT-2;
@@ -873,8 +876,8 @@ function renderReact(){
     '<select id="rfM"><option value="">Leyenda: todas</option>'+['Cita','No contacto','Contactado'].map(function(m){return '<option'+(f.m===m?' selected':'')+' value="'+m+'">'+m+' ('+cnt[m]+')</option>'}).join('')+'</select>'+
     '<button class="btn p" id="reactSel">Reactivar seleccionados</button><button class="btn" id="reactAll">Seleccionar los de la lista</button><button class="btn" id="reactNone">Quitar selección</button></div>';
   if(!rows.length){$('reactBody').innerHTML=h+'<div class="cq-empty">No hay leads en reactivación con ese filtro.</div>';return}
-  h+='<div class="tw"><table><thead><tr><th></th><th>Nombre</th><th>Leyenda</th><th>Última gestión</th><th>Teléfono</th><th>Formulario</th><th>Cargado</th><th>Pasó a reactivación</th><th>Intentos</th><th>Propietario</th><th></th></tr></thead><tbody>'+
-    rows.slice(0,300).map(function(l){var m=motivoDe(l);return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td><span class="chip '+MOT_CLS[m]+'">'+m+'</span></td><td>'+esc(l.ultResultado||'Sin gestión')+(l.ultIntento?'<br><small class="user">'+esc(l.ultIntento)+'</small>':'')+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td>'+esc(l.reactivacionFecha)+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
+  h+='<div class="tw"><table><thead><tr><th></th><th>Puntos</th><th>Nombre</th><th>Leyenda</th><th>Última gestión</th><th>Teléfono</th><th>Formulario</th><th>Cargado</th><th>Pasó a reactivación</th><th>Intentos</th><th>Propietario</th><th></th></tr></thead><tbody>'+
+    rows.slice(0,300).map(function(l){var m=motivoDe(l);return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l,true):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td><span class="chip '+MOT_CLS[m]+'">'+m+'</span></td><td>'+esc(l.ultResultado||'Sin gestión')+(l.ultIntento?'<br><small class="user">'+esc(l.ultIntento)+'</small>':'')+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.fecha)+'</td><td>'+esc(l.cargado)+'</td><td>'+esc(l.reactivacionFecha)+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
     (rows.length>300?'<div class="user">Se muestran 300 de '+rows.length+'.</div>':'');
   $('reactBody').innerHTML=h;
 }
