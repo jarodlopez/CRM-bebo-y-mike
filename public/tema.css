@@ -813,3 +813,7 @@ nav button.nx{display:none!important}
 @media (max-width:560px){.grid.fnx{grid-template-columns:1fr}}
 .fn-r.w{grid-template-columns:minmax(140px,1.3fr) 1fr 0}.fn-r.w .fn-l{white-space:normal}
 .pv-t td:first-child{white-space:nowrap}
+
+/* motivo por el que el lead está en la cola */
+.mo{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:#eef1f5;color:#4a5b6c;vertical-align:1px;white-space:nowrap}
+.mo.r{background:#fde4e7;color:#a6192e}.mo.a{background:#fff1d6;color:#8a5a00}.mo.g{background:#d5efe0;color:#1e6b44}.mo.b{background:#e3edf7;color:#2e5c8a}

@@ -95,6 +95,7 @@ try {
   ok(reQ + nuQ === totQ && (await pg.locator('.qr').count()) === totQ, 'cola: nuevos (' + nuQ + ') + reactivación (' + reQ + ') = ' + totQ);
   ok((await pg.locator('.qr .cq-n b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
   { const sc = await pg.locator('.qr .cq-n .sc').allInnerTexts(); ok(sc.length === 2 && +sc[0] >= +sc[1], 'la cola va por prioridad (mayor puntuación primero): ' + sc.join(' > ')); }
+  { const mo = await pg.locator('.qr .mo').allInnerTexts(); ok(mo.length === 2 && mo.every((t) => t.trim().length > 2), 'cada fila de la cola dice por qué está: ' + mo.join(' / ')); }
   ok((await pg.locator('.qr .cq-c').allInnerTexts()).some((x) => x.includes('12/08/2026')), 'la cola muestra la fecha de creación');
   ok(/último contacto/i.test(await pg.locator('.cq-h').first().innerText()) && (await pg.locator('.qr .cq-u').count()) === totQ, 'la cola tiene la columna Último contacto');
   ok((await pg.locator('.qr .cq-u .chip.nt').count()) >= 1, 'los leads que nunca se han gestionado salen como «Sin tocar»');
