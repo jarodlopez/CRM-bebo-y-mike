@@ -832,3 +832,8 @@ nav button.nx{display:none!important}
 /* última gestión en las listas */
 .ug{font-weight:600;font-size:12.5px;white-space:nowrap}.ug.old{color:#a6192e}
 th.rso{cursor:pointer;white-space:nowrap}th.rso:hover{color:var(--brand)}
+
+/* mensaje para el grupo */
+.k-grp{margin-left:auto;display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid #dde1e6;border-radius:6px;background:#fff;color:#4a5b6c;cursor:pointer;padding:0;flex:none}
+.k-grp:hover{color:var(--brand);border-color:var(--brand)}.k-grp .ic{width:13px;height:13px}
+.sec.grp textarea{font-size:13px}

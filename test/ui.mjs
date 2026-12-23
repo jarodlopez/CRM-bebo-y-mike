@@ -353,6 +353,21 @@ try {
   await pg.click('#lvBar .fa [data-clear]'); await pg.waitForFunction(() => !document.querySelector('#lvBar .fa') && !S.fl.from);
   ok(true, '«Quitar filtros» vuelve a mostrar todos');
   await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^pp/.test(l.id)); S.pipeN = {}; render(); });
+  // mensaje para el grupo (Por agendar / Confirmación de cita)
+  await pg.evaluate(() => { S.leads.push({ id: 'gp1', nombre: 'Carmen Rivera Prueba', etapa: 'Confirmación de cita', telefono: '+17875550199', propietario: 'Mike', citaFecha: '2026-12-28T15:30', fecha: '12/01/2026 9:00am', _t: Date.now(), historial: '[23/12/2026 10:05] a: Viene con su esposo, busca financiamiento\n[23/12/2026 10:00] a: Llamada: Contestó', tareas: [], intentos: 1 }); render(); });
+  await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.k[data-id=gp1] [data-grp]');
+  await pg.click('.k[data-id=gp1] [data-grp]'); await pg.waitForFunction(() => /Mensaje para el grupo copiado/.test(document.getElementById('toast').textContent));
+  ok(await pg.evaluate(() => !document.getElementById('drawer').classList.contains('open')), 'Pipeline: el icono de copiar de la tarjeta copia el mensaje para el grupo sin abrir el lead');
+  await pg.evaluate(() => openLead('gp1')); await pg.waitForSelector('#grpTxt');
+  { const g = await pg.inputValue('#grpTxt'); ok(/Lead agendado/.test(g) && /\*Cliente:\* Carmen Rivera Prueba/.test(g) && /\*Teléfono:\* \+17875550199/.test(g) && /\*Responsable:\* Mike/.test(g) && /\*Fecha de la cita:\* 28-12-2026 3:30 PM/.test(g) && /\*Comentario:\* Viene con su esposo/.test(g), 'Ficha: mensaje para el grupo con cliente, teléfono, responsable, fecha de la cita y comentario'); }
+  await pg.fill('#grpTxt', (await pg.inputValue('#grpTxt')) + ' (editado)');
+  ok(/editado/.test(decodeURIComponent(await pg.getAttribute('#grpWa', 'href'))) && (await pg.locator('#dBody > .acts [data-copy=grpTxt]').count()) === 1, 'el mensaje se puede editar y el botón «Mensaje al grupo» está arriba en la ficha');
+  if (SH) { await pg.waitForTimeout(600); await pg.locator('#grpTxt').scrollIntoViewIfNeeded(); await shot('pc-grupo'); }
+  await pg.evaluate(() => { const l = byId('gp1'); l.etapa = 'Por agendar'; l.citaFecha = ''; openLead('gp1'); }); await pg.waitForSelector('#grpTxt');
+  ok(/Lead por agendar/.test(await pg.inputValue('#grpTxt')) && /Fecha de la cita:\* Por definir/.test(await pg.inputValue('#grpTxt')), 'Por agendar: «Lead por agendar» con fecha por definir');
+  await pg.evaluate(() => { const l = byId('gp1'); l.etapa = 'Contactado'; openLead('gp1'); }); await pg.waitForSelector('#dBody .hl');
+  ok((await pg.locator('#grpTxt').count()) === 0, 'en otras etapas no sale el mensaje para el grupo');
+  await pg.evaluate(() => { $('drawer').classList.remove('open'); S.cur = null; S.leads = S.leads.filter((l) => l.id !== 'gp1'); render(); });
   // aviso de leads sin tocar 3+ días y envío a la cola por prioridad
   await pg.evaluate(() => { const hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
     S.cq = null; lsSet('cc_queue', ''); S.fl.smart = '';

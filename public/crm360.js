@@ -124,7 +124,7 @@ function kExtra(l) {
   var ee = act ? enEtapa(l) : null;
   var bits = [n.sinResp ? n.sinResp + ' sin resp.' : '', cita ? 'Cita ' + cita.substring(5, 10).split('-').reverse().join('/') : ''].filter(Boolean);
   var stale = sinTocar(l);
-  return '<div class="k-x">' + scoreHtml(l, true) + (ee && ee.d != null ? '<span class="k-t' + (ee.tarde ? ' r' : '') + '" title="' + (ee.exacto ? 'Días en esta etapa' : 'Días sin movimiento (aprox.)') + (ee.lim != null ? ' · límite ' + ee.lim + ' d' : '') + '">' + svg('clock') + ee.d + 'd</span>' : '') + '<span>' + esc(bits.join(' · ')) + '</span>' + (stale ? '<span class="k-st" title="Más de 3 días sin gestión">' + diasSinTocar(l) + 'd sin tocar</span>' : '') + '</div>';
+  return '<div class="k-x">' + scoreHtml(l, true) + (ee && ee.d != null ? '<span class="k-t' + (ee.tarde ? ' r' : '') + '" title="' + (ee.exacto ? 'Días en esta etapa' : 'Días sin movimiento (aprox.)') + (ee.lim != null ? ' · límite ' + ee.lim + ' d' : '') + '">' + svg('clock') + ee.d + 'd</span>' : '') + '<span>' + esc(bits.join(' · ')) + '</span>' + (stale ? '<span class="k-st" title="Más de 3 días sin gestión">' + diasSinTocar(l) + 'd sin tocar</span>' : '') + (GRP_ETAPAS.indexOf(l.etapa) !== -1 ? '<button type="button" class="k-grp" data-grp="' + esc(l.id) + '" title="Copiar mensaje para el grupo" aria-label="Copiar mensaje para el grupo">' + svg('copy') + '</button>' : '') + '</div>';
 }
 
 /* ---------- acciones de la ficha ---------- */
@@ -396,3 +396,43 @@ document.addEventListener('click', function (e) {
 function ultGest(l) { var a = String(l.ultimoContacto || '').substring(0, 10), b = String(l.ultIntento || '').substring(0, 10); a = /^\d{4}-\d{2}-\d{2}$/.test(a) ? a : ''; b = /^\d{4}-\d{2}-\d{2}$/.test(b) ? b : ''; return a > b ? a : b; }
 function haceTxt(k) { var d = diasK(k); return d == null ? 'Sin gestión' : d === 0 ? 'Hoy' : d === 1 ? 'Ayer' : 'Hace ' + d + ' días'; }
 function ultGestCell(l) { var k = ultGest(l), d = diasK(k); return '<span class="ug' + (d == null || d > 7 ? ' old' : '') + '" title="' + esc(k) + '">' + haceTxt(k) + '</span>'; }
+
+/* ===================================================================
+   Mensaje para el grupo: lead agendado o por agendar, listo para copiar
+   =================================================================== */
+var GRP_ETAPAS = ['Por agendar', 'Confirmación de cita'];
+function citaFmt(v) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v || '')); if (!m) return String(v || '');
+  var o = m[3] + '-' + m[2] + '-' + m[1]; if (m[4]) { var h = +m[4]; o += ' ' + (h % 12 || 12) + ':' + m[5] + ' ' + (h >= 12 ? 'PM' : 'AM'); } return o;
+}
+/** La nota más reciente escrita a mano (no gestiones ni cambios de etapa). */
+function ultNota(l) {
+  var ls = String(l.historial || '').split('\n');
+  for (var i = 0; i < ls.length; i++) {
+    var m = /^\[[^\]]*\]\s*[^:]+:\s*(.+)$/.exec(ls[i].trim()); if (!m) continue;
+    var t = m[1].trim();
+    if (/^(Llamada|WhatsApp|Email):/i.test(t) || /pasa a|→|^Motivo de pérdida|^Etapa/i.test(t)) continue;
+    return t;
+  }
+  return '';
+}
+function msgGrupo(l) {
+  var ag = l.etapa === 'Confirmación de cita';
+  var com = ultNota(l) || l.proxAccion || (l.ultResultado ? String(l.ultResultado) : '');
+  return [(ag ? '✅ *Lead agendado*' : '📅 *Lead por agendar*'),
+    '*Cliente:* ' + (l.nombre || '—'),
+    '*Teléfono:* ' + (phone(l) || '—'),
+    '*Responsable:* ' + owner(l),
+    '*Fecha de la cita:* ' + (l.citaFecha ? citaFmt(l.citaFecha) : 'Por definir'),
+    '*Comentario:* ' + (com || '—')].join('\n');
+}
+function grupoHtml(l) {
+  if (GRP_ETAPAS.indexOf(l.etapa) === -1) return '';
+  var t = msgGrupo(l);
+  return '<section class="sec grp"><h3>' + svg('copy') + 'Mensaje para el grupo</h3>' +
+    '<textarea id="grpTxt" rows="6">' + esc(t) + '</textarea>' +
+    '<div class="acts" style="margin:6px 0 0"><button class="btn s p" data-copy="grpTxt">' + svg('copy') + 'Copiar mensaje</button>' +
+    '<a class="btn s" id="grpWa" target="_blank" href="https://wa.me/?text=' + encodeURIComponent(t) + '">' + svgi('wa') + 'Enviar por WhatsApp</a>' +
+    '<span class="user">Puedes editar el comentario antes de copiarlo.</span></div></section>';
+}
+document.addEventListener('input', function (e) { if (e.target.id === 'grpTxt') { var a = document.getElementById('grpWa'); if (a) a.href = 'https://wa.me/?text=' + encodeURIComponent(e.target.value); } });

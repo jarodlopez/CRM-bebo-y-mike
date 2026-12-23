@@ -455,6 +455,7 @@ $('kanban').addEventListener('drop',function(e){
 });
 $('kanban').addEventListener('click',function(e){
   var t=e.target;
+  var gp=t.closest('[data-grp]');if(gp){var gl=byId(gp.dataset.grp);if(gl&&typeof msgGrupo==='function')copyTxt(msgGrupo(gl),'Mensaje para el grupo copiado');return}
   var km=t.closest('[data-kmore]');if(km){S.pipeN=S.pipeN||{};S.pipeN[km.dataset.kmore]=((S.pipeN[km.dataset.kmore])||40)+60;renderPipe();return}
   if(t.classList.contains('kcol')){var st=t.closest('.col').dataset.stage;S.leads.forEach(function(l){});filtered(true).forEach(function(l){if(l.etapa===st){if(t.checked)S.sel[l.id]=1;else delete S.sel[l.id]}});renderPipe();return}
   if(t.classList.contains('kcb')){var kk=t.closest('.k'),id=kk.dataset.id;if(t.checked)S.sel[id]=1;else delete S.sel[id];kk.classList.toggle('sel',t.checked);updBulk();return}
@@ -731,8 +732,10 @@ function openLead(id){
     (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a><a class="btn" href="tel:+'+ph+'">'+svgi('phone')+'Llamar</a>':'')+
     '<button class="btn" data-copy="tplTxt">'+svgi('wa')+'Copiar mensaje</button>'+
     (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">'+svgi('mail')+'Correo</a>':'')+
+    (typeof GRP_ETAPAS!=='undefined'&&GRP_ETAPAS.indexOf(l.etapa)!==-1?'<button class="btn" data-copy="grpTxt" title="Copiar el mensaje para el grupo">'+svg('copy')+'Mensaje al grupo</button>':'')+
     '</div>'+
   '<div class="acts dec"><button class="btn ok" data-ag="Confirmación de cita">'+svgi('check')+'Se agendó</button><button class="btn bad" data-ag="Perdido">'+svgi('no')+'No agendó</button></div>'+
+  (typeof grupoHtml==='function'?grupoHtml(l):'')+
   sec('Registrar gestión','phone',attHtml(l))+
   sec('Datos del lead','user',
    '<div class="f">'+
@@ -791,7 +794,7 @@ $('dBody').addEventListener('click',function(e){
   var cv=e.target.closest('[data-cpv]');
   if(cv){copyTxt(cv.dataset.cpv,cv.dataset.cpm);return}
   var cb=e.target.closest('[data-copy]');
-  if(cb){var ta=$(cb.dataset.copy),l=byId(S.cur);copyTxt(ta?ta.value:(l?waTexto(waActual(l),l):''),cb.dataset.copy==='callTxt'?'Guion copiado':'Mensaje copiado');return}
+  if(cb){var ta=$(cb.dataset.copy),l=byId(S.cur);copyTxt(ta?ta.value:(l?waTexto(waActual(l),l):''),cb.dataset.copy==='callTxt'?'Guion copiado':cb.dataset.copy==='grpTxt'?'Mensaje para el grupo copiado':'Mensaje copiado');return}
 });
 $('dBody').addEventListener('click',function(e){
   e={target:e.target.closest('button')||e.target};
