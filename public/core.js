@@ -1120,7 +1120,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
     arr.forEach((a) => { if (!por[a.canal]) { por[a.canal] = []; orden.push(a.canal); } por[a.canal].push(a.res); });
     return orden.map((c) => {
       const rs = por[c], n = rs.length, l = lab[c] || [c, c], res = rs.filter(Boolean);
-      return n + ' ' + (n > 1 ? l[1] : l[0]) + (res.length ? ' (' + res.join(', ') + ')' : '');
+      return n + ' ' + (n > 1 ? l[1] : l[0]) + (res.length ? ' (' + [...new Set(res)].map((r) => { const k = res.filter((x) => x === r).length; return r + (k > 1 ? ' ×' + k : ''); }).join(', ') + ')' : '');
     }).join(', ');
   }
 

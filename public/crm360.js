@@ -9,8 +9,8 @@ var RUTA = ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Confir
 var RUTA_CORTO = { 'Intentando contacto': 'Intento', 'Contactado': 'Contacto', 'Por agendar': 'Agendar', 'Confirmación de cita': 'Cita', 'En proceso de documentos': 'Docs' };
 var GUIA_ETAPA = {
   'Nuevo': ['Llamar en los primeros 5 minutos', 'Si no contesta, enviar el WhatsApp de primer contacto', 'Confirmar qué modelo le interesa'],
-  'Intentando contacto': ['Alternar llamada y WhatsApp', 'Llamar en otro horario (mañana o tarde)', 'Seguir la cadencia: día 1, 3, 5 y 7'],
-  'Contactado': ['Perfilar: modelo, cuándo compra, forma de pago y trade-in', 'Anotar lo que dijo en una nota', 'Proponer día para visitar el dealer'],
+  'Intentando contacto': ['Alternar llamada y WhatsApp', 'Llamar en otro horario (mañana o tarde)', 'Seguir los pasos: día 1, 3, 5 y 7'],
+  'Contactado': ['Completar el perfil de compra: cuándo compra, pago, crédito y trade-in', 'Anotar lo que dijo en una nota', 'Proponer día para visitar el dealer'],
   'Por agendar': ['Cerrar día y hora de la cita', 'Ponerla en «Fecha y hora de la cita»', 'Asignar el vendedor'],
   'Por reagendar': ['Preguntar qué pasó, sin presión', 'Ofrecer dos opciones de día', 'Registrar la nueva fecha'],
   'Confirmación de cita': ['Enviar el recordatorio el día antes', 'Confirmar que trae licencia y, si aplica, el trade-in', 'Marcar si asistió después de la cita'],
@@ -23,7 +23,7 @@ var GUIA_ETAPA = {
 /* ---------- puntuación ---------- */
 var PESO_ETAPA = { 'Nuevo': 20, 'Intentando contacto': 16, 'Contactado': 35, 'Por agendar': 48, 'Por reagendar': 38, 'Confirmación de cita': 62, 'En proceso de documentos': 75, 'Reactivación': 8 };
 function leadScore(l) {
-  var key = [l.etapa, (l.historial || '').length, l.ultimoContacto, l.citaFecha, l.asistencia, l.vehiculo, l.ultRespuesta, l.proximo].join('|');
+  var key = [l.etapa, (l.historial || '').length, l.ultimoContacto, l.citaFecha, l.asistencia, l.vehiculo, l.ultRespuesta, l.proximo, l.pfCuando, l.pfPago, l.pfCredito, l.pfPronto, l.pfTrade].join('|');
   if (l.__sk === key && l.__sc) return l.__sc;
   var r;
   if (l.etapa === 'Ganado') r = { v: 100, nivel: 'Ganado', f: [['Venta concretada', 100]] };
@@ -39,6 +39,14 @@ function leadScore(l) {
     if (l.etapa === 'Reactivación' && cita && cita < today() && String(l.reactivacionMotivo || '') !== 'Cita') add('Tuvo cita antes', 20);
     if (cita && cita >= today()) add('Tiene cita', 10);
     if (String(l.vehiculo || '').trim()) add('Vehículo de interés definido', 5);
+    // perfil de compra: lo que dijo el cliente pesa más que la actividad
+    var pc = String(l.pfCuando || ''), pp = String(l.pfPago || ''), pr = String(l.pfCredito || ''), no = /^(no\b|n\/a|\$?0+$|nada|ningun|sin )/i;
+    add('Compra ' + pc.toLowerCase(), { 'Este mes': 12, '1 a 3 meses': 5 }[pc] || 0);
+    if (pc === 'Solo mirando') add('Dice que solo está mirando', -10);
+    if (pp === 'Contado') add('Paga de contado', 8);
+    if (pr === 'Bueno') add('Buen crédito', 6); else if (pr === 'Con problemas') add('Crédito con problemas', -6);
+    if (String(l.pfPronto || '').trim() && !no.test(String(l.pfPronto).trim())) add('Tiene pronto', 5);
+    if (String(l.pfTrade || '').trim() && !no.test(String(l.pfTrade).trim())) add('Tiene trade-in', 3);
     if (n.sinContacto != null && n.sinContacto <= 2 && (n.positivos > 0 || l.ultRespuesta)) add('Contacto reciente', 5);
     if (/^no/i.test(String(l.asistencia || ''))) add('No asistió a una cita', -8);
     if (l.proximo && l.proximo < today()) add('Seguimiento vencido', -5);
@@ -63,17 +71,21 @@ function nbaDe(l) {
   var n = leadNums(l), t = today(), cita = String(l.citaFecha || ''), cd = cita.substring(0, 10);
   var hora = (/T(\d{2}):(\d{2})/.exec(cita) || null), hs = hora ? ' a las ' + ((+hora[1] % 12) || 12) + ':' + hora[2] + (+hora[1] < 12 ? ' am' : ' pm') : '';
   if (cd && cd < t && !String(l.asistencia || '').trim() && (l.etapa === 'Confirmación de cita' || l.etapa === 'Por reagendar'))
-    return { ic: 'cal', t: 'Marcar si asistió a la cita', d: 'La cita fue el ' + cd + ' y falta indicar si vino.', b: [['asis:SI ✅', 'Asistió', 'p'], ['asis:NO 🚫', 'No asistió', '']] };
+    return { ic: 'cal', t: 'Marcar si asistió a la cita', d: 'La cita fue el ' + fCorta(cd) + ' y falta indicar si vino.', b: [['asis:SI ✅', 'Asistió', 'p'], ['asis:NO 🚫', 'No asistió', '']] };
   if (cd === t) return { ic: 'cal', t: 'Cita hoy' + hs, d: 'Confirma que viene y avísale al vendedor.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
   if (cd === dMas(1) && l.etapa === 'Confirmación de cita') return { ic: 'cal', t: 'Confirmar la cita de mañana' + hs, d: 'Envíale el recordatorio por WhatsApp.', b: [['wa', 'Enviar recordatorio', 'p'], ['call', 'Llamar', '']] };
-  if (l.proximo && l.proximo <= t) return { ic: 'alert', t: 'Seguimiento ' + (l.proximo < t ? 'vencido' : 'para hoy'), d: 'Estaba programado para ' + l.proximo + (l.proxAccion ? ': ' + l.proxAccion : '') + '.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
+  if (l.proximo && l.proximo <= t) return { ic: 'alert', t: 'Seguimiento ' + (l.proximo < t ? 'vencido' : 'para hoy'), d: (l.proximo < t ? 'Estaba programado para el ' + fCorta(l.proximo) : 'Está programado para hoy') + (l.proxAccion ? ': ' + l.proxAccion : '') + '.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
   if (l.etapa === 'Nuevo' && !l.ultimoContacto) return { ic: 'bolt', t: n.dias === 0 ? 'Llamar ahora' : 'Hacer el primer contacto', d: n.dias === 0 ? 'Entró hoy: los primeros minutos son los que más cierran.' : 'Nadie lo ha contactado todavía (' + n.dias + (n.dias === 1 ? ' día' : ' días') + ').', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
   if (l.etapa === 'Por agendar' || l.etapa === 'Por reagendar') return { ic: 'cal', t: 'Fijar la fecha de la cita', d: 'Ya mostró interés: cierra día y hora.', b: [['cita', 'Poner fecha de cita', 'p'], ['wa', 'WhatsApp', '']] };
   if (n.sinResp >= 5 && n.dias != null && n.dias > 7 && l.etapa !== 'Reactivación') return { ic: 'refresh', t: 'Pasar a Reactivación', d: n.sinResp + ' intentos sin respuesta: sácalo de la cola diaria y retómalo más adelante.', b: [['react', 'Pasar a Reactivación', 'p'], ['wa', 'Último WhatsApp', '']] };
   if (n.sinResp >= 2) { var c = ultCanal(l); return c === 'Llamada'
     ? { ic: 'wa', t: 'Probar por WhatsApp', d: n.sinResp + ' intentos seguidos sin respuesta; la última fue una llamada.', b: [['wa', 'Enviar WhatsApp', 'p'], ['call', 'Llamar', '']] }
     : { ic: 'phone', t: 'Llamar en otro horario', d: n.sinResp + ' intentos seguidos sin respuesta' + (c ? '; el último fue por ' + c : '') + '.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] }; }
-  if (l.etapa === 'Contactado') return { ic: 'trend', t: 'Llevarlo a la cita', d: 'Ya respondió: propón un día para visitar el dealer.', b: [['wa', 'WhatsApp', 'p'], ['cita', 'Poner fecha de cita', '']] };
+  if (l.etapa === 'Contactado') {
+    var fp = typeof pfFalta === 'function' ? pfFalta(l) : [];
+    if (fp.length >= 3) return { ic: 'trend', t: 'Completar su perfil y proponer cita', d: 'Falta saber: ' + fp.slice(0, 3).map(function (x) { return x.c; }).join(', ') + (fp.length > 3 ? ' y ' + (fp.length - 3) + ' más' : '') + '.', b: [['perfil', 'Completar perfil', 'p'], ['cita', 'Poner fecha de cita', '']] };
+    return { ic: 'trend', t: 'Llevarlo a la cita', d: 'Ya respondió: propón un día para visitar el dealer.', b: [['wa', 'WhatsApp', 'p'], ['cita', 'Poner fecha de cita', '']] };
+  }
   var tt = typeof tocaTxt === 'function' ? tocaTxt(l) : '';
   if (tt) return { ic: 'clock', t: 'Lo que toca hoy', dh: tt, b: [['call', 'Llamar', ''], ['wa', 'WhatsApp', '']] };
   return null;
@@ -107,6 +119,7 @@ function fichaTop(l) {
 
 /* ---------- historial como línea de tiempo ---------- */
 function histHtml(l) {
+  var fh = function (f) { var m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/.exec(f); return m ? fCorta(m[3] + '-' + m[2] + '-' + m[1] + 'T' + m[4] + ':' + m[5]) : f; }; // «23/12/2026 14:05» → «23 dic · 2:05 pm»
   var lines = String(l.historial || '').split('\n').filter(function (x) { return x.trim(); });
   if (!lines.length) return '<span class="user">Sin notas todavía.</span>';
   return '<div class="tl">' + lines.map(function (x) {
@@ -114,7 +127,7 @@ function histHtml(l) {
     var t = /^(Llamada|WhatsApp|Email):\s*(.*)$/.exec(txt), tipo = t ? t[1] : /pasa a|→/.test(txt) ? 'etapa' : 'nota';
     var res = t ? t[2] : txt, ok = t && EFECT.test(res);
     var ic = tipo === 'Llamada' ? 'phone' : tipo === 'WhatsApp' ? 'wa' : tipo === 'Email' ? 'mail' : tipo === 'etapa' ? 'flag' : 'copy';
-    return '<div class="tl-i ' + (t ? (ok ? 'ok' : 'no') : tipo) + '"><span class="tl-d">' + svg(ic) + '</span><div><div class="tl-h"><b>' + esc(t ? tipo : tipo === 'etapa' ? 'Cambio' : 'Nota') + '</b><span>' + esc(fecha) + (quien ? ' · ' + esc(String(quien).split('@')[0]) : '') + '</span></div><div class="tl-x">' + esc(res) + '</div></div></div>';
+    return '<div class="tl-i ' + (t ? (ok ? 'ok' : 'no') : tipo) + '"><span class="tl-d">' + svg(ic) + '</span><div><div class="tl-h"><b>' + esc(t ? tipo : tipo === 'etapa' ? 'Cambio' : 'Nota') + '</b><span>' + esc(fh(fecha)) + (quien ? ' · ' + esc(String(quien).split('@')[0]) : '') + '</span></div><div class="tl-x">' + esc(res) + '</div></div></div>';
   }).join('') + '</div>';
 }
 
@@ -122,7 +135,7 @@ function histHtml(l) {
 function kExtra(l) {
   var n = leadNums(l), act = ['Ganado', 'Perdido'].indexOf(l.etapa) === -1, cita = String(l.citaFecha || '');
   var ee = act ? enEtapa(l) : null;
-  var bits = [n.sinResp ? n.sinResp + ' sin resp.' : '', cita ? 'Cita ' + cita.substring(5, 10).split('-').reverse().join('/') : ''].filter(Boolean);
+  var bits = [n.sinResp ? n.sinResp + ' sin resp.' : '', cita ? 'Cita ' + fCorta(cita, 0, 1) : ''].filter(Boolean);
   var stale = sinTocar(l);
   return '<div class="k-x">' + scoreHtml(l, true) + (ee && ee.d != null ? '<span class="k-t' + (ee.tarde ? ' r' : '') + '" title="' + (ee.exacto ? 'Días en esta etapa' : 'Días sin movimiento (aprox.)') + (ee.lim != null ? ' · límite ' + ee.lim + ' d' : '') + '">' + svg('clock') + ee.d + 'd</span>' : '') + '<span>' + esc(bits.join(' · ')) + '</span>' + (stale ? '<span class="k-st" title="Más de 3 días sin gestión">' + diasSinTocar(l) + 'd sin tocar</span>' : '') + (GRP_ETAPAS.indexOf(l.etapa) !== -1 ? '<button type="button" class="k-grp" data-grp="' + esc(l.id) + '" title="Copiar mensaje para el grupo" aria-label="Copiar mensaje para el grupo">' + svg('copy') + '</button>' : '') + '</div>';
 }
@@ -134,13 +147,14 @@ document.addEventListener('click', function (e) {
   if (b.dataset.ruta) {
     var to = b.dataset.ruta; if (to === l.etapa) return;
     if (!confirm('¿Mover a «' + to + '»?')) return;
-    saveLead(l.id, { etapa: to }, true).then(function () { if (to === 'Confirmación de cita' && !l.citaFecha) toast('Completa la fecha y hora de la cita'); });
+    saveLead(l.id, { etapa: to }, true).then(function (ok) { if (ok && to === 'Confirmación de cita' && !l.citaFecha) toast('Completa la fecha y hora de la cita'); });
     return;
   }
   var a = b.dataset.nba;
   if (a === 'wa') { var w = document.getElementById('waLink'); if (w) { w.click(); showRes('WhatsApp'); } else toast('Este lead no tiene teléfono'); return; }
   if (a === 'call') { var c = document.querySelector('#dBody a[href^="tel:"]'); if (c) { c.click(); showRes('Llamada'); } else toast('Este lead no tiene teléfono'); return; }
   if (a === 'cita') { var ci = document.getElementById('e_citaFecha'); if (ci) { var d = ci.closest('details'); if (d) d.open = true; ci.scrollIntoView({ block: 'center', behavior: 'smooth' }); ci.focus(); } return; }
+  if (a === 'perfil') { var ps = document.getElementById('pfSec'); if (ps) { ps.querySelector('details').open = true; ps.scrollIntoView({ block: 'start', behavior: 'smooth' }); var pb = ps.querySelector('.pill'); if (pb) pb.focus({ preventScroll: true }); } return; }
   if (a === 'react') { if (confirm('¿Pasar este lead a Reactivación?')) saveLead(l.id, { etapa: 'Reactivación' }, true); return; }
   if (a.indexOf('asis:') === 0) { saveLead(l.id, { asistencia: a.substring(5) }, true); return; }
 });
@@ -238,7 +252,7 @@ function previsionHtml() {
   ];
   var tot = gan, filas = G.map(function (g) { var c = S.leads.filter(g[1]).length, e = c * g[2]; tot += e; return '<tr><td>' + g[0] + '</td><td>' + c + '</td><td>' + Math.round(g[2] * 100) + '%</td><td><b>' + e.toFixed(1) + '</b></td></tr>'; }).join('');
   var ritmo = dia ? Math.round(gan / dia * diasMes) : 0;
-  return '<div class="card pv"><h3>Previsión de ventas del mes</h3><div class="pv-n"><div><b>~' + Math.round(tot) + '</b><span>ventas previstas</span></div><div><b>' + gan + '</b><span>ya ganadas</span></div><div><b>' + ritmo + '</b><span>si sigue el ritmo actual</span></div></div>' +
+  return '<div class="card pv"><h3>Previsión de ventas del mes</h3><div class="pv-n"><div><b>~' + Math.round(tot) + '</b><span>ventas previstas</span></div><div><b>' + gan + '</b><span>ya ganadas</span></div><div><b>' + ritmo + '</b><span>a este paso, al cierre del mes</span></div></div>' +
     '<table class="pv-t"><thead><tr><th>Abierto</th><th>Leads</th><th>Prob.</th><th>Ventas</th></tr></thead><tbody>' + filas + '</tbody></table>' +
     '<div class="user">Las probabilidades salen de tu propio historial (' + hist.tot + ' leads). Los que aún no tienen cita cuentan solo la parte del mes que queda.</div></div>';
 }
@@ -254,10 +268,10 @@ function etapasHtml() {
 }
 function perdidasHtml(L) {
   var p = L.filter(function (l) { return l.etapa === 'Perdido'; }), m = {}, sin = 0;
-  p.forEach(function (l) { var x = /Motivo de pérdida:\s*([^\n]+)/i.exec(String(l.historial || '')); if (!x) { sin++; return; } var k = x[1].trim().replace(/[.\s]+$/, ''), kk = k.toLowerCase(); m[kk] = m[kk] || { t: k, n: 0 }; m[kk].n++; });
+  p.forEach(function (l) { var x = /Motivo de pérdida:\s*([^\n]+)/i.exec(String(l.historial || '')); if (!x) { sin++; return; } var k = x[1].trim().replace(/[.\s]+$/, ''); (S.motivos || []).some(function (o) { if (k.toLowerCase().indexOf(o.toLowerCase()) !== 0) return false; k = o; return true; }); var kk = k.toLowerCase(); m[kk] = m[kk] || { t: k, n: 0 }; m[kk].n++; });
   var arr = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 7), mx = arr.length ? arr[0].n : 1;
   return '<div class="card"><h3>Por qué se pierden</h3>' + (p.length ? (arr.length ? arr.map(function (x) { return '<div class="fn-r w"><span class="fn-l">' + esc(x.t) + '</span><div class="fn-b r"><i style="width:' + pct0(x.n, mx) + '%"></i><b>' + x.n + '</b></div><span class="fn-p"></span></div>'; }).join('') : '') +
-    '<div class="user">' + p.length + (p.length === 1 ? ' perdido' : ' perdidos') + ' en el periodo' + (sin ? ' · ' + sin + ' sin motivo anotado' : '') + '. El motivo se pide al marcar «No agendó» o Perdido.</div>' : '<div class="user">No hay leads perdidos en el periodo.</div>') + '</div>';
+    '<div class="user">' + p.length + (p.length === 1 ? ' perdido' : ' perdidos') + ' en el periodo' + (sin ? ' · ' + sin + ' sin motivo anotado' : '') + '. El motivo se pide al pasar un lead a Perdido.</div>' : '<div class="user">No hay leads perdidos en el periodo.</div>') + '</div>';
 }
 
 /* ===================================================================
@@ -273,6 +287,7 @@ function smartOk(l, k) {
   if (k === 'resp') return abierta && !!l.ultRespuesta && !(String(l.citaFecha || '').substring(0, 10) >= t);
   if (k === 'atas') return abierta && enEtapa(l).tarde;
   if (k === 'sint') return sinTocar(l);
+  if (k === 'pasan') return porPasar(l);
   if (k === 'react') return l.etapa === 'Reactivación';
   if (k === 'cita7') { var c = String(l.citaFecha || '').substring(0, 10); return !!c && c >= t && c <= dMas(7) && l.etapa !== 'Perdido'; }
   return true;
@@ -288,10 +303,10 @@ function vistasHtml() {
 }
 /* aviso visible cuando la lista o el pipeline no muestran todos los leads */
 function filtrosActivos() {
-  var f = S.fl || {}, b = [], dm = function (k) { return String(k).split('-').reverse().join('/'); };
+  var f = S.fl || {}, b = [], dm = function (k) { return fCorta(k); };
   if (f.from || f.to) b.push('Creados ' + (f.from && f.to ? 'del ' + dm(f.from) + ' al ' + dm(f.to) : f.from ? 'desde ' + dm(f.from) : 'hasta ' + dm(f.to)));
   if (f.q) b.push('Búsqueda «' + f.q + '»');
-  if (f.smart) { var v = VISTAS.filter(function (x) { return x[0] === f.smart; })[0]; b.push('Vista ' + (v ? v[1] : f.smart)); }
+  if (f.smart) { var v = VISTAS.filter(function (x) { return x[0] === f.smart; })[0]; b.push(f.smart === 'pasan' ? 'Por pasar a Reactivación en 2 días' : 'Vista ' + (v ? v[1] : f.smart)); }
   if (f.etapa) b.push('Etapa ' + f.etapa);
   ['owner', 'canal', 'origen', 'ad'].forEach(function (k) { if (f[k]) b.push({ owner: 'Propietario ', canal: 'Canal ', origen: 'Origen ', ad: 'Anuncio ' }[k] + f[k]); });
   if (f.tipo) b.push(f.tipo === 'nuevo' ? 'Solo nuevos del mes' : 'Solo reactivación');
@@ -324,11 +339,11 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('#dBody [data-fup]'); if (!b || !S.cur) return;
   var k = b.dataset.fup;
   if (k === 'sig') { if (typeof cqGo === 'function') cqGo(1); return; }
-  var id = S.cur; saveLead(id, { proximo: dMas(+k) }, true).then(function () { toast('Seguimiento: ' + dMas(+k)); if (S.cq && typeof cqGo === 'function') setTimeout(function () { var r = document.getElementById('attRes'); if (r) r.innerHTML = '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>'; }, 50); });
+  var id = S.cur; saveLead(id, { proximo: dMas(+k) }, true).then(function (ok) { if (!ok) return; toast('Seguimiento: ' + fSeg(dMas(+k)).toLowerCase()); if (S.cq && typeof cqGo === 'function') setTimeout(function () { var r = document.getElementById('attRes'); if (r) r.innerHTML = '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>'; }, 50); });
 });
 
 /* etiqueta con el motivo por el que el lead está hoy en la cola */
-var MOTIVO_CLS = { citahoy: 'r', asistencia: 'r', recordatorio: 'r', vencido: 'r', tarea: 'a', sinfecha: 'a', cerrar: 'g', agendar: 'g', docs: 'a', rescate: 'a', primero: 'b', cadencia: '', reactivacion: '' };
+var MOTIVO_CLS = { citahoy: 'r', asistencia: 'r', recordatorio: 'r', vencido: 'r', hoy: 'a', tarea: 'a', sinfecha: 'a', cerrar: 'g', agendar: 'g', docs: 'a', rescate: 'a', primero: 'b', cadencia: '', reactivacion: '' };
 function motivoChip(i) {
   if (!i || !i.motivoTxt || i.grupo === 'exito' || i.grupo === 'completo' || i.grupo === 'aldia') return '';
   return ' <span class="mo ' + (MOTIVO_CLS[i.motivo] || '') + '" title="Por qué está en la cola hoy">' + esc(i.motivoTxt) + '</span>';
@@ -394,8 +409,8 @@ document.addEventListener('click', function (e) {
 
 /* ---------- última gestión: fecha y «hace N días» para listas ---------- */
 function ultGest(l) { var a = String(l.ultimoContacto || '').substring(0, 10), b = String(l.ultIntento || '').substring(0, 10); a = /^\d{4}-\d{2}-\d{2}$/.test(a) ? a : ''; b = /^\d{4}-\d{2}-\d{2}$/.test(b) ? b : ''; return a > b ? a : b; }
-function haceTxt(k) { var d = diasK(k); return d == null ? 'Sin gestión' : d === 0 ? 'Hoy' : d === 1 ? 'Ayer' : 'Hace ' + d + ' días'; }
-function ultGestCell(l) { var k = ultGest(l), d = diasK(k); return '<span class="ug' + (d == null || d > 7 ? ' old' : '') + '" title="' + esc(k) + '">' + haceTxt(k) + '</span>'; }
+function haceTxt(k) { var d = diasK(k); return d == null ? 'Nunca' : d === 0 ? 'Hoy' : d === 1 ? 'Ayer' : 'Hace ' + d + ' días'; }
+function ultGestCell(l) { var k = ultGest(l), d = diasK(k); return '<span class="ug' + (d == null || d > 7 ? ' old' : '') + '" title="' + esc(k ? fechaCreado(k) : 'Nunca se ha contactado') + '">' + haceTxt(k) + '</span>'; }
 
 /* ===================================================================
    Mensaje para el grupo: lead agendado o por agendar, listo para copiar

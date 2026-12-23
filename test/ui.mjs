@@ -47,19 +47,19 @@ try {
   await pg.waitForSelector('#loading.hide', { state: 'attached', timeout: 8000 });
   await pg.setInputFiles('#impFile', [{ name: 'leads.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }]);
   await pg.waitForSelector('.hm-hi', { timeout: 8000 }); await pg.waitForSelector('.hm-board', { timeout: 8000 });
-  ok((await pg.locator('#homeBody .cq-kpi').count()) === 4 && /requieren atención/i.test(await pg.innerText('#homeBody')), 'Inicio: saludo, 4 indicadores y tablero de atención');
+  ok((await pg.locator('#homeBody .cq-kpi').count()) === 4 && /requieren atención/i.test(await pg.innerText('#homeBody')), 'Inicio: 4 indicadores y tablero de atención');
+  { const hb = await pg.innerText('#homeBody'); ok(/\d+ leads? por contactar hoy/.test(await pg.innerText('.hm-hi h2')) && !/Buen[oa]s (días|tardes|noches)|Tu foco|Día \d/.test(hb) && /Nunca contactado/.test(hb), 'Inicio: dice cuántos leads hay por contactar, sin relleno'); }
   await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
   ok(/0\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')), 'KPI de llamadas: 0 / 30 al día');
   await pg.waitForSelector('#rsBoard .rs-k', { timeout: 8000 }); await pg.waitForTimeout(1300);
-  ok((await pg.locator('#rsBoard .rs-k').count()) === 6 && (await pg.locator('#rsBoard .rs-c').count()) === 7 && /Gestiones por día/i.test(await pg.innerText('#rsBoard')), 'Resumen: tablero con 6 tarjetas de color y 7 de gráficas');
+  ok((await pg.locator('#rsBoard .rs-k').count()) === 6 && (await pg.locator('#rsBoard .rs-c').count()) === 7 && /Gestiones por día/i.test(await pg.innerText('#rsBoard')), 'Resumen: tablero con 6 indicadores y 7 de gráficas');
   ok(/Velocidad de respuesta/i.test(await pg.innerText('#rsBoard .rs-vel')), 'Resumen: tarjeta de velocidad de respuesta');
   ok(await pg.locator('#rsBoard .rs-camp').count() === 1, 'Resumen: reporte de campañas');
   ok(await pg.evaluate(() => [...document.querySelectorAll('#rsBoard em[data-n]')].every((e) => e.textContent === e.dataset.n + (e.dataset.s || ''))), 'Resumen: los números animados terminan en su valor real');
-  const bg = await pg.evaluate(() => [...document.querySelectorAll('#rsBoard .rs-k')].map((e) => getComputedStyle(e).backgroundImage.includes('gradient')));
-  ok(bg.every(Boolean), 'Resumen: cada tarjeta tiene su color de fondo');
+  ok(await pg.evaluate(() => [...document.querySelectorAll('#rsBoard .rs-k,#rsBoard .rs-c')].every((e) => getComputedStyle(e).backgroundImage === 'none')) && !/Tablero de gestión|Run rate|Buen cierre|Ritmo actual/i.test(await pg.innerText('#v-dash')), 'Resumen: tarjetas sobrias y en palabras sencillas');
   await pg.click('#dashFilters [data-preset=month]'); await pg.waitForFunction("/Periodo/.test(document.querySelector('#rsBoard .rs-bar b').textContent)"); await pg.waitForTimeout(1200);
-  { const n = new Date(), dd = String(n.getDate()).padStart(2, '0'), mm = String(n.getMonth() + 1).padStart(2, '0'), yy = n.getFullYear();
-    ok((await pg.innerText('#rsBoard .rs-bar b')).includes('Periodo 01-' + mm + '-' + yy + ' al ' + dd + '-' + mm + '-' + yy), 'Resumen: el filtro «Este mes» cambia el tablero'); }
+  { const n = new Date(), mes = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][n.getMonth()];
+    ok((await pg.innerText('#rsBoard .rs-bar b')).includes('Periodo del 1 ' + mes + ' al ' + n.getDate() + ' ' + mes), 'Resumen: el filtro «Este mes» cambia el tablero'); }
   if (process.env.SHOTS) { const sp = (n) => pg.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); await sp('pc-resumen'); await pg.setViewportSize({ width: 390, height: 900 }); await pg.waitForTimeout(1300); await sp('movil-resumen'); await pg.setViewportSize({ width: 1400, height: 900 }); }
   await pg.click('#dashFilters [data-clear]'); await pg.waitForTimeout(400);
   ok(/0\s*\/ 150 puntos del día/.test(await pg.innerText('#ctl')), 'KPI de puntos: 0 / 150 (30 llamadas × 5)');
@@ -97,11 +97,11 @@ try {
   ok((await pg.locator('.qr .cq-n b').allInnerTexts()).length === 2, 'cola del día con 2 leads · ' + (await pg.locator('.qh').allInnerTexts()).join(' / '));
   { const sc = await pg.locator('.qr .cq-n .sc').allInnerTexts(); ok(sc.length === 2 && +sc[0] >= +sc[1], 'la cola va por prioridad (mayor puntuación primero): ' + sc.join(' > ')); }
   { const mo = await pg.locator('.qr .mo').allInnerTexts(); ok(mo.length === 2 && mo.every((t) => t.trim().length > 2), 'cada fila de la cola dice por qué está: ' + mo.join(' / ')); }
-  ok((await pg.locator('.qr .cq-c').allInnerTexts()).some((x) => x.includes('12/08/2026')), 'la cola muestra la fecha de creación');
+  ok((await pg.locator('.qr .cq-c').allInnerTexts()).some((x) => x.includes('8 dic')), 'la cola muestra la fecha de creación');
   ok(/último contacto/i.test(await pg.locator('.cq-h').first().innerText()) && (await pg.locator('.qr .cq-u').count()) === totQ, 'la cola tiene la columna Último contacto');
-  ok((await pg.locator('.qr .cq-u .chip.nt').count()) >= 1, 'los leads que nunca se han gestionado salen como «Sin tocar»');
+  ok((await pg.locator('.qr .cq-u .chip.nt').count()) >= 1, 'los leads que nunca se han gestionado salen como «Nunca contactado»');
   await pg.click('#colaFilters [data-sin]'); await pg.waitForTimeout(300);
-  const solo = await pg.locator('.qr').count(); ok(solo >= 1 && solo <= totQ && (await pg.locator('.qr .cq-u .chip.nt').count()) === solo, 'filtro «Sin tocar» deja solo los no gestionados');
+  const solo = await pg.locator('.qr').count(); ok(solo >= 1 && solo <= totQ && (await pg.locator('.qr .cq-u .chip.nt').count()) === solo, 'filtro «Nunca contactados» deja solo los no gestionados');
   await pg.click('#colaFilters [data-sin]'); await pg.waitForTimeout(300);
   // cola personalizada: filtrar por mes de creación y cargar esos leads a la cola
   await pg.click('#ccTog'); await pg.waitForSelector('.cc-p');
@@ -157,14 +157,14 @@ try {
   await pg.click('[data-copy="tplTxt"]'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('Mensaje copiado')", null, { timeout: 4000 }); ok(true, 'botón «Copiar mensaje» de la ficha del lead');
   await pg.evaluate(() => openLead(S.leads.find((l) => l.nombre === 'Ana Pérez').id)); await pg.waitForSelector('[data-cpv][data-cpm="Correo copiado"]');
   await pg.click('[data-cpv][data-cpm="Correo copiado"]'); await pg.waitForFunction("document.getElementById('toast').textContent.includes('Correo copiado')", null, { timeout: 4000 }); ok(!!(await pg.$('[data-cpm="Nombre copiado"]')) && !!(await pg.$('[data-cpm="Teléfono copiado"]')), 'copiar nombre, teléfono y correo del lead');
-  { const hl = await pg.innerText('.hl'); ok(/CREADO\s*\n?\s*\d{2} [a-z]{3} \d{4}/i.test(hl) && /CARGADO AL CRM/i.test(hl), 'la ficha del lead muestra cuándo se creó y cuándo se cargó: ' + hl.replace(/\n/g, ' | ').slice(-80)); }
+  { const hl = await pg.innerText('.hl'); ok(/CREADO\s*\n?\s*\d{1,2} [a-z]{3} \d{4}/i.test(hl) && /CARGADO AL CRM/i.test(hl), 'la ficha del lead muestra cuándo se creó y cuándo se cargó: ' + hl.replace(/\n/g, ' | ').slice(-80)); }
   await pg.click('#tkAdd'); await pg.fill('#tkNota', 'mandar fotos'); await pg.selectOption('#tkTipo', 'WhatsApp'); await pg.click('#tkSave'); await pg.waitForSelector('.tk-i'); ok((await pg.innerText('#tkBox')).includes('mandar fotos') && (await pg.innerText('#tkBox')).includes('Hoy'), 'tareas: añadir WhatsApp para hoy en la ficha del lead');
   await pg.check('[data-tkdone]'); await pg.waitForSelector('.tk-i.done'); await pg.click('[data-tkdel]'); await pg.waitForSelector('.tk-e'); ok(true, 'tareas: marcar hecha y quitar');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
   { const mes = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][new Date().getMonth()];
     ok(/^Hola \w+ 👋 Soy Jarod, de Bebo & Mike Mitsubishi en Toa Baja\. Te acabo de llamar por la info de las guaguas que pediste, pero no logré comunicarme\.\n\nQuería contarte del detalle que tenemos este /.test(wa) && wa.includes('este ' + mes + ' para quienes') && /Respóndeme \*SÍ\* 👇$/.test(wa) && !/Stars|Hilux/.test(wa) && !/[{}\[\]]/.test(wa), 'mensaje de WhatsApp tras la llamada (con nombre, asesor y el mes): ' + wa.slice(0, 60)); }
   ok(await pg.evaluate(() => { const a = localStorage.getItem('wa_tpl'); localStorage.setItem('wa_tpl', WA_PREV[0]); const r = waGet('wa_tpl') === WA_DEF; if (a === null) localStorage.removeItem('wa_tpl'); else localStorage.setItem('wa_tpl', a); return r; }), 'si quedó guardado el mensaje de fábrica anterior, se usa el nuevo');
-  { const lk = await pg.innerText('#dBody .lk'); ok(/Etapa/.test(lk) && /intentos/.test(lk) && /sin respuesta seguidos/.test(lk) && /(Nuevo|Reciente|Viejo)/.test(lk) && /(último contacto|sin contacto)/.test(lk), 'la ficha resume el lead en números: ' + lk.replace(/\n/g, ' ')); }
+  { const lk = await pg.innerText('#dBody .lk'); ok(/(en|entró a) (Nuevo|Intentando contacto|Por agendar)/.test(lk) && /intentos?/.test(lk) && /seguidos sin respuesta/.test(lk) && /lead (nuevo|reciente|viejo)/.test(lk) && /(último contacto|sin contacto)/.test(lk), 'la ficha resume el lead en números: ' + lk.replace(/\n/g, ' ')); }
   ok(await pg.evaluate(() => { const l = { historial: '[22/12/2026 10:00am] a@b: Llamada: Buzón de voz\n[21/12/2026 9:00am] a@b: WhatsApp: Sin respuesta\n[20/12/2026 9:00am] a@b: Llamada: Contestó\n[19/12/2026 9:00am] a@b: Llamada: No contestó', intentos: 4 }; const n = leadNums(l); return n.intentos === 4 && n.positivos === 1 && n.sinResp === 2; }), 'cuenta los intentos sin respuesta desde la última respuesta');
   ok(await pg.evaluate(() => !!WA_E['Intentando contacto'] && !!WA_E['Contactado'] && !!CALL_E['Intentando contacto'] && !!CALL_E['Contactado'] && waKey({ id: 'x', etapa: 'Contactado' }) === 'wa_e_Contactado' && !/Stars|Hilux/.test(WA_E['Contactado'] + WA_E['Intentando contacto'])), 'mensajes y guiones nuevos para Intentando contacto y Contactado');
   const area = await pg.inputValue('#tplTxt');
@@ -283,7 +283,7 @@ try {
   ok((await pg.locator('#reactBody tr.row').count()) === 2, 'cola de reactivación lista los leads con su leyenda');
   { const sc = await pg.locator('#reactBody tr.row .sc').allInnerTexts(); ok(sc.length === 2 && parseInt(sc[0]) > parseInt(sc[1]) && /Tibio|Frío|Caliente/.test(sc[0]) && /Rx Cita/.test(await pg.innerText('#reactBody tr.row >> nth=0')), 'Reactivación: ordenada por puntuación (el que tuvo cita primero): ' + sc.join(' > ')); }
   await pg.selectOption('#rfO', 'gold'); await pg.waitForFunction(() => /Rx Nada/.test(document.querySelector('#reactBody tr.row').innerText));
-  ok(/Sin gestión/.test(await pg.innerText('#reactBody tr.row >> nth=0')) && /Hace \d+ días/.test(await pg.innerText('#reactBody tr.row >> nth=1')), 'Reactivación: ordenar por última gestión más vieja (sin gestión primero) y «Hace N días» en la lista');
+  ok(/Nunca/.test(await pg.innerText('#reactBody tr.row >> nth=0')) && /Hace \d+ días/.test(await pg.innerText('#reactBody tr.row >> nth=1')), 'Reactivación: ordenar por última gestión más vieja (nunca contactados primero) y «Hace N días» en la lista');
   await pg.click('#reactBody th[data-ro=gnew]'); await pg.waitForFunction(() => /Rx Cita/.test(document.querySelector('#reactBody tr.row').innerText));
   await pg.selectOption('#rfN', 'Caliente'); await pg.waitForSelector('#reactBody .cq-empty');
   await pg.selectOption('#rfN', 'Frío'); await pg.waitForFunction(() => document.querySelectorAll('#reactBody tr.row').length === 2);
@@ -293,7 +293,7 @@ try {
   await pg.click('nav [data-v=list]'); await pg.click('#vmode [data-lm=tabla]'); await pg.click('#lvBar [data-lv=react]'); await pg.waitForSelector('#lvBar [data-lv=react].on');
   { const rs = await pg.locator('#tbl tr.row').allInnerTexts(); ok(rs.length === 2 && /Rx Cita/.test(rs[0]) && /Rx Nada/.test(rs[1]), 'Leads: vista «Reactivación» ordenada por puntuación'); }
   await pg.click('#tbl th[data-sort=ult]'); await pg.waitForFunction(() => /Rx Nada/.test(document.querySelector('#tbl tr.row').innerText));
-  ok(/Sin gestión/.test(await pg.innerText('#tbl tr.row >> nth=0')), 'Leads: columna «Última gestión» ordenable (más vieja primero)');
+  ok(/Nunca/.test(await pg.innerText('#tbl tr.row >> nth=0')), 'Leads: columna «Última gestión» ordenable (más vieja primero)');
   await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col[data-stage="Reactivación"] .k');
   ok((await pg.locator('.col[data-stage="Reactivación"] .k').count()) === 2, 'Pipeline: con la vista Reactivación aparece su columna');
   if (SH) await shot('pc-pipe-react');
@@ -419,7 +419,7 @@ try {
   await pg.click('#pasteOk'); await pg.waitForSelector('#pasteModal.hide', { state: 'attached', timeout: 8000 });
   await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n + 2, nAntes, { timeout: 8000 });
   ok(true, 'pegar datos agrega 2 leads');
-  ok((await pg.locator('tr.row', { hasText: 'Pegado Uno' }).innerText()).includes('12/14/2026 7:54am'), 'la fecha de creación queda en su casilla');
+  ok((await pg.locator('tr.row', { hasText: 'Pegado Uno' }).innerText()).includes('14 dic · 7:54 am'), 'la fecha de creación queda en su casilla');
   await pg.locator('tr.row', { hasText: 'Pegado Uno' }).locator('.cb').check(); await pg.locator('tr.row', { hasText: 'Pegado Dos' }).locator('.cb').check();
   await pg.click('#bulkDel'); await pg.waitForFunction((n) => document.querySelectorAll('tr.row').length === n, nAntes, { timeout: 8000 });
   ok(true, 'eliminar en lote');
@@ -448,7 +448,7 @@ try {
   ok(/Respaldo leads/.test(dl2.suggestedFilename()) && await pg.locator('.al-i[data-al=bk]').count() === 0, 'Inicio: descargar el respaldo desde la alerta la quita');
   const aid = await pg.evaluate(async () => { const l = S.leads.find((x) => x.etapa !== 'Perdido'); const n = await api.updateLead(l.id, { citaFecha: today() + 'T10:30', asistencia: '' }); replaceLead(n); return l.id; });
   await pg.click('nav [data-v=agenda]'); await pg.waitForSelector('.ag-c[data-id="' + aid + '"]', { timeout: 8000 });
-  ok(/10:30 AM/.test(await pg.innerText('.ag-c[data-id="' + aid + '"]')) && await pg.locator('.ag-d.hoy .ag-c').count() >= 1, 'Agenda: la cita sale en el día de hoy con su hora');
+  ok(/10:30 am/.test(await pg.innerText('.ag-c[data-id="' + aid + '"]')) && await pg.locator('.ag-d.hoy .ag-c').count() >= 1, 'Agenda: la cita sale en el día de hoy con su hora');
   await pg.click('.ag-c[data-id="' + aid + '"] [data-asis="SI ✅"]');
   await pg.waitForSelector('.ag-c.as[data-id="' + aid + '"]', { timeout: 8000 });
   ok(await pg.evaluate((id) => /^SI/.test(byId(id).asistencia), aid), 'Agenda: marcar Asistió guarda la asistencia');
@@ -460,6 +460,47 @@ try {
   ok(true, 'Resumen: campañas por canal');
   await pg.click('[data-camp=ad]'); await pg.waitForFunction(() => /Anuncio/.test((document.querySelector('.rs-camp th') || {}).textContent || ''));
   if (SH) { await pg.locator('.rs-vel').scrollIntoViewIfNeeded(); await shot('pc-campanas'); }
+  // gasto por anuncio y metas: compartidos por el equipo (config/ajustes)
+  await pg.evaluate(() => localStorage.setItem('cc_gastos', JSON.stringify({ 777001: 80 })));
+  await pg.click('#dashFilters [data-preset=month]'); await pg.waitForSelector('.camp-g', { timeout: 8000 }); await pg.fill('.camp-g', '50'); await pg.dispatchEvent('.camp-g', 'change');
+  const aj = () => pg.evaluate(() => JSON.parse(((__fs.data.config || {}).ajustes || { json: '{}' }).json));
+  await pg.waitForFunction(() => /Gasto guardado/.test(document.getElementById('toast').textContent), null, { timeout: 8000 });
+  ok(Object.values((await aj()).gastos)[0] === 50 && /\$\d+\.\d{2}/.test(await pg.innerText('.rs-camp')), 'Resumen: el gasto por anuncio se guarda para todo el equipo y calcula el costo');
+  await pg.click('[data-gshare]'); await pg.waitForFunction(() => !document.querySelector('[data-gshare]') && localStorage.getItem('cc_gastos') === '{}', null, { timeout: 8000 });
+  ok((await aj()).gastos[777001] === 80 && Object.keys((await aj()).gastos).length === 2, 'Resumen: lo que solo estaba en este dispositivo se comparte sin borrar lo demás');
+  await pg.click('nav [data-v=home]'); await pg.waitForSelector('[data-metall]'); pg.__resp = '45'; await pg.click('[data-metall]');
+  await pg.waitForFunction(() => /\/ 45/.test(document.getElementById('homeBody').innerText), null, { timeout: 8000 });
+  ok((await aj()).metas.llam === 45 && Object.keys((await aj()).gastos).length === 2, 'Inicio: la meta de llamadas se cambia ahí mismo y queda para todo el equipo'); await pg.evaluate(() => setMeta('llam', 30));
+  // perfil de compra y motivo de pérdida
+  const pf = await pg.evaluate(async () => { const out = []; for (const [nombre, etapa] of [['Perfil Prueba', 'Contactado'], ['Lote Prueba A', 'Nuevo'], ['Lote Prueba B', 'Nuevo']]) { let l = await api.createLead({ nombre, whatsapp: '+1787555' + (1000 + out.length) }); l = await api.updateLead(l.id, { etapa, ...(out.length ? {} : { etiquetas: 'VIP,ad_id.99887766' }) }); l._t = Date.now(); l.intentos = 0; S.leads.unshift(l); out.push(l.id); } openLead(out[0]); return out; });
+  await pg.waitForSelector('#pfSec details[open] .pills[data-for=e_pfCuando]');
+  ok(/Falta saber: cuándo compra, forma de pago, crédito/.test(await pg.innerText('.nba')) && /0 de 6/.test(await pg.innerText('#pfSec')), 'Ficha: en Contactado dice qué falta saber del comprador');
+  ok(await pg.isVisible('.raw summary') && !(await pg.isVisible('.raw .chip')) && /VIP/.test(await pg.innerText('#dBody')), 'Ficha: los códigos de Meta quedan plegados y las etiquetas a la vista');
+  if (SH) { await pg.waitForTimeout(400); await shot('pc-ficha-perfil'); await pg.setViewportSize({ width: 420, height: 900 }); await pg.evaluate(() => document.getElementById('pfSec').scrollIntoView()); await shot('movil-perfil'); await pg.setViewportSize({ width: 1400, height: 900 }); }
+  await pg.click('.pills[data-for=e_pfCuando] .pill >> text=Este mes'); await pg.click('.pills[data-for=e_pfPago] .pill >> text=Financiado'); await pg.fill('#e_pfPronto', '$2,000'); await pg.fill('#e_proxAccion', 'llamar el jueves'); await pg.click('#perfBtn');
+  await pg.waitForFunction((id) => __fs.data.leads[id].pfCuando === 'Este mes', pf[0], { timeout: 8000 }); await pg.waitForFunction(() => /3 de 6/.test((document.getElementById('pfSec') || {}).innerText || ''));
+  const pl = await pg.evaluate((id) => __fs.data.leads[id], pf[0]);
+  ok(pl.pfPago === 'Financiado' && pl.pfPronto === '$2,000' && !pl.pfCredito && pl.proxAccion === 'llamar el jueves' && /\+12 Compra este mes/.test(await pg.innerText('.sc-row')) && /\+5 Tiene pronto/.test(await pg.innerText('.sc-row')), 'Ficha: el perfil se guarda (sin perder lo demás) y suma a la puntuación');
+  ok(await pg.evaluate(() => { const v = (x) => leadScore(Object.assign({ id: 'q' + Math.random(), etapa: 'Contactado', historial: '' }, x)).v, b = v({}); return v({ pfTrade: 'Nova 1998' }) === b + 3 && v({ pfTrade: 'No tiene' }) === b && v({ pfPronto: '$0' }) === b && v({ pfPronto: '0 ' }) === b && v({ pfPronto: '500' }) === b + 5 && v({ pfCuando: 'Solo mirando' }) === b - 10; }), 'puntuación: «No tiene» y «$0» no suman');
+  await pg.click('[data-ag="Perdido"]'); await pg.waitForSelector('#mpModal:not(.hide)'); ok(await pg.isDisabled('#mpOk') && (await pg.locator('#mpOps .pill').count()) === 6, 'Motivo de pérdida: lista fija de 6 opciones'); await shot('pc-motivo');
+  await pg.keyboard.press('Escape'); await pg.waitForSelector('#mpModal.hide', { state: 'attached' }); ok(await pg.evaluate((id) => byId(id).etapa === 'Contactado' && __fs.data.leads[id].etapa === 'Contactado' && document.getElementById('drawer').classList.contains('open'), pf[0]), 'Motivo de pérdida: cancelar deja el lead como estaba y la ficha abierta');
+  await pg.click('[data-ag="Perdido"]'); await pg.click('#mpOps [data-mp="Crédito no aprobado"]'); await pg.fill('#mpDet', 'dos bancos'); await pg.click('#mpOk');
+  await pg.waitForFunction((id) => __fs.data.leads[id].etapa === 'Perdido', pf[0], { timeout: 8000 }); ok(/: Motivo de pérdida: Crédito no aprobado \(dos bancos\)/.test(await pg.evaluate((id) => __fs.data.leads[id].historial, pf[0])), 'Motivo de pérdida: queda en el historial con su detalle');
+  await pg.click('#dClose'); await pg.click('nav [data-v=list]'); await pg.click('#vmode [data-lm=tabla]'); await pg.evaluate(() => aplicarVista({})); await pg.waitForSelector('tr.row');
+  await pg.evaluate((ids) => { S.sel = {}; ids.forEach((i) => { S.sel[i] = 1; }); updBulk(); }, pf.slice(1)); await pg.selectOption('#bulkStage', 'Perdido'); await pg.click('#bulkApply');
+  await pg.waitForSelector('#mpModal:not(.hide)'); await pg.click('#mpOps [data-mp="Precio o mensualidad"]'); await pg.click('#mpOk'); await pg.waitForFunction((ids) => ids.every((i) => __fs.data.leads[i].etapa === 'Perdido'), pf.slice(1), { timeout: 8000 });
+  ok(await pg.evaluate((ids) => ids.every((i) => /: Motivo de pérdida: Precio o mensualidad$/.test(__fs.data.leads[i].historial) && /Precio o mensualidad/.test(byId(i).historial)), pf.slice(1)), 'Motivo de pérdida: también se anota al mover varios a la vez');
+  { const g = await pg.evaluate(() => { const d = document.createElement('div'); d.innerHTML = perdidasHtml(S.leads); return [...d.querySelectorAll('.fn-r')].map((e) => e.textContent); }); ok(g.includes('Precio o mensualidad2') && g.includes('Crédito no aprobado1'), 'Resumen: los motivos se agrupan aunque lleven detalle: ' + g.join(' / ')); }
+  // por pasar a Reactivación: la misma regla que el paso automático
+  await pg.evaluate(() => { const h = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); }, b = { etapa: 'Nuevo', fecha: '12/01/2026 9:00am', _t: Date.now(), historial: '', propietario: 'Mike', tareas: [], intentos: 0 }; S.leads.push(Object.assign({ id: 'pp1', nombre: 'Por Pasar', cargado: h(7) }, b), Object.assign({ id: 'pp2', nombre: 'Con Seguimiento', cargado: h(7), proximo: h(-2) }, b)); });
+  await pg.click('nav [data-v=react]'); await pg.waitForSelector('#rfPasan'); await pg.click('#rfPasan'); await pg.waitForFunction(() => S.view === 'list' && S.fl.smart === 'pasan');
+  { const tx = await pg.innerText('#tbl'); ok(/Por Pasar/.test(tx) && !/Con Seguimiento/.test(tx), 'Reactivación: «por pasar» abre la lista y respeta lo que tiene seguimiento'); }
+  await pg.evaluate(async (ids) => { await api.deleteLeads(ids); S.leads = S.leads.filter((l) => ids.indexOf(l.id) < 0 && !/^pp\d$/.test(l.id)); aplicarVista({}); }, pf);
+  // formulario de Meta: «¿cuándo compra?» pasa al perfil solo si se entiende
+  ok(await pg.evaluate(() => [cuandoDe('Este mes'), cuandoDe('En 1 a 3 meses'), cuandoDe('Más de 3 meses'), cuandoDe('Solo estoy mirando'), cuandoDe('El próximo año'), cuandoDe('Lo más temprano posible'), cuandoDe('depende')].join('|')) === 'Este mes|1 a 3 meses|Más adelante|Solo mirando|Más adelante|Este mes|', 'Lead nuevo: entiende cuándo piensa comprar');
+  // un solo formato de fecha
+  ok(await pg.evaluate(() => { const y = new Date().getFullYear(); return [fCorta('12/08/' + y + ' 1:14am'), fCorta(y + '-12-20T15:30'), fCorta('2020-02-05'), fSeg(today()), fSeg(dMas(1)), fechaCreado('')].join('|'); }) === '8 dic · 1:14 am|20 dic · 3:30 pm|5 feb 2020|Hoy|Mañana|—', 'fechas: un solo formato');
+  { const vis = await pg.evaluate(async () => { const out = {}; for (const v of ['home', 'list', 'cola', 'agenda', 'react', 'dash']) { document.querySelector('nav [data-v=' + v + ']').click(); await new Promise((r) => setTimeout(r, 500)); const m = (document.querySelector('main').innerText.match(/\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\/\d{4}/g) || []); if (m.length) out[v] = m; } return out; }); ok(!Object.keys(vis).length, 'ninguna pantalla enseña fechas crudas: ' + JSON.stringify(vis)); }
   await pg.click('#newBtn'); await pg.fill('#n_telefono', '+1787444'); await pg.click('#createBtn');
   await pg.waitForSelector('#dupBox'); ok(/Rápido Hoy/.test(await pg.innerText('#dupBox')), 'crear lead: avisa que ya existe uno con ese teléfono');
   if (SH) await shot('pc-duplicado');
@@ -474,7 +515,7 @@ try {
   // ---- secuencias: editor compartido, email como sugerencia y reglas ----
   await pg.click('#mmBtn'); await pg.click('[data-mgo=seq]'); await pg.waitForSelector('.sq-tl .sq-dd', { timeout: 8000 });
   ok(/Día 0/.test(await pg.innerText('.sq-tl')) && /opcional/.test(await pg.innerText('.sq-tl')), 'Secuencias: línea de tiempo con el email como opcional');
-  ok(/no frena la cadencia/.test(await pg.innerText('table.sq-t')), 'Secuencias: el paso de email dice que es sugerencia');
+  ok(/no frena los demás pasos/.test(await pg.innerText('table.sq-t')), 'Secuencias: el paso de email dice que es sugerencia');
   ok(await pg.isDisabled('#sqSave'), 'Secuencias: Guardar inactivo sin cambios');
   await pg.click('#sqAdd'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=t]').fill('Llamada de rescate');
   await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').fill('10'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').dispatchEvent('change');
