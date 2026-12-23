@@ -119,9 +119,10 @@ function histHtml(l) {
 /* ---------- tarjeta del pipeline ---------- */
 function kExtra(l) {
   var n = leadNums(l), act = ['Ganado', 'Perdido'].indexOf(l.etapa) === -1, cita = String(l.citaFecha || '');
-  var bits = [n.dias == null ? '' : n.dias + 'd', n.sinResp ? n.sinResp + ' sin resp.' : '', cita ? 'Cita ' + cita.substring(5, 10).split('-').reverse().join('/') : ''].filter(Boolean);
+  var ee = act ? enEtapa(l) : null;
+  var bits = [n.sinResp ? n.sinResp + ' sin resp.' : '', cita ? 'Cita ' + cita.substring(5, 10).split('-').reverse().join('/') : ''].filter(Boolean);
   var stale = act && (n.sinContacto == null ? (n.dias || 0) > 1 : n.sinContacto > 3);
-  return '<div class="k-x">' + scoreHtml(l, true) + '<span>' + esc(bits.join(' · ')) + '</span>' + (stale ? '<span class="k-st" title="Más de 3 días sin contacto">Sin tocar</span>' : '') + '</div>';
+  return '<div class="k-x">' + scoreHtml(l, true) + (ee && ee.d != null ? '<span class="k-t' + (ee.tarde ? ' r' : '') + '" title="' + (ee.exacto ? 'Días en esta etapa' : 'Días sin movimiento (aprox.)') + (ee.lim != null ? ' · límite ' + ee.lim + ' d' : '') + '">' + svg('clock') + ee.d + 'd</span>' : '') + '<span>' + esc(bits.join(' · ')) + '</span>' + (stale ? '<span class="k-st" title="Más de 3 días sin contacto">Sin tocar</span>' : '') + '</div>';
 }
 
 /* ---------- acciones de la ficha ---------- */
@@ -140,4 +141,170 @@ document.addEventListener('click', function (e) {
   if (a === 'cita') { var ci = document.getElementById('e_citaFecha'); if (ci) { var d = ci.closest('details'); if (d) d.open = true; ci.scrollIntoView({ block: 'center', behavior: 'smooth' }); ci.focus(); } return; }
   if (a === 'react') { if (confirm('¿Pasar este lead a Reactivación?')) saveLead(l.id, { etapa: 'Reactivación' }, true); return; }
   if (a.indexOf('asis:') === 0) { saveLead(l.id, { asistencia: a.substring(5) }, true); return; }
+});
+
+/* ===================================================================
+   Tiempo en etapa
+   =================================================================== */
+var LIM_ETAPA = { 'Nuevo': 1, 'Intentando contacto': 7, 'Contactado': 5, 'Por agendar': 3, 'Por reagendar': 5, 'Confirmación de cita': 7, 'En proceso de documentos': 5 };
+var ABIERTAS = ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos'];
+function diasK(k) {
+  k = String(k || '').substring(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return null;
+  var h = new Date(); h.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((h.getTime() - new Date(k + 'T00:00').getTime()) / 864e5));
+}
+/** Días que lleva el lead en su etapa. Sin fecha exacta (leads de antes de este cambio) usa el último contacto o la carga. */
+function enEtapa(l) {
+  var exacto = diasK(l.etapaDesde) != null, d = exacto ? diasK(l.etapaDesde) : diasK(l.ultimoContacto || l.cargado);
+  var lim = LIM_ETAPA[l.etapa];
+  if (l.etapa === 'Confirmación de cita' && l.citaFecha) { var c = String(l.citaFecha).substring(0, 10); return { d: d, exacto: exacto, lim: lim, tarde: c < today() && !String(l.asistencia || '').trim() }; }
+  return { d: d, exacto: exacto, lim: lim, tarde: d != null && lim != null && d > lim };
+}
+
+/* ===================================================================
+   Prioridad de la cola: primero los que entraron hoy y esperan, luego por puntuación
+   =================================================================== */
+function prioCola(items) {
+  var w = function (i) { var l = byId(i.id); return (l ? leadScore(l).v : 0) + (i.vencido ? 12 : 0) + (i.atraso > 0 ? Math.min(15, i.atraso * 5) : 0) + (i.cita ? 20 : 0); };
+  var esperando = items.filter(function (i) { return typeof espera === 'function' && espera(i) >= 0; }).sort(function (a, b) { return a.ts - b.ts; });
+  var resto = items.filter(function (i) { return !(typeof espera === 'function' && espera(i) >= 0); })
+    .map(function (i, k) { return { i: i, k: k, w: w(i) }; }).sort(function (a, b) { return b.w - a.w || a.k - b.k; }).map(function (x) { return x.i; });
+  return esperando.concat(resto);
+}
+
+/* ===================================================================
+   Alertas de escalamiento (se suman a las del Inicio)
+   =================================================================== */
+function alertasExtra() {
+  var t = today(), A = [], act = S.leads.filter(function (l) { return ABIERTAS.indexOf(l.etapa) !== -1; });
+  var tareaPend = function (l) { return (l.tareas || []).some(function (x) { return !x.hecha && x.fecha >= t; }); };
+  var hot = act.filter(function (l) { var u = diasK(l.ultimoContacto); return leadScore(l).v >= 60 && (u == null || u >= 2); });
+  if (hot.length) A.push({ k: 'hot', c: 'r', i: 'bolt', t: hot.length + (hot.length === 1 ? ' lead caliente lleva' : ' leads calientes llevan') + ' más de un día sin contacto', s: 'Son los que más probabilidad tienen de comprar. Llámalos primero.', L: hot.sort(function (a, b) { return leadScore(b).v - leadScore(a).v; }) });
+  var resp = act.filter(function (l) {
+    if (['Contactado', 'Por agendar', 'Por reagendar'].indexOf(l.etapa) === -1 || !l.ultRespuesta) return false;
+    if (String(l.citaFecha || '').substring(0, 10) >= t || (l.proximo && l.proximo >= t) || tareaPend(l)) return false;
+    var u = diasK(l.ultimoContacto); return u != null && u >= 2;
+  });
+  if (resp.length) A.push({ k: 'resp', c: 'a', i: 'wa', t: resp.length + (resp.length === 1 ? ' lead respondió y quedó' : ' leads respondieron y quedaron') + ' sin siguiente paso', s: 'Ya hablaron contigo, pero no tienen cita, seguimiento ni tarea.', L: resp });
+  var atas = act.filter(function (l) { return ['Contactado', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos'].indexOf(l.etapa) !== -1 && enEtapa(l).tarde; });
+  if (atas.length) A.push({ k: 'atas', c: 'a', i: 'clock', t: atas.length + (atas.length === 1 ? ' lead atascado' : ' leads atascados') + ' en su etapa', s: 'Pasaron el tiempo normal de su etapa (por ejemplo, más de 5 días en Documentos o una cita que pasó sin marcar asistencia).', L: atas });
+  return A;
+}
+
+/* ===================================================================
+   Embudo, previsión del mes, tiempo en etapa y motivos de pérdida (Resumen)
+   =================================================================== */
+var SI = /^s[ií]/i;
+function fase(l) {
+  var e = l.etapa, gan = e === 'Ganado' || SI.test(String(l.cierre || ''));
+  var asis = gan || e === 'En proceso de documentos' || SI.test(String(l.asistencia || ''));
+  var ag = asis || !!String(l.citaFecha || '').trim() || e === 'Confirmación de cita' || !!String(l.asistencia || '').trim();
+  var cont = ag || !!l.ultRespuesta || ['Contactado', 'Por agendar', 'Por reagendar'].indexOf(e) !== -1 || leadNums(l).positivos > 0;
+  return { cont: cont, ag: ag, asis: asis, gan: gan };
+}
+function tasas(ls) {
+  var n = { tot: 0, cont: 0, ag: 0, asis: 0, gan: 0 };
+  ls.forEach(function (l) { var f = fase(l); n.tot++; if (f.cont) n.cont++; if (f.ag) n.ag++; if (f.asis) n.asis++; if (f.gan) n.gan++; });
+  var r = function (a, b, def) { return b >= 8 ? a / b : def; };
+  n.r = { cont: r(n.cont, n.tot, 0.45), ag: r(n.ag, n.cont, 0.35), asis: r(n.asis, n.ag, 0.6), gan: r(n.gan, n.asis, 0.4) };
+  return n;
+}
+function pct0(a, b) { return b ? Math.round(a / b * 100) : 0; }
+function mesDe(l) { return String(l.etapaDesde || l.ultimoContacto || l.cargado || '').substring(0, 7); }
+function embudoHtml(L) {
+  var n = tasas(L), pasos = [['Leads', n.tot, ''], ['Contactados', n.cont, 'cont'], ['Agendaron cita', n.ag, 'ag'], ['Asistieron', n.asis, 'asis'], ['Compraron', n.gan, 'gan']];
+  var peor = null;
+  var rows = pasos.map(function (p, k) {
+    var prev = k ? pasos[k - 1][1] : p[1], conv = k ? pct0(p[1], prev) : 100;
+    if (k && prev >= 5 && (!peor || conv < peor.c)) peor = { c: conv, de: pasos[k - 1][0], a: p[0] };
+    return '<div class="fn-r"><span class="fn-l">' + p[0] + '</span><div class="fn-b"><i style="width:' + Math.max(2, pct0(p[1], n.tot)) + '%"></i><b>' + p[1] + '</b></div><span class="fn-p">' + (k ? conv + '%' : '') + '</span></div>';
+  }).join('');
+  return '<div class="card fn"><h3>Embudo de conversión</h3><div class="user">Leads creados en el periodo y hasta dónde llegaron. El % es el paso de una fila a la siguiente.</div>' + rows +
+    (peor ? '<div class="fn-w">' + svg('alert') + '<span>Donde más se pierden: de <b>' + esc(peor.de.toLowerCase()) + '</b> a <b>' + esc(peor.a.toLowerCase()) + '</b> (solo pasa el ' + peor.c + '%).</span></div>' : '') +
+    '<div class="fn-k"><div><b>' + pct0(n.gan, n.tot) + '%</b><span>de los leads compra</span></div><div><b>' + pct0(n.ag, n.tot) + '%</b><span>agenda cita</span></div><div><b>' + pct0(n.asis, n.ag) + '%</b><span>de las citas asiste</span></div></div></div>';
+}
+function previsionHtml() {
+  var t = today(), mes = t.substring(0, 7), hist = tasas(S.leads), r = hist.r;
+  var d = new Date(), diasMes = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), dia = d.getDate(), resto = (diasMes - dia) / diasMes;
+  var gan = S.leads.filter(function (l) { return l.etapa === 'Ganado' && mesDe(l) === mes; }).length;
+  var G = [
+    ['En documentos', function (l) { return l.etapa === 'En proceso de documentos'; }, r.gan],
+    ['Con cita este mes', function (l) { var c = String(l.citaFecha || '').substring(0, 10); return l.etapa === 'Confirmación de cita' && c >= t && c.substring(0, 7) === mes; }, r.asis * r.gan],
+    ['Contactados sin cita', function (l) { return ['Contactado', 'Por agendar', 'Por reagendar'].indexOf(l.etapa) !== -1; }, r.ag * r.asis * r.gan * resto],
+    ['Nuevos del mes sin contacto', function (l) { return ['Nuevo', 'Intentando contacto'].indexOf(l.etapa) !== -1 && String(l.cargado || '').substring(0, 7) === mes; }, r.cont * r.ag * r.asis * r.gan * resto]
+  ];
+  var tot = gan, filas = G.map(function (g) { var c = S.leads.filter(g[1]).length, e = c * g[2]; tot += e; return '<tr><td>' + g[0] + '</td><td>' + c + '</td><td>' + Math.round(g[2] * 100) + '%</td><td><b>' + e.toFixed(1) + '</b></td></tr>'; }).join('');
+  var ritmo = dia ? Math.round(gan / dia * diasMes) : 0;
+  return '<div class="card pv"><h3>Previsión de ventas del mes</h3><div class="pv-n"><div><b>~' + Math.round(tot) + '</b><span>ventas previstas</span></div><div><b>' + gan + '</b><span>ya ganadas</span></div><div><b>' + ritmo + '</b><span>si sigue el ritmo actual</span></div></div>' +
+    '<table class="pv-t"><thead><tr><th>Abierto</th><th>Leads</th><th>Prob.</th><th>Ventas</th></tr></thead><tbody>' + filas + '</tbody></table>' +
+    '<div class="user">Las probabilidades salen de tu propio historial (' + hist.tot + ' leads). Los que aún no tienen cita cuentan solo la parte del mes que queda.</div></div>';
+}
+function etapasHtml() {
+  var rows = ABIERTAS.map(function (e) {
+    var ls = S.leads.filter(function (l) { return l.etapa === e; }); if (!ls.length) return '';
+    var ds = ls.map(function (l) { return enEtapa(l).d; }).filter(function (x) { return x != null; }), prom = ds.length ? Math.round(ds.reduce(function (a, b) { return a + b; }, 0) / ds.length) : 0;
+    var tarde = ls.filter(function (l) { return enEtapa(l).tarde; }).length;
+    return '<tr><td><span class="chip ' + stageCls(e) + '">' + esc(e) + '</span></td><td>' + ls.length + '</td><td>' + prom + (prom === 1 ? ' día' : ' días') + '</td><td>' + (LIM_ETAPA[e] != null ? (e === 'Confirmación de cita' ? 'cita pasada' : LIM_ETAPA[e] + ' d') : '—') + '</td><td>' + (tarde ? '<b class="bad">' + tarde + '</b>' : '0') + '</td></tr>';
+  }).join('');
+  return '<div class="card"><h3>Tiempo en cada etapa</h3><table class="pv-t"><thead><tr><th>Etapa</th><th>Leads</th><th>Promedio</th><th>Límite</th><th>Atascados</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="user">Se mide desde que el lead entró a la etapa. En leads de antes de esta versión se usa el último contacto como aproximación.</div></div>';
+}
+function perdidasHtml(L) {
+  var p = L.filter(function (l) { return l.etapa === 'Perdido'; }), m = {}, sin = 0;
+  p.forEach(function (l) { var x = /Motivo de pérdida:\s*([^\n]+)/i.exec(String(l.historial || '')); if (!x) { sin++; return; } var k = x[1].trim().replace(/[.\s]+$/, ''), kk = k.toLowerCase(); m[kk] = m[kk] || { t: k, n: 0 }; m[kk].n++; });
+  var arr = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 7), mx = arr.length ? arr[0].n : 1;
+  return '<div class="card"><h3>Por qué se pierden</h3>' + (p.length ? (arr.length ? arr.map(function (x) { return '<div class="fn-r w"><span class="fn-l">' + esc(x.t) + '</span><div class="fn-b r"><i style="width:' + pct0(x.n, mx) + '%"></i><b>' + x.n + '</b></div><span class="fn-p"></span></div>'; }).join('') : '') +
+    '<div class="user">' + p.length + (p.length === 1 ? ' perdido' : ' perdidos') + ' en el periodo' + (sin ? ' · ' + sin + ' sin motivo anotado' : '') + '. El motivo se pide al marcar «No agendó» o Perdido.</div>' : '<div class="user">No hay leads perdidos en el periodo.</div>') + '</div>';
+}
+
+/* ===================================================================
+   Vistas guardadas de la lista de leads
+   =================================================================== */
+var VISTAS = [
+  ['hot', 'Calientes'], ['resp', 'Respondieron sin cita'], ['atas', 'Atascados'], ['sint', 'Sin tocar +3 días'], ['cita7', 'Citas próximos 7 días']
+];
+function smartOk(l, k) {
+  if (!k) return true;
+  var abierta = ABIERTAS.indexOf(l.etapa) !== -1, t = today();
+  if (k === 'hot') return abierta && leadScore(l).v >= 60;
+  if (k === 'resp') return abierta && !!l.ultRespuesta && !(String(l.citaFecha || '').substring(0, 10) >= t);
+  if (k === 'atas') return abierta && enEtapa(l).tarde;
+  if (k === 'sint') { var u = diasK(l.ultimoContacto); return abierta && (u == null ? (diasK(l.cargado) || 0) > 3 : u > 3); }
+  if (k === 'cita7') { var c = String(l.citaFecha || '').substring(0, 10); return !!c && c >= t && c <= dMas(7) && l.etapa !== 'Perdido'; }
+  return true;
+}
+function vistasGuardadas() { try { return JSON.parse(lsGet('lviews') || '[]') || []; } catch (e) { return []; } }
+function flKey(f) { var o = {}; Object.keys(f || {}).sort().forEach(function (k) { if (f[k]) o[k] = f[k]; }); return JSON.stringify(o); }
+function vistasHtml() {
+  var cur = flKey(S.fl), mias = vistasGuardadas();
+  return '<div class="lv"><span class="lv-t">Vistas</span>' +
+    VISTAS.map(function (v) { var n = S.leads.filter(function (l) { return smartOk(l, v[0]); }).length; return '<button type="button" class="lv-c' + (S.fl.smart === v[0] && flKey(S.fl) === flKey({ smart: v[0] }) ? ' on' : '') + '" data-lv="' + v[0] + '">' + esc(v[1]) + ' <em>' + n + '</em></button>'; }).join('') +
+    mias.map(function (v, k) { return '<span class="lv-c mia' + (flKey(v.f) === cur ? ' on' : '') + '"><button type="button" data-lvm="' + k + '">' + esc(v.n) + '</button><button type="button" class="lv-x" data-lvx="' + k + '" title="Borrar vista">×</button></span>'; }).join('') +
+    '<button type="button" class="lv-c add" data-lvs="1"' + (flKey(S.fl) === '{}' ? ' disabled title="Pon algún filtro primero"' : '') + '>+ Guardar vista</button></div>';
+}
+function aplicarVista(f) { S.fl = Object.assign({ q: '', etapa: '', canal: '', owner: '', origen: '', ad: '', due: '', tipo: '', from: '', to: '', smart: '' }, f); S.page = 0; buildFilters(); render(); }
+document.addEventListener('click', function (e) {
+  if (!e.target.closest) return;
+  var b = e.target.closest('#lvBar [data-lv],#lvBar [data-lvm],#lvBar [data-lvx],#lvBar [data-lvs]'); if (!b) return;
+  var d = b.dataset, mias = vistasGuardadas();
+  if (d.lv) { aplicarVista(S.fl.smart === d.lv && flKey(S.fl) === flKey({ smart: d.lv }) ? {} : { smart: d.lv }); return; }
+  if (d.lvm) { var v = mias[+d.lvm]; if (v) aplicarVista(v.f); return; }
+  if (d.lvx) { var x = mias[+d.lvx]; if (x && confirm('¿Borrar la vista «' + x.n + '»?')) { mias.splice(+d.lvx, 1); lsSet('lviews', JSON.stringify(mias)); renderVistas(); } return; }
+  if (d.lvs) { var nom = (prompt('Nombre de la vista (por ejemplo: Calientes de Mike)') || '').trim(); if (!nom) return; var f = {}; Object.keys(S.fl).forEach(function (k) { if (S.fl[k]) f[k] = S.fl[k]; }); mias.push({ n: nom.substring(0, 40), f: f }); lsSet('lviews', JSON.stringify(mias.slice(-12))); renderVistas(); toast('Vista guardada'); }
+});
+function renderVistas() { var el = document.getElementById('lvBar'); if (el) el.innerHTML = vistasHtml(); }
+
+/* ===================================================================
+   Seguimiento rápido después de registrar un intento sin éxito
+   =================================================================== */
+function fupOffer(n) {
+  var r = document.getElementById('attRes'); if (!r || !n || EFECT.test(String(n.ultResultado || '').replace(/^[^:]*:\s*/, ''))) return;
+  r.innerHTML = '<span class="user">¿Cuándo lo vuelves a intentar?</span><button type="button" class="btn s" data-fup="1">Mañana</button><button type="button" class="btn s" data-fup="3">En 3 días</button><button type="button" class="btn s" data-fup="7">En 1 semana</button>' +
+    (S.cq ? '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>' : '');
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('#dBody [data-fup]'); if (!b || !S.cur) return;
+  var k = b.dataset.fup;
+  if (k === 'sig') { if (typeof cqGo === 'function') cqGo(1); return; }
+  var id = S.cur; saveLead(id, { proximo: dMas(+k) }, true).then(function () { toast('Seguimiento: ' + dMas(+k)); if (S.cq && typeof cqGo === 'function') setTimeout(function () { var r = document.getElementById('attRes'); if (r) r.innerHTML = '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>'; }, 50); });
 });

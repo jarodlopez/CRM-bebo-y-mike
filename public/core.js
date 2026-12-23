@@ -75,7 +75,7 @@ const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado',
-  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
+  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia', 'etapaDesde']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
 const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
 const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
@@ -383,7 +383,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       if (diasEntre(base, hoy) < CONFIG.DIAS_SIN_RESPUESTA) return;
       const line = '[' + stampDMY(new Date()) + '] sistema: Sin respuesta en ' + (CONFIG.DIAS_SIN_RESPUESTA - 1) + ' días: pasa a Reactivación';
       const motivo = motivoReactivacion(l);
-      const p = { etapa: CONFIG.STAGE_REACT, reactivacionFecha: hoy, reactivacionMotivo: motivo, historial: prepend(l.historial, line.replace('pasa a Reactivación', 'pasa a Reactivación (' + motivo + ')')) };
+      const p = { etapa: CONFIG.STAGE_REACT, etapaDesde: hoy, reactivacionFecha: hoy, reactivacionMotivo: motivo, historial: prepend(l.historial, line.replace('pasa a Reactivación', 'pasa a Reactivación (' + motivo + ')')) };
       ops.push(['update', doc(db, 'leads', l.id), p],
         ['set', doc(logCol()), { ts: nextTs(), day: hoy, user: 'sistema', id: String(l.id), lead: str(l.nombre), action: 'Reactivación', detail: l.etapa + ' → ' + CONFIG.STAGE_REACT + ' (' + motivo + ')' }]);
       cache.set(l.id, Object.assign({}, l, p));
@@ -438,6 +438,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         tareas = (before.tareas || []).concat([nueva]); while (tareas.length > 40) { const i = tareas.findIndex((x) => x.hecha); tareas.splice(i === -1 ? 0 : i, 1); }
       }
       if (p.etapa && p.etapa !== CONFIG.STAGES[0] && !('ultimoContacto' in (patch || {}))) p.ultimoContacto = dayKey(new Date());
+      if (p.etapa && p.etapa !== str(before.etapa)) p.etapaDesde = dayKey(new Date()); // para medir cuánto lleva en la etapa
       const after = Object.assign({}, before, p, tareas ? { tareas } : {});
       const ops = [];
       if (Object.keys(p).length) ops.push(['update', doc(db, 'leads', before.id), tareas ? Object.assign({}, p, { tareas }) : p]);
@@ -500,8 +501,9 @@ export function createApi({ fs, db, getEmail, onLive }) {
         ids.slice(i, i + 150).forEach((id) => {
           const before = cache.get(String(id));
           if (!before) return;
-          const after = Object.assign({}, before, p);
-          if (Object.keys(p).length) ops.push(['update', doc(db, 'leads', before.id), p]);
+          const pp = p.etapa && p.etapa !== str(before.etapa) ? Object.assign({}, p, { etapaDesde: dayKey(new Date()) }) : p;
+          const after = Object.assign({}, before, pp);
+          if (Object.keys(pp).length) ops.push(['update', doc(db, 'leads', before.id), pp]);
           changeOps(before, after, p, { masivo: true }).forEach((o) => ops.push(o)); // edición masiva: no es gestión del lead
           done.push(after);
         });
@@ -533,6 +535,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       if (extra && extra.proximo) p.proximo = str(extra.proximo);
       const texto = activityText(tipo, resultado, nota);
       if (!p.etapa) { const nu = etapaTrasIntento(before.etapa, str(resultado).trim() === CONFIG.RES_AGENDAR ? CONFIG.RES_AGENDAR : texto); if (nu) p.etapa = nu; } // el estatus avanza solo
+      if (p.etapa && p.etapa !== str(before.etapa)) p.etapaDesde = dayKey(new Date());
       const line = '[' + stampDMY(new Date()) + '] ' + user() + ': ' + tipo + ': ' + texto;
       const hoyKey = dayKey(new Date()), ck = CONTADOR[tipo];
       const hoy = (before.ultIntento === hoyKey ? before.intentosDia : 0) + 1;
@@ -582,7 +585,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
           const ck = CONTADOR[tipo], hoy = (before.ultIntento === today ? before.intentosDia : 0) + 1;
           const upd = { historial: prepend(before.historial, line), ultimoContacto: today, ultIntento: today, ultResultado: tipo + ': ' + texto };
           if (EFECTIVO.test(texto)) upd.ultRespuesta = today;
-          const nu = etapaTrasIntento(before.etapa, texto); if (nu) upd.etapa = nu;
+          const nu = etapaTrasIntento(before.etapa, texto); if (nu) { upd.etapa = nu; upd.etapaDesde = today; }
           ops.push(['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })]);
           ops.push(logOp(before.id, before.nombre, tipo, texto));
           if (nu) ops.push(logOp(before.id, before.nombre, 'Cambio de etapa', before.etapa + ' → ' + nu));
@@ -601,7 +604,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       const notas = str(data.notas).trim().replace(/\n/g, ' ');
       const lead = toLead(ref.id, {
         fecha: fechaCreacion(data.fecha), nombre: str(data.nombre).trim(), correo: str(data.correo).trim(),
-        origen: str(data.origen) || 'Orgánica', canal: str(data.canal), formulario: str(data.formulario), etapa: CONFIG.STAGES[0],
+        origen: str(data.origen) || 'Orgánica', canal: str(data.canal), formulario: str(data.formulario), etapa: CONFIG.STAGES[0], etapaDesde: dayKey(new Date()),
         propietario: str(data.propietario) || 'Unassigned', telefono: str(data.telefono).trim(),
         whatsapp: str(data.whatsapp).trim(), prioridad: str(data.prioridad), vehiculo: str(data.vehiculo).trim(),
         historial: notas ? '[' + stampDMY(new Date()) + '] ' + user() + ': ' + notas : '', intentos: 0, cargado: dayKey(new Date())

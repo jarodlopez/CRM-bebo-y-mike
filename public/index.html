@@ -40,14 +40,14 @@
       <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
       <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
       <button data-v="agenda" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg><span>Agenda de citas</span></button>
-      <button data-v="seq" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3M7 18h4a3 3 0 0 0 3-3v0a3 3 0 0 1 3-3"/></svg><span>Secuencias</span></button>
+      <button data-v="seq" class="mx nx"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3M7 18h4a3 3 0 0 0 3-3v0a3 3 0 0 1 3-3"/></svg><span>Secuencias</span></button>
       <button data-v="react" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span></button>
     </div>
     <div class="grp">
-      <button data-v="cli" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
+      <button data-v="cli" class="mx nx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
       <button data-v="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
       <button data-v="inv" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte Invicta</span></button>
-      <button data-v="guia" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M9 7h7"/></svg><span>Guía</span></button>
+      <button data-v="guia" class="mx nx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M9 7h7"/></svg><span>Guía</span></button>
     </div>
   </nav>
   <button type="button" class="tab-more" id="tabMore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Más</span></button>
@@ -68,6 +68,9 @@
     <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
     <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hide">
     <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
+    <button class="btn" data-mgo="seq" title="Cadencia, mensajes de WhatsApp, guiones de llamada y reglas automáticas">Secuencias y mensajes</button>
+    <button class="btn" data-mgo="cli" title="Lo que ve la dueña del dealer y su enlace público">Vista clienta</button>
+    <button class="btn" data-mgo="guia">Guía de uso</button>
     <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
   </div></div>
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
@@ -123,6 +126,7 @@
   <section id="v-list" class="hide">
     <div class="vmode" id="vmode"><button type="button" data-lm="tabla"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Tabla</button><button type="button" data-lm="pipe"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg>Pipeline de trabajo</button></div>
     <button type="button" class="btn s fl-tog" id="fTog">Filtros</button>
+    <div id="lvBar"></div>
     <div class="filters" id="listFilters"></div>
     <div class="bulk" id="bulk">
       <b id="bulkN">0</b> seleccionados
@@ -268,7 +272,7 @@ function buildFilters(){
 document.addEventListener('input',function(e){var f=e.target.dataset&&e.target.dataset.f;if(!f)return;S.fl[f]=e.target.value;S.page=0;
   if(f==='q'){clearTimeout(window._q);window._q=setTimeout(render,200)}else{buildFiltersKeep();render()}});
 function buildFiltersKeep(){$('listFilters').innerHTML=filtersHtml('list',S.lmode!=='pipe');$('dashFilters').innerHTML=dateHtml(1)+'<button class="btn s" data-clear>Limpiar</button>'}
-document.addEventListener('click',function(e){if(e.target.dataset&&e.target.dataset.clear!==undefined){S.fl={q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',tipo:'',from:'',to:''};S.page=0;buildFilters();render()}});
+document.addEventListener('click',function(e){if(e.target.dataset&&e.target.dataset.clear!==undefined){S.fl={q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',tipo:'',from:'',to:'',smart:''};S.page=0;buildFilters();render()}});
 
 // «nuevo» = registrado este mes; antes de este mes se trabaja como Reactivación (igual que en la hoja y en la cola)
 function esNuevoMes(l){var d=new Date(),m=new Date(d.getFullYear(),d.getMonth(),1).getTime();return !l._t||l._t>=m}
@@ -285,6 +289,7 @@ function filtered(ignoreStage){
     if(f.tipo&&(f.tipo==='nuevo')!==esNuevoMes(l))return false;
     if(f.due==='hoy'&&!(l.proximo&&l.proximo<=t))return false;
     if(f.due==='sin'&&l.proximo)return false;
+    if(f.smart&&typeof smartOk==='function'&&!smartOk(l,f.smart))return false;
     return true;
   });
 }
@@ -305,26 +310,10 @@ function bars(rows,total){var max=rows.length?rows[0][1]:1;return rows.map(funct
 
 function renderDash(){renderDash0();paintCtl();loadCtl();loadBoard()}
 function renderDash0(){
-  var L=S.leads.filter(inRange),t=today(),now=Date.now(),wk=now-7*864e5;
-  var nuevos=L.filter(function(l){return l._t>=wk}).length;
-  var sinAsig=L.filter(function(l){return owner(l)==='Sin asignar'}).length;
-  var venc=L.filter(function(l){return l.proximo&&l.proximo<=t&&l.etapa!=='Ganado'&&l.etapa!=='Perdido'}).length;
-  var gan=L.filter(function(l){return l.etapa==='Ganado'}).length;
-  var cont=L.filter(function(l){return l.etapa!==S.stages[0]}).length;
-  var conTel=L.filter(function(l){return phone(l)}).length;
-  var days=[];for(var i=13;i>=0;i--){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push({d:d,n:0})}
-  L.forEach(function(l){days.forEach(function(x){if(l._t>=x.d.getTime()&&l._t<x.d.getTime()+864e5)x.n++})});
-  var mx=Math.max.apply(null,days.map(function(x){return x.n}))||1;
+  var L=S.leads.filter(inRange);
   $('dashBody').innerHTML='<div class="ctl-sec">Tablero de gestión</div><div id="rsBoard" class="rs pb"><div class="user">Cargando tablero…</div></div><div class="ctl-sec">Metas y avance</div><div id="ctl"></div>'+
-  '<div class="ctl-sec">Panorama de la base</div><div class="grid kpis">'+
-   kpi(L.length,'Leads totales')+kpi(nuevos,'Nuevos (7 días)')+kpi(sinAsig,'Sin asignar')+kpi(conTel,'Con teléfono')+kpi(cont,'Ya gestionados')+kpi(venc,'Seguimientos vencidos')+kpi(gan,'Ganados')+
-  '</div><div class="grid two">'+
-  '<div class="card"><h3>Embudo por etapa</h3>'+bars(S.stages.map(function(s){return [s,L.filter(function(l){return l.etapa===s}).length]}))+'</div>'+
-  '<div class="card"><h3>Por propietario</h3>'+bars(countBy(L,owner))+'</div>'+
-  '<div class="card"><h3>Por canal</h3>'+bars(countBy(L,function(l){return l.canal}))+'</div>'+
-  '<div class="card"><h3>Por anuncio (ad id)</h3>'+bars(countBy(L,adId).slice(0,8))+'</div>'+
-  '<div class="card"><h3>Leads por día (14 días)</h3><div class="spark">'+days.map(function(x){return '<div style="height:'+(x.n/mx*100)+'%" title="'+x.n+'"><small>'+x.d.getDate()+'</small></div>'}).join('')+'</div><div style="height:16px"></div></div>'+
-  '<div class="card"><h3>Seguimientos pendientes</h3>'+dueList()+'</div>'+
+  '<div class="ctl-sec">Embudo y previsión</div><div class="grid two fnx">'+
+   (typeof embudoHtml==='function'?embudoHtml(L)+previsionHtml()+etapasHtml()+perdidasHtml(L):'<div class="card"><h3>Embudo por etapa</h3>'+bars(S.stages.map(function(s){return [s,L.filter(function(l){return l.etapa===s}).length]}))+'</div>')+
   '</div>';
 }
 
@@ -432,6 +421,7 @@ function renderLeads(){
   var pipe=S.lmode==='pipe';
   $('wTabla').classList.toggle('hide',pipe);$('wPipe').classList.toggle('hide',!pipe);
   var bs=document.querySelectorAll('#vmode [data-lm]');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].dataset.lm===S.lmode);
+  if(typeof renderVistas==='function')renderVistas();
   if(pipe)renderPipe();else renderList();
 }
 $('vmode').addEventListener('click',function(e){
@@ -784,7 +774,7 @@ $('dBody').addEventListener('click',function(e){
   if(b.dataset.att){showRes(b.dataset.att);return}
   if(b.dataset.res!==undefined&&S.attTipo&&S.cur){
     var tipo=S.attTipo;b.disabled=true;
-    run('registrarIntento',S.cur,tipo,b.dataset.res).then(function(n){replaceLead(n);S.ctlT=0;toast(n.aviso);var a=$('att');if(a)a.outerHTML=attHtml(n);fichaLive(n);render();cqDone(n.id)}).catch(function(){b.disabled=false});
+    run('registrarIntento',S.cur,tipo,b.dataset.res).then(function(n){replaceLead(n);S.ctlT=0;toast(n.aviso);var a=$('att');if(a)a.outerHTML=attHtml(n);fichaLive(n);if(typeof fupOffer==='function')fupOffer(n);render();cqDone(n.id)}).catch(function(){b.disabled=false});
     return;
   }
   if(b.dataset.ag){
@@ -1018,6 +1008,7 @@ function alertas(venc){
   if(venc.length)A.push({k:'ve',c:'r',i:'flag',t:venc.length+(venc.length===1?' seguimiento vencido':' seguimientos vencidos'),s:'La fecha de próximo seguimiento ya pasó.',L:venc.map(function(i){return byId(i.id)||i})});
   var st=S.leads.filter(function(l){if(ACTIVOS.indexOf(l.etapa)===-1)return false;var u=String(l.ultimoContacto||'').substring(0,10),f=fKey(l.fecha);return u?u<lim:(f&&f<lim)});
   if(st.length)A.push({k:'st',c:'a',i:'clock',t:st.length+(st.length===1?' lead activo lleva':' leads activos llevan')+' más de 3 días sin tocar',s:'Están en Nuevo, Por agendar o Por reagendar sin contacto reciente.',L:st.sort(function(a,b){return String(a.ultimoContacto||a.fecha).localeCompare(String(b.ultimoContacto||b.fecha))})});
+  if(typeof alertasExtra==='function')A=A.concat(alertasExtra());
   var bk=lsGet('bkp_last');
   if(!bk||bk<ymd(new Date(Date.now()-7*864e5)))A.push({k:'bk',c:'b',i:'copy',t:bk?'Hace más de una semana que no descargas un respaldo':'Aún no has descargado un respaldo de los leads',s:'Un CSV con todos los leads, por si acaso. Toma un segundo.',bk:1});
   S.alertas=A;
@@ -1083,7 +1074,7 @@ function renderSeq(){
     '<div class="card"><h3>Reglas automáticas</h3>'+
       '<label class="sq-rg"><input type="checkbox" data-rg="noAsistio"'+(R.noAsistio?' checked':'')+'><div><b>No asistió a la cita</b><span>Al marcar «No asistió», el lead pasa a Por reagendar y se crea una tarea de llamada para el día siguiente.</span></div></label>'+
       '<label class="sq-rg"><input type="checkbox" data-rg="recordatorio"'+(R.recordatorio?' checked':'')+'><div><b>Recordatorio de cita</b><span>Las citas de mañana salen hoy en la cola con el mensaje de recordatorio listo, si nadie las ha contactado.</span></div></label>'+
-      '<label class="sq-rg"><input type="checkbox" data-rg="sinTocar"'+(R.sinTocar?' checked':'')+'><div><b>Leads fríos</b><span>Un lead activo con más de 3 días sin contacto se marca como Frío y sube en la cola. No cambia ningún dato del lead.</span></div></label>'+
+      '<label class="sq-rg"><input type="checkbox" data-rg="sinTocar"'+(R.sinTocar?' checked':'')+'><div><b>Leads sin contacto</b><span>Un lead activo con más de 3 días sin contacto se marca «3+ días sin contacto» y sube en la cola. No cambia ningún dato del lead.</span></div></label>'+
       '<label class="sq-rg"><input type="checkbox" data-rg="pidioAgendar"'+(R.pidioAgendar!==false?' checked':'')+'><div><b>Pidió agendar</b><span>Si el resultado de un intento es «Pidió agendar» y el lead no tiene cita, se crea una tarea para hoy: fijar día y hora de la cita.</span></div></label></div>'+
     '<div class="card sq-loc"><h3>En este dispositivo</h3>'+(loc.length?'<span>Tienes '+loc.length+(loc.length===1?' mensaje editado':' mensajes editados')+' desde el panel de un lead. En este dispositivo esos mandan sobre los del equipo.</span><button type="button" class="btn s" id="sqLoc">Usar los del equipo</button>':'<span class="dim">Usas los mensajes del equipo.</span>')+
       '<div class="sp"></div><button type="button" class="btn s" id="sqFab">Volver a la secuencia de fábrica</button></div>'+
@@ -1223,7 +1214,7 @@ function qrRow(i,gc){
         var pasoTx=sug&&/^(Día \d+|Recordatorio|Tarea)/.test(i.paso||'')?String(i.paso).replace(/^Día \d+: /,''):'';
         if(pasoTx&&pasoTx.toLowerCase()===sug.toLowerCase())pasoTx='';
         return '<div class="qr '+gc+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
-          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+(i.cita?' <span class="chip cm">'+svg('cal')+'Cita mañana</span>':'')+(i.frio?' <span class="chip fr" title="Lleva más de 3 días sin contacto">Frío</span>':'')+esperaChip(i)+
+          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div>'+(typeof scoreHtml==='function'&&byId(i.id)?scoreHtml(byId(i.id),true)+' ':'')+'<b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+(i.cita?' <span class="chip cm">'+svg('cal')+'Cita mañana</span>':'')+(i.frio?' <span class="chip fr" title="Lleva más de 3 días sin contacto">3+ días sin contacto</span>':'')+esperaChip(i)+
             (i.vencido?'<small class="due">'+svg('flag')+' Seguimiento'+(i.proximo?' '+esc(i.proximo):'')+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
           '<div class="cq-c">'+esc(String(i.fecha||'').replace(/\s.*$/,''))+(i.fecha&&/\s/.test(i.fecha)?'<small>'+esc(i.fecha.replace(/^\S+\s/,''))+'</small>':'')+'</div>'+
           '<div><span class="chip">'+esc(i.etapa)+'</span></div>'+
@@ -1343,13 +1334,13 @@ function renderCola(){
     $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button>'+(c.items.some(function(i){return i.cita})?'<button type="button" class="pill'+(tf==='cita'?' on':'')+'" data-ct="cita">Citas de mañana ('+(S.colaTipos.cita||0)+' por recordar)</button>':'')+'<button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Sin tocar ('+c.items.filter(function(i){return !i.ultimo&&colaTipoOk(i,tf)}).length+')</button></div>';
     var h=cqBanner(c)+ccList()+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+g[1]+'</span></div></div>'});
-    h+='</div><div class="cq-note">'+svg('flag')+'<span>Primero los <b>leads nuevos del mes</b>; los de meses anteriores van como <b>Reactivación</b>. Cada lead muestra solo lo que le toca hoy; lo atrasado sube. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
+    h+='</div><div class="cq-note">'+svg('flag')+'<span>Primero los <b>leads nuevos del mes</b>; los de meses anteriores van como <b>Reactivación</b>. Cada lead muestra solo lo que le toca hoy; lo atrasado sube. Arriba van los que entraron hoy y esperan, y luego los de mayor puntuación. Pulsa «Iniciar cola» para ir lead por lead.</span></div>';
     G.forEach(function(g){
       var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&colaTipoOk(i,tf)&&(!S.colaSin||!i.ultimo)});
       h+='<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm '+g[3]+'">'+svg(g[2])+'</span>'+g[1]+'<em>'+g[4]+'</em></h3>';
       if(!its.length){h+='<div class="cq-empty">Ninguno</div></div>';return}
       h+='<div class="cq-tbl"><div class="cq-h"><span>Lead</span><span>Creado</span><span>Etapa</span><span>Propietario</span><span>Contacto</span><span>Último contacto</span><span>Día</span><span>Hoy toca</span><span></span></div>';
-      if(g[0]==='pendiente'){var u=its.filter(function(i){return espera(i)>=0}).sort(function(a,b){return a.ts-b.ts});its=u.concat(its.filter(function(i){return espera(i)<0}))}
+      if(g[0]==='pendiente'){if(typeof prioCola==='function')its=prioCola(its);else{var u=its.filter(function(i){return espera(i)>=0}).sort(function(a,b){return a.ts-b.ts});its=u.concat(its.filter(function(i){return espera(i)<0}))}}
       its.slice(0,100).forEach(function(i){
         h+=qrRow(i,g[3]);
       });
@@ -1390,7 +1381,7 @@ $('colaBody').addEventListener('click',function(e){
 },true);
 $('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0)S.cq.i=k;openLead(q.dataset.id)}});
 // ---------- cola como tareas (estilo HubSpot): se entra y van pasando al finalizar ----------
-function cqPendientes(){return (S.colaItems||[]).filter(function(i){return (i.grupo==='pendiente'||i.grupo==='sinexito')&&colaTipoOk(i,S.colaTipo)}).map(function(i){return i.id})}
+function cqPendientes(){var its=(S.colaItems||[]).filter(function(i){return (i.grupo==='pendiente'||i.grupo==='sinexito')&&colaTipoOk(i,S.colaTipo)});if(typeof prioCola==='function')its=prioCola(its);return its.map(function(i){return i.id})}
 function cqBanner(c){
   var n=cqPendientes().length;
   if(S.cq){var d=Object.keys(S.cq.done).length;
@@ -1918,6 +1909,7 @@ $('sheet').addEventListener('click',function(e){
   if(b){var g=b.dataset.go;sheetOpen(false);if(g==='bk')$('bkBtn').click();else if(g==='out')$('logoutBtn').click();else{var t=document.querySelector('nav button[data-v="'+g+'"]');if(t)t.click()}return}
   if(e.target===$('sheet'))sheetOpen(false);
 });
+$('mmPop').addEventListener('click',function(e){var b=e.target.closest('[data-mgo]');if(!b)return;var t=document.querySelector('nav button[data-v="'+b.dataset.mgo+'"]');if(t)t.click();$('mmPop').classList.add('hide')});
 $('mmBtn').onclick=function(e){e.stopPropagation();$('mmPop').classList.toggle('hide')};
 document.addEventListener('click',function(){$('mmPop').classList.add('hide')});
 var BKP_COLS=[['Fecha de creación','fecha'],['Nombre','nombre'],['Correo electrónico','correo'],['Origen','origen'],['Formulario','formulario'],['Canal','canal'],['Etapa','etapa'],['Propietario','propietario'],['Etiquetas','etiquetas'],['Teléfono','telefono'],['Número de teléfono secundario','telefono2'],['Número de WhatsApp','whatsapp'],['Prioridad','prioridad'],['Último contacto','ultimoContacto'],['Próximo seguimiento','proximo'],['Historial','historial'],['CRM ID','id'],['Vehículo de interés','vehiculo'],['Fecha y hora de la cita','citaFecha'],['Próxima acción','proxAccion'],['Reactivación','reactivado'],['Asistencia','asistencia'],['Cierre - Pago','cierre'],['Cargado al CRM','cargado'],['Intentos','intentos'],['Tareas pendientes',function(l){return (l.tareas||[]).filter(function(t){return !t.hecha}).map(function(t){return (t.fecha||'')+' '+(t.tipo||'')+' '+(t.nota||'')}).join(' | ')}]];
