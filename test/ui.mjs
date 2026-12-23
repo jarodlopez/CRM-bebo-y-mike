@@ -281,9 +281,19 @@ try {
   });
   await pg.click('nav [data-v=react]'); await pg.waitForSelector('#reactBody tr.row');
   ok((await pg.locator('#reactBody tr.row').count()) === 2, 'cola de reactivación lista los leads con su leyenda');
-  { const sc = await pg.locator('#reactBody tr.row .sc').allInnerTexts(); ok(sc.length === 2 && +sc[0] > +sc[1] && /Rx Cita/.test(await pg.innerText('#reactBody tr.row >> nth=0')), 'Reactivación: ordenada por puntuación (el que tuvo cita primero): ' + sc.join(' > ')); }
+  { const sc = await pg.locator('#reactBody tr.row .sc').allInnerTexts(); ok(sc.length === 2 && parseInt(sc[0]) > parseInt(sc[1]) && /Tibio|Frío|Caliente/.test(sc[0]) && /Rx Cita/.test(await pg.innerText('#reactBody tr.row >> nth=0')), 'Reactivación: ordenada por puntuación (el que tuvo cita primero): ' + sc.join(' > ')); }
+  await pg.selectOption('#rfO', 'gold'); await pg.waitForFunction(() => /Rx Nada/.test(document.querySelector('#reactBody tr.row').innerText));
+  ok(/Sin gestión/.test(await pg.innerText('#reactBody tr.row >> nth=0')) && /Hace \d+ días/.test(await pg.innerText('#reactBody tr.row >> nth=1')), 'Reactivación: ordenar por última gestión más vieja (sin gestión primero) y «Hace N días» en la lista');
+  await pg.click('#reactBody th[data-ro=gnew]'); await pg.waitForFunction(() => /Rx Cita/.test(document.querySelector('#reactBody tr.row').innerText));
+  await pg.selectOption('#rfN', 'Caliente'); await pg.waitForSelector('#reactBody .cq-empty');
+  await pg.selectOption('#rfN', 'Frío'); await pg.waitForFunction(() => document.querySelectorAll('#reactBody tr.row').length === 2);
+  ok(/Frío \(2\)/.test(await pg.innerText('#rfN')), 'Reactivación: clic en «Última gestión» ordena y el filtro por puntuación (Caliente / Tibio / Frío) funciona');
+  if (SH) { await pg.selectOption('#rfN', ''); await shot('pc-react'); }
+  await pg.evaluate(() => { S.rf.n = ''; S.rf.o = 'score'; lsSet('rf_o', ''); renderReact(); });
   await pg.click('nav [data-v=list]'); await pg.click('#vmode [data-lm=tabla]'); await pg.click('#lvBar [data-lv=react]'); await pg.waitForSelector('#lvBar [data-lv=react].on');
   { const rs = await pg.locator('#tbl tr.row').allInnerTexts(); ok(rs.length === 2 && /Rx Cita/.test(rs[0]) && /Rx Nada/.test(rs[1]), 'Leads: vista «Reactivación» ordenada por puntuación'); }
+  await pg.click('#tbl th[data-sort=ult]'); await pg.waitForFunction(() => /Rx Nada/.test(document.querySelector('#tbl tr.row').innerText));
+  ok(/Sin gestión/.test(await pg.innerText('#tbl tr.row >> nth=0')), 'Leads: columna «Última gestión» ordenable (más vieja primero)');
   await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col[data-stage="Reactivación"] .k');
   ok((await pg.locator('.col[data-stage="Reactivación"] .k').count()) === 2, 'Pipeline: con la vista Reactivación aparece su columna');
   if (SH) await shot('pc-pipe-react');

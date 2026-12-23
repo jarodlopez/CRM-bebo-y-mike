@@ -391,3 +391,8 @@ document.addEventListener('click', function (e) {
   var ids = filtered(true).filter(sinTocar).map(function (l) { return l.id; });
   aCola(ids, 'Sin tocar 3+ días', k === 'ya');
 });
+
+/* ---------- última gestión: fecha y «hace N días» para listas ---------- */
+function ultGest(l) { var a = String(l.ultimoContacto || '').substring(0, 10), b = String(l.ultIntento || '').substring(0, 10); a = /^\d{4}-\d{2}-\d{2}$/.test(a) ? a : ''; b = /^\d{4}-\d{2}-\d{2}$/.test(b) ? b : ''; return a > b ? a : b; }
+function haceTxt(k) { var d = diasK(k); return d == null ? 'Sin gestión' : d === 0 ? 'Hoy' : d === 1 ? 'Ayer' : 'Hace ' + d + ' días'; }
+function ultGestCell(l) { var k = ultGest(l), d = diasK(k); return '<span class="ug' + (d == null || d > 7 ? ' old' : '') + '" title="' + esc(k) + '">' + haceTxt(k) + '</span>'; }

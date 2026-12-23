@@ -828,3 +828,7 @@ nav button.nx{display:none!important}
 .st-t{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}.st-t b{font-size:14px;color:#1f2d3a}.st-t span{font-size:12.5px;color:var(--mut)}
 .st-b{display:flex;gap:6px;flex-wrap:wrap}
 .st-c{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:#8a5a00;background:#fff1d6;padding:1px 6px;border-radius:99px;vertical-align:1px;white-space:nowrap}
+
+/* última gestión en las listas */
+.ug{font-weight:600;font-size:12.5px;white-space:nowrap}.ug.old{color:#a6192e}
+th.rso{cursor:pointer;white-space:nowrap}th.rso:hover{color:var(--brand)}
