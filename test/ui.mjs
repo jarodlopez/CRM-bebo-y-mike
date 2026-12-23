@@ -292,7 +292,7 @@ try {
   await pg.fill('#rfQ', ''); await pg.selectOption('#rfM', '');
   await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^rx/.test(l.id)); render(); });
   // ---- prioridad, alertas de escalamiento, embudo, previsión, vistas guardadas y menú ----
-  ok(await pg.evaluate(() => ['seq', 'cli', 'guia'].every((v) => getComputedStyle(document.querySelector('nav [data-v=' + v + ']')).display === 'none') && document.querySelectorAll('#mmPop [data-mgo]').length === 3), 'Secuencias, Vista clienta y Guía salen del menú lateral y quedan en «Más»');
+  ok(await pg.evaluate(() => ['seq', 'cli'].every((v) => getComputedStyle(document.querySelector('nav [data-v=' + v + ']')).display === 'none') && getComputedStyle(document.querySelector('nav [data-v=guia]')).display !== 'none' && document.querySelectorAll('#mmPop [data-mgo]').length === 2), 'Secuencias y Vista clienta quedan en «Más»; la Guía (con el inventario) sigue en el menú lateral');
   await pg.evaluate(() => { const t = today(), hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
     S.leads.push(
       { id: 'zz1', nombre: 'Carmen Rivera Prueba', etapa: 'Confirmación de cita', citaFecha: t + 'T15:00', ultRespuesta: hace(5), ultimoContacto: hace(4), vehiculo: 'SUV', historial: '[1/12/2026 10:00] a: Llamada: Contestó', intentos: 1, cargado: hace(6), etapaDesde: hace(4), fecha: '12/01/2026 9:00am', _t: Date.now() - 6 * 864e5, propietario: 'Mike', tareas: [] },
