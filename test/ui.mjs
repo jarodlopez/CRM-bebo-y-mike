@@ -177,6 +177,19 @@ try {
   await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
   await pg.waitForFunction("document.querySelector('#att .att-n').textContent.includes('1 intento')");
   ok(true, 'intento registrado → 1 intento');
+  { await pg.waitForSelector('#dBody .rt .rt-s.cur');
+    ok(await pg.isVisible('#dBody .rt-s.cur') && /\d+/.test(await pg.innerText('#dBody .sc-row .sc')), 'la ficha muestra la ruta de etapas y la puntuación del lead');
+    ok((await pg.$$('#hist .tl-i')).length >= 1 && /Llamada/.test(await pg.innerText('#hist .tl')), 'el historial se ve como línea de tiempo');
+    ok(await pg.evaluate(() => { const t = today(), base = { id: 'z', nombre: 'Prueba', historial: '', intentos: 0 };
+      const a = nbaDe(Object.assign({}, base, { etapa: 'Nuevo', _t: Date.now() })), b = nbaDe(Object.assign({}, base, { etapa: 'Confirmación de cita', citaFecha: t + 'T10:30' })),
+        c = nbaDe(Object.assign({}, base, { etapa: 'Por agendar', ultimoContacto: t })), g = nbaDe(Object.assign({}, base, { etapa: 'Ganado' }));
+      return /Llamar ahora/.test(a.t) && /Cita hoy a las 10:30 am/.test(b.t) && /fecha de la cita/.test(c.t) && g === null; }), 'la siguiente mejor acción cambia según la situación del lead');
+    ok(await pg.evaluate(() => { const hot = leadScore({ etapa: 'Confirmación de cita', historial: '[1/1/2026 10:00] a: Llamada: Contestó', ultRespuesta: today(), _t: Date.now(), citaFecha: today() + 'T10:00', vehiculo: 'SUV' }),
+      cold = leadScore({ etapa: 'Intentando contacto', historial: '[1/1/2026 10:00] a: Llamada: No contestó\n[1/1/2026 10:00] a: Llamada: No contestó\n[1/1/2026 10:00] a: Llamada: No contestó\n[1/1/2026 10:00] a: Llamada: No contestó', _t: Date.now() - 60 * 864e5 });
+      return hot.nivel === 'Caliente' && cold.nivel === 'Frío' && hot.v > cold.v; }), 'la puntuación separa leads calientes de fríos');
+    if (SH) { await pg.setViewportSize({ width: 1400, height: 1000 }); await pg.evaluate(() => document.querySelector('#dBody').scrollTop = 0); await shot('pc-ficha-360');
+      await pg.evaluate(() => document.querySelector('#hist').scrollIntoView({ block: 'center' })); await shot('pc-ficha-timeline'); }
+  }
   ok((await pg.locator('#dBody select:visible').count()) === 0, 'el panel no tiene desplegables visibles');
   ok(await pg.isHidden('#moreOpts') && await pg.isHidden('.pills[data-for=e_etapa]') && await pg.isVisible('#e_proximo') && await pg.isHidden('#e_nombre') && await pg.isHidden('#e_correo'), 'la ficha oculta estado, propietario, prioridad, etc. y deja visible el próximo seguimiento');
   if (SH) { await pg.setViewportSize({ width: 1400, height: 1000 }); await pg.evaluate(() => document.querySelector('#e_proximo').scrollIntoView({ block: 'center' })); await shot('pc-ficha-cerrada'); }

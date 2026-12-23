@@ -40,7 +40,7 @@ export const CONFIG = {
     { dia: 5, canal: 'Llamada', t: 'Llamar' },
     { dia: 7, canal: 'WhatsApp', t: 'WhatsApp de cierre o programar contacto futuro', p: 'wa_cierre', oEmail: true }
   ],
-  REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true }, // automatizaciones (se pueden apagar en Secuencias)
+  REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true, pidioAgendar: true }, // automatizaciones (se pueden apagar en Secuencias)
   DIAS_FRIO: 3, // lead activo sin contacto en más de estos días = se marca como frío y sube en la cola
   RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
   RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
@@ -539,6 +539,13 @@ export function createApi({ fs, db, getEmail, onLive }) {
       const cnt = { ultIntento: hoyKey, intentosDia: hoy, ultResultado: tipo + ': ' + texto };
       const upd = Object.assign({}, p, { historial: prepend(before.historial, line), ultimoContacto: hoyKey, ultIntento: hoyKey, ultResultado: cnt.ultResultado });
       if (EFECTIVO.test(texto)) upd.ultRespuesta = hoyKey; // el lead respondió: reinicia el plazo de 7 días
+      // regla: «Pidió agendar» sin cita → tarea de hoy para fijar día y hora (si no hay ya una igual pendiente)
+      const NOTA_AG = 'Pidió agendar: fijar día y hora de la cita';
+      if (seqCfg.reglas.pidioAgendar && str(resultado).trim() === CONFIG.RES_AGENDAR && !str(before.citaFecha).trim() && !(before.tareas || []).some((x) => !x.hecha && x.nota === NOTA_AG)) {
+        let tareas = (before.tareas || []).concat([{ id: nuevoToken().substring(0, 10), tipo: 'Llamada', fecha: hoyKey, hora: '', nota: NOTA_AG, hecha: false, por: 'sistema' }]);
+        while (tareas.length > 40) { const i = tareas.findIndex((x) => x.hecha); tareas.splice(i === -1 ? 0 : i, 1); }
+        upd.tareas = tareas;
+      }
       const after = Object.assign({}, before, upd, { intentosDia: hoy, intentos: before.intentos + 1, [ck]: before[ck] + 1 });
       const ops = [['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })],
         logOp(before.id, before.nombre, tipo, texto)];

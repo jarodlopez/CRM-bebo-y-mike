@@ -138,6 +138,14 @@ assert.strictEqual(it.ultimo, dayKey(new Date()), 'la cola indica el último con
 assert.deepStrictEqual([it.grupo, it.hoy, it.detalle], ['completo', 3, '2 llamadas (Buzón de voz, No contestó), 1 WhatsApp (Sin respuesta)']);
 const i4 = await api.registrarIntento(q.id, 'Email', 'Respondió');
 assert.match(i4.aviso, /con éxito/); assert.strictEqual(i4.intentosDia, 4);
+// regla automática: «Pidió agendar» sin cita crea una tarea para hoy (una sola vez)
+{ const pa = await api.createLead({ nombre: 'Prueba Agenda', whatsapp: '505778' });
+  const r1 = await api.registrarIntento(pa.id, 'WhatsApp', 'Pidió agendar');
+  const t1 = (r1.tareas || []).filter((x) => /fijar día y hora/.test(x.nota));
+  assert.strictEqual(t1.length, 1); assert.strictEqual(t1[0].fecha, dayKey(new Date())); assert.strictEqual(r1.etapa, 'Por agendar');
+  const r2 = await api.registrarIntento(pa.id, 'Llamada', 'Pidió agendar');
+  assert.strictEqual((r2.tareas || []).filter((x) => /fijar día y hora/.test(x.nota)).length, 1, 'no duplica la tarea');
+  console.log('regla pidió agendar OK'); }
 cola = await api.getCola(); assert.strictEqual(cola.items.find((x) => x.id === q.id).grupo, 'exito');
 const y = await api.registrarIntento(a, 'Llamada', 'Pidió agendar'); assert.match(y.aviso, /cambia el estatus/);
 await api.bulkLog([l], 'Llamada', 'Buzón de voz'); // la gestión en lote también cuenta en el día
@@ -442,7 +450,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     // limpieza del editor
     const c = limpiarSecuencias({ secuencias: [{ nombre: 'X', pasos: [{ dia: 99, canal: 'Fax' }, { dia: 2.4, canal: 'Llamada', t: '  hola  ' }] }], plantillas: { wa_x: 'Hola', malo: 'x' }, reglas: { recordatorio: false } });
     assert.deepStrictEqual(c.secuencias[0], { id: 'base', nombre: 'X', pasos: [{ dia: 2, canal: 'Llamada', t: 'hola' }] });
-    assert.deepStrictEqual(c.plantillas, { wa_x: 'Hola' }); assert.deepStrictEqual(c.reglas, { noAsistio: true, recordatorio: false, sinTocar: true });
+    assert.deepStrictEqual(c.plantillas, { wa_x: 'Hola' }); assert.deepStrictEqual(c.reglas, { noAsistio: true, recordatorio: false, sinTocar: true, pidioAgendar: true });
     assert.strictEqual(limpiarSecuencias({}).secuencias[0].pasos.length, CONFIG.SECUENCIA.length, 'vacío = secuencia por defecto');
     assert.ok(agruparPasos(CONFIG.SECUENCIA).find((g) => g.dia === 0).acciones.find((a) => a.canal === 'Email').opcional);
     // guardar una secuencia nueva y asignarla a un lead
