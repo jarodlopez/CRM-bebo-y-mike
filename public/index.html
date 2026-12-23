@@ -608,6 +608,8 @@ var WA_DEF='Hola {nombre} 👋 Soy {asesor}, de {cliente} en Toa Baja. Te acabo 
 var WA_PREV=['Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo porque solicitaste información sobre nuestras guaguas Mitsubishi. Intenté llamarte pero no logré comunicarme. Con la compra de tu guagua este diciembre, ¡te llevas el tanque lleno gratis! ⛽ ¿A qué hora te puedo llamar, o prefieres que sigamos por WhatsApp? Quedo atento, gracias.']; // textos de fábrica anteriores: si quedaron guardados tal cual, se usa el nuevo
 var WA_D3='Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace unos días te escribí por la información de nuestras guaguas Mitsubishi y quería saber si sigues interesado. Puedo llamarte en el horario que mejor te quede o resolver tus dudas por aquí, ¿qué prefieres?';
 var WA_E={
+ 'Intentando contacto':'Hola {nombre} 👋 Soy {asesor}, de {cliente} en Toa Baja. He tratado de comunicarme contigo por la info de las guaguas que pediste.\n\n¿Te queda mejor que te llame en la mañana o en la tarde? También te puedo ayudar por aquí 🙂',
+ 'Contactado':'Hola {nombre} 👋 Soy {asesor}, de {cliente}. ¡Gracias por atenderme! Como hablamos, te puedo enseñar en persona las opciones que te interesan y ver los números con calma 🚗\n\n¿Qué día te queda mejor para pasar por Toa Baja?',
  'Por agendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Quedamos en coordinar tu cita, ¿qué día y a qué hora te queda mejor para visitarnos? Con gusto te la agendo.',
  'Por reagendar':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Vi que no pudimos concretar tu cita, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?',
  'Confirmación de cita':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te escribo para confirmar tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la reagendamos.',
@@ -617,6 +619,8 @@ var WA_E={
  'Reactivación':'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Hace unos días dejaste tus datos para recibir información sobre nuestras guaguas Mitsubishi y no logramos hablar. ¿Sigues interesado? Si prefieres, te llamo en el horario que mejor te quede.'
 };
 var CALL_E={
+ 'Intentando contacto':'Saludos, ¿hablo con {nombre}? Soy {asesor} de {cliente} en Toa Baja. Te he tratado de llamar por la información que pediste de nuestras guaguas. ¿Tienes un minuto? Objetivo: conectar, saber qué busca y agendar la cita.',
+ 'Contactado':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo para seguir lo que hablamos. ¿Pudiste pensarlo? Objetivo: resolver dudas (modelo, forma de pago, trade-in) y agendar la cita.',
  'Nuevo':'Saludos, ¿hablo con {nombre}? Soy {asesor} de {cliente} en Toa Baja. Te llamo porque dejaste tus datos para recibir información. ¿Tienes un minuto? Objetivo: conocer qué busca y agendar su cita.',
  'Por agendar':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Quedamos en coordinar tu cita: ¿qué día y hora te queda mejor? Objetivo: dejar la cita agendada y confirmarla.',
  'Por reagendar':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Te llamo porque no pudimos concretar tu cita. ¿Qué pasó y cuándo te acomoda reagendar? Objetivo: nueva fecha y hora.',
@@ -640,7 +644,7 @@ function colaDe(id){return (S.colaItems||[]).filter(function(i){return i.id===id
 function esDia3(id){var c=colaDe(id);return !!(c&&c.plantilla==='wa_tpl3')}
 // clave de la plantilla de WhatsApp según el estatus (Nuevo usa la cadencia: primer contacto o día 3)
 // la cola dice qué plantilla toca (paso de la secuencia, recordatorio de cita, no asistió); si no, va por etapa
-function waKey(l){var c=colaDe(l.id);if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||!WA_E[l.etapa]))return c.plantilla;return l.etapa==='Nuevo'||!WA_E[l.etapa]?'wa_tpl':'wa_e_'+l.etapa}
+function waKey(l){var c=colaDe(l.id);if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||l.etapa==='Intentando contacto'||!WA_E[l.etapa]))return c.plantilla;return l.etapa==='Nuevo'||!WA_E[l.etapa]?'wa_tpl':'wa_e_'+l.etapa}
 function waDef(k){return k==='wa_tpl'?WA_DEF:k==='wa_tpl3'?WA_D3:WA_X[k]||WA_E[k.substring(5)]||WA_DEF}
 // orden: lo que editaste en este dispositivo > lo que guardó el equipo en Secuencias > el mensaje de fábrica
 function waGet(k){var t=lsGet(k),sh=plShared(k);if(k==='wa_tpl'){if(t===WA_OLD||WA_PREV.indexOf(t)!==-1)t='';if(WA_PREV.indexOf(sh)!==-1)sh=''}return t||sh||waDef(k)}
@@ -687,6 +691,29 @@ function fechaCreado(v){
   var hm=/(\d{1,2}:\d{2}\s*[ap]m)/i.exec(t);if(hm)h=' · '+hm[1].replace(/\s+/g,'');
   return d+' '+(MS[mo-1]||'')+' '+y+h;
 }
+/* resumen del lead en números (solo con lo que ya está en memoria) */
+var EFECT=/^(Responde llamada|Pidió que lo llamen|Respondió|Contestó|Pidió agendar)/i;
+function leadNums(l){
+  var lines=String(l.historial||'').split('\n'),tot=0,pos=0,seg=0,corta=false;
+  lines.forEach(function(x){var m=/^\[[^\]]*\]\s[^:]*:\s(Llamada|WhatsApp|Email):\s*(.*)$/.exec(x);if(!m)return;tot++;
+    if(EFECT.test(m[2])){pos++;corta=true}else if(!corta)seg++});
+  var hoy=new Date();hoy.setHours(0,0,0,0);
+  var dias=l._t?Math.max(0,Math.floor((hoy.getTime()-new Date(l._t).setHours(0,0,0,0))/864e5)):null;
+  var uc=/^\d{4}-\d{2}-\d{2}/.test(String(l.ultimoContacto||''))?Math.max(0,Math.round((hoy.getTime()-new Date(String(l.ultimoContacto).substring(0,10)+'T00:00').getTime())/864e5)):null;
+  return {intentos:Math.max(tot,+l.intentos||0),positivos:pos,sinResp:seg,dias:dias,sinContacto:uc};
+}
+function edadTxt(d){return d==null?['—','']:d<=3?['Nuevo','g']:d<=15?['Reciente','a']:['Viejo','r']}
+function leadKpis(l){
+  var n=leadNums(l),e=edadTxt(n.dias);
+  function k(v,t,c,tt){return '<div class="lk-i'+(c?' '+c:'')+'"'+(tt?' title="'+esc(tt)+'"':'')+'><b>'+v+'</b><span>'+t+'</span></div>'}
+  return '<div class="lk">'+
+    k('<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa||'—')+'</span>','Etapa','')+
+    k(n.dias==null?'—':n.dias+(n.dias===1?' día':' días'),e[0],e[1],'Días desde que se creó el lead')+
+    k(n.intentos,'intentos','','Llamadas, WhatsApp y emails registrados')+
+    k(n.sinResp,'sin respuesta seguidos',n.sinResp>=3?'r':n.sinResp?'a':'g','Intentos sin resultado positivo desde la última respuesta')+
+    k(n.sinContacto==null?'Nunca':n.sinContacto===0?'Hoy':n.sinContacto+(n.sinContacto===1?' día':' días'),n.sinContacto==null?'sin contacto':'último contacto',n.sinContacto==null||n.sinContacto>3?'r':'','')+
+  '</div>';
+}
 function cpb(v,m){return v?' <button type="button" class="cp" data-cpv="'+esc(v)+'" data-cpm="'+m+'">copiar</button>':''}
 function openLead(id){
   var l=byId(id);if(!l)return;S.cur=id;
@@ -698,7 +725,7 @@ function openLead(id){
   if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var tq=$('attToca'),xx=byId(S.cur);if(tq&&xx){var tt=tocaTxt(xx);tq.innerHTML=tt;tq.style.display=tt?'':'none'}var a=$('waLink'),x=byId(S.cur);if(a&&x)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(x),x)))}).catch(function(){})}
   var ownerOpts=['Unassigned'].concat(S.owners);
   function F(lbl,inner,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><label>'+lbl+'</label>'+inner+'</div>'}
-  $('dBody').innerHTML=
+  $('dBody').innerHTML=leadKpis(l)+
   '<div class="hl">'+
     '<div style="grid-column:1/-1"><small>Nombre'+cpb(l.nombre,'Nombre copiado')+'</small><b>'+esc(l.nombre||'—')+'</b></div>'+
     '<div><small>Teléfono'+cpb(phone(l),'Teléfono copiado')+'</small><b>'+esc(phone(l)||'—')+'</b></div><div><small>Correo'+cpb(l.correo,'Correo copiado')+'</small><b>'+esc(l.correo||'—')+'</b></div>'+
@@ -1206,7 +1233,7 @@ function qrRow(i,gc){
           '<div class="cq-go">'+svg('chev')+'</div></div>';
 }
 /* ---------- cola personalizada: se arma filtrando los leads que ya están en memoria (sin lecturas) ---------- */
-S.cc={mes:'',tipo:'',etapa:'',owner:'',ges:'',open:false};
+S.cc={mes:'',tipo:'',etapa:'',owner:'',ges:'',open:false,sel:{},n:10};
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function leadMes(l){var m=/(\d+)\/(\d+)\/(\d{4})/.exec(String(l.fecha||''));return m?m[3]+'-'+('0'+m[1]).slice(-2):''}
 function mesTxt(k){var a=k.split('-');return MESES[+a[1]-1].charAt(0).toUpperCase()+MESES[+a[1]-1].slice(1)+' '+a[0]}
@@ -1244,19 +1271,52 @@ function renderCC(){
      sl('etapa','Etapa',[['','Todas las activas']].concat(S.stages.map(function(x){return [x,x]})))+
      sl('owner','Propietario',[['','Todos'],['Sin asignar','Sin asignar']].concat(S.owners.filter(function(o){return o!=='Sin asignar'&&o!=='Unassigned'}).map(function(x){return [x,x]})))+
      sl('ges','Gestión',[['','Todos'],['sin','Sin tocar nunca'],['hoy','No gestionados hoy']])+
-     '<div class="cc-go"><b>'+n+'</b> lead'+(n===1?'':'s')+' con estos filtros<button type="button" class="btn p" id="ccLoad"'+(n?'':' disabled')+'>Cargar a la cola</button></div></div>':'')+'</div>';
+     ccPick()+'</div>':'')+'</div>';
 }
+function ccEnCola(){var m={};if(S.cq&&S.cq.custom)S.cq.ids.forEach(function(x){m[x]=1});return m}
+function ccNsel(){return Object.keys(S.cc.sel).filter(byId).length}
+function ccPick(){
+  var ls=ccLeads(),en=ccEnCola(),nsel=ccNsel(),hay=S.cq&&S.cq.custom,vis=ls.slice(0,150);
+  var rows=vis.map(function(l){var dentro=!!en[l.id];
+    return '<label class="cc-r'+(dentro?' in':'')+'"><input type="checkbox" data-ccid="'+esc(l.id)+'"'+(S.cc.sel[l.id]?' checked':'')+(dentro?' disabled':'')+'><span class="cc-n">'+esc(l.nombre||'(sin nombre)')+'</span><span class="cc-d">'+esc(fechaCreado(l.fecha))+'</span><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span><span class="cc-d">'+(dentro?'Ya en la cola':esc(l.ultimoContacto?'Últ. '+l.ultimoContacto:'Sin tocar'))+'</span></label>'}).join('');
+  return '<div class="cc-pk">'+
+    '<div class="cc-pkh"><b>'+ls.length+'</b> lead'+(ls.length===1?'':'s')+' con estos filtros · marca los que quieras'+
+      '<span class="cc-pkb">Marcar los primeros <input type="number" min="1" max="300" value="'+(S.cc.n||10)+'" data-ccn="1"> <button type="button" class="btn s" id="ccTop">Marcar</button> <button type="button" class="btn s" id="ccNone">Quitar marcas</button></span></div>'+
+    '<div class="cc-list">'+(rows||'<div class="user">Ningún lead con estos filtros</div>')+(ls.length>vis.length?'<div class="user">Se muestran 150 de '+ls.length+'; «Marcar los primeros» usa todos</div>':'')+'</div>'+
+    '<div class="cc-go"><span id="ccSelN"><b>'+nsel+'</b> marcado'+(nsel===1?'':'s')+'</span><span class="user">Las marcas se guardan al cambiar de filtro: puedes tomar 10 de un mes y 10 de otro.</span>'+
+      (hay?'<button type="button" class="btn" id="ccAdd"'+(nsel?'':' disabled')+'>Agregar a la cola en curso</button>':'')+
+      '<button type="button" class="btn p" id="ccLoad"'+(ls.length||nsel?'':' disabled')+'>'+(nsel?'Crear cola con los marcados':'Cargar todos a la cola')+'</button></div>'+
+  '</div>';
+}
+function ccSelIds(){var ids=Object.keys(S.cc.sel).filter(byId);return S.leads.filter(function(l){return S.cc.sel[l.id]}).map(function(l){return l.id}).filter(function(x){return ids.indexOf(x)!==-1})}
+function ccSelLabel(ids){var m={};ids.forEach(function(id){var k=leadMes(byId(id));k=k?mesTxt(k):'Sin fecha';m[k]=(m[k]||0)+1});return Object.keys(m).map(function(k){return k+' ('+m[k]+')'}).join(' + ')}
 $('ccBox').addEventListener('click',function(e){
   if(e.target.closest('#ccTog')){S.cc.open=!S.cc.open;renderCC();return}
+  if(e.target.closest('#ccTop')){var en=ccEnCola(),n=Math.max(1,Math.min(300,+S.cc.n||10)),k=0;ccLeads().forEach(function(l){if(k<n&&!en[l.id]&&!S.cc.sel[l.id]){S.cc.sel[l.id]=1;k++}});renderCC();toast(k?'Marcados '+k:'No hay más leads para marcar con estos filtros');return}
+  if(e.target.closest('#ccNone')){S.cc.sel={};renderCC();return}
+  if(e.target.closest('#ccAdd')){
+    var q=S.cq;if(!q||!q.custom)return;
+    var en2=ccEnCola(),nu=ccSelIds().filter(function(x){return !en2[x]});
+    if(!nu.length){toast('Esos leads ya están en la cola');return}
+    var lugar=Math.max(0,500-q.ids.length);nu=nu.slice(0,lugar);
+    q.ids=q.ids.concat(nu);q.label=(q.label?q.label+' + ':'')+ccSelLabel(nu);
+    S.cc.sel={};S.cc.open=false;cqSave();toast('Se agregaron '+nu.length+' leads a la cola'+(lugar<500&&nu.length===lugar?' (máximo 500)':''));renderCola();return;
+  }
   if(e.target.closest('#ccLoad')){
-    var ls=ccLeads();if(!ls.length){toast('No hay leads con esos filtros');return}
-    var cap=300,ids=ls.slice(0,cap).map(function(l){return l.id});
-    S.cq={ids:ids,i:0,done:{},custom:1,label:ccLabel()};
-    if(ls.length>cap)toast('Se cargaron los primeros '+cap+' de '+ls.length+'; afina los filtros para el resto');
-    S.cc.open=false;renderCC();cqOpen();
+    var sel=ccSelIds(),ids,lbl;
+    if(sel.length){ids=sel.slice(0,500);lbl=ccSelLabel(ids)}
+    else{var ls=ccLeads();if(!ls.length){toast('No hay leads con esos filtros');return}
+      var cap=300;ids=ls.slice(0,cap).map(function(l){return l.id});lbl=ccLabel();
+      if(ls.length>cap)toast('Se cargaron los primeros '+cap+' de '+ls.length+'; afina los filtros para el resto')}
+    S.cq={ids:ids,i:0,done:{},custom:1,label:lbl};
+    S.cc.sel={};S.cc.open=false;renderCC();cqOpen();
   }
 });
-$('ccBox').addEventListener('change',function(e){var k=e.target.dataset&&e.target.dataset.cc;if(!k)return;S.cc[k]=e.target.value;renderCC()});
+$('ccBox').addEventListener('change',function(e){
+  var d=e.target.dataset||{};
+  if(d.ccid){if(e.target.checked)S.cc.sel[d.ccid]=1;else delete S.cc.sel[d.ccid];var n=ccNsel(),x=$('ccSelN');if(x)x.innerHTML='<b>'+n+'</b> marcado'+(n===1?'':'s');var a=$('ccAdd');if(a)a.disabled=!n;var lb=$('ccLoad');if(lb){lb.textContent=n?'Crear cola con los marcados':'Cargar todos a la cola';lb.disabled=!n&&!ccLeads().length}return}
+  if(d.ccn){S.cc.n=+e.target.value||10;return}
+  var k=d.cc;if(!k)return;S.cc[k]=e.target.value;renderCC()});
 function ccList(){
   var q=S.cq;if(!q||!q.custom)return '';
   var map={};(S.colaItems||[]).forEach(function(i){map[i.id]=i});

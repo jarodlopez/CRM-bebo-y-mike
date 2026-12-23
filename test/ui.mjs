@@ -106,9 +106,9 @@ try {
   const meses = await pg.$$eval('[data-cc=mes] option', (o) => o.map((x) => x.textContent));
   ok(meses.some((x) => /Diciembre 2026 \(2\)/.test(x)), 'cola personalizada lista los meses de creación con su cantidad: ' + meses.join(' / '));
   await pg.selectOption('[data-cc=mes]', '2026-12');
-  ok(/^2\s+leads/.test((await pg.innerText('.cc-go')).trim()), 'la cola personalizada cuenta los leads del filtro');
+  ok(/^2\s+leads/.test((await pg.innerText('.cc-pkh')).trim()), 'la cola personalizada cuenta los leads del filtro');
   await pg.selectOption('[data-cc=tipo]', 'reactivacion');
-  ok(/^0\s+leads/.test((await pg.innerText('.cc-go')).trim()) && await pg.isDisabled('#ccLoad'), 'filtro sin resultados desactiva el botón');
+  ok(/^0\s+leads/.test((await pg.innerText('.cc-pkh')).trim()) && await pg.isDisabled('#ccLoad'), 'filtro sin resultados desactiva el botón');
   await pg.selectOption('[data-cc=tipo]', '');
   if (SH) { await pg.setViewportSize({ width: 1400, height: 900 }); await pg.evaluate(() => window.scrollTo(0, 0)); await shot('pc-cola-filtros'); }
   await pg.click('#ccLoad'); await pg.waitForSelector('#dTask:not(.hide)');
@@ -117,6 +117,21 @@ try {
   await shot('pc-cola-personalizada');
   ok((await pg.innerText('#colaBody')).includes('Cola personalizada · Diciembre 2026') && (await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se ve en la lista y en el banner');
   ok(/Diciembre 2026/.test(await pg.evaluate(() => localStorage.getItem('cc_queue') || '')), 'la cola personalizada se guarda en el navegador');
+  await pg.evaluate(() => { window.S && (window.S.cq = null); });
+  // elegir leads a mano: marcar 1, crear la cola y luego agregar otro a la cola en curso
+  await pg.evaluate(() => { lsSet('cc_queue', ''); S.cc.sel = {}; S.cc.mes = '2026-12'; S.cc.tipo = ''; S.cc.open = true; renderCC(); });
+  await pg.waitForSelector('.cc-r input[data-ccid]');
+  await pg.fill('[data-ccn]', '1'); await pg.dispatchEvent('[data-ccn]', 'change'); await pg.click('#ccTop');
+  ok((await pg.innerText('#ccSelN')).startsWith('1') && (await pg.innerText('#ccLoad')) === 'Crear cola con los marcados', 'marcar los primeros N leads del filtro');
+  await pg.click('#ccLoad'); await pg.waitForSelector('#dTask:not(.hide)');
+  ok(/TAREA 1 DE 1/.test(await pg.innerText('#dTask')), 'la cola se crea solo con los marcados');
+  await pg.click('#cqExit'); await pg.waitForSelector('#colaBody .cq-sec .qh');
+  await pg.click('#ccTog'); await pg.waitForSelector('.cc-r');
+  ok((await pg.$$('.cc-r.in')).length === 1, 'los que ya están en la cola salen como «Ya en la cola»');
+  await pg.check('.cc-r:not(.in) input[data-ccid]');
+  ok(!(await pg.isDisabled('#ccAdd')), 'se habilita «Agregar a la cola en curso»');
+  await pg.click('#ccAdd'); await pg.waitForSelector('#colaBody .cq-sec .qh');
+  ok(await pg.evaluate(() => S.cq.ids.length === 2 && /\(1\) \+ Diciembre 2026 \(1\)/.test(S.cq.label) && JSON.parse(localStorage.getItem('cc_queue')).ids.length === 2), 'agregar leads de otro filtro a la cola ya creada: ' + await pg.evaluate(() => S.cq.label));
   await pg.evaluate(() => { window.S && (window.S.cq = null); });
   await pg.click('nav [data-v=dash]'); await pg.click('nav [data-v=cola]'); await pg.waitForSelector('.cq-run', { timeout: 8000 });
   ok((await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se retoma si se pierde el estado (recarga)');
@@ -146,6 +161,9 @@ try {
   { const mes = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][new Date().getMonth()];
     ok(/^Hola \w+ 👋 Soy Jarod, de Bebo & Mike Mitsubishi en Toa Baja\. Te acabo de llamar por la info de las guaguas que pediste, pero no logré comunicarme\.\n\nQuería contarte del detalle que tenemos este /.test(wa) && wa.includes('este ' + mes + ' para quienes') && /Respóndeme \*SÍ\* 👇$/.test(wa) && !/Stars|Hilux/.test(wa) && !/[{}\[\]]/.test(wa), 'mensaje de WhatsApp tras la llamada (con nombre, asesor y el mes): ' + wa.slice(0, 60)); }
   ok(await pg.evaluate(() => { const a = localStorage.getItem('wa_tpl'); localStorage.setItem('wa_tpl', WA_PREV[0]); const r = waGet('wa_tpl') === WA_DEF; if (a === null) localStorage.removeItem('wa_tpl'); else localStorage.setItem('wa_tpl', a); return r; }), 'si quedó guardado el mensaje de fábrica anterior, se usa el nuevo');
+  { const lk = await pg.innerText('#dBody .lk'); ok(/Etapa/.test(lk) && /intentos/.test(lk) && /sin respuesta seguidos/.test(lk) && /(Nuevo|Reciente|Viejo)/.test(lk) && /(último contacto|sin contacto)/.test(lk), 'la ficha resume el lead en números: ' + lk.replace(/\n/g, ' ')); }
+  ok(await pg.evaluate(() => { const l = { historial: '[22/12/2026 10:00am] a@b: Llamada: Buzón de voz\n[21/12/2026 9:00am] a@b: WhatsApp: Sin respuesta\n[20/12/2026 9:00am] a@b: Llamada: Contestó\n[19/12/2026 9:00am] a@b: Llamada: No contestó', intentos: 4 }; const n = leadNums(l); return n.intentos === 4 && n.positivos === 1 && n.sinResp === 2; }), 'cuenta los intentos sin respuesta desde la última respuesta');
+  ok(await pg.evaluate(() => !!WA_E['Intentando contacto'] && !!WA_E['Contactado'] && !!CALL_E['Intentando contacto'] && !!CALL_E['Contactado'] && waKey({ id: 'x', etapa: 'Contactado' }) === 'wa_e_Contactado' && !/Stars|Hilux/.test(WA_E['Contactado'] + WA_E['Intentando contacto'])), 'mensajes y guiones nuevos para Intentando contacto y Contactado');
   const area = await pg.inputValue('#tplTxt');
   ok(/^Hola \w+ 👋 Soy Jarod, de Bebo & Mike Mitsubishi en Toa Baja\./.test(area) && !/[{}]/.test(area) && !/Hilux|Stars/.test(area), 'la plantilla de la tarjeta ya sale con el nombre del lead y Bebo & Mike');
   const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento', plantilla: 'wa_tpl3' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
