@@ -1686,12 +1686,12 @@ function pdfTabla(d){
 }
 
 /* ---------- reporte semanal estilo tablero (se ve en pantalla y se imprime a PDF con el mismo HTML) ---------- */
-var PB_CSS='.pb{--r:#a6192e;--n:#2d3e50;--g:#9aa9b9;--ok:#1a7f4b;background:#eceef1;padding:14px;border-radius:6px;font:13px/1.4 "Inter Tight","Helvetica Neue",Arial,sans-serif;color:#2d3e50;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-'.pb *{box-sizing:border-box}.pb-h{display:flex;align-items:center;gap:14px;background:#1f2d3b;color:#fff;border-radius:4px;padding:14px 18px;border-left:6px solid var(--r);margin-bottom:12px}'+
+var PB_CSS='.pb{--r:#a6192e;--n:#2d3e50;--g:#9aa9b9;--ok:#1a7f4b;background:#f6f7f9;padding:16px;border-radius:8px;font:13px/1.4 "Inter Tight","Helvetica Neue",Arial,sans-serif;color:#2d3e50;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+'.pb *{box-sizing:border-box}.pb-h{display:flex;align-items:center;gap:14px;background:#1f2d3b;color:#fff;border-radius:6px;padding:14px 18px;border-bottom:3px solid var(--r);margin-bottom:12px}'+
 '.pb-h img{height:44px;background:#fff;border-radius:4px;padding:3px}.pb-h h2{margin:0;font-size:19px;font-weight:600;letter-spacing:.01em;color:#fff}.pb-h small{display:block;color:#b8c4d0;font-size:12px;margin-top:2px}.pb-h .sp{flex:1}.pb-h .rg{text-align:right;font-size:12px;color:#d7dee6}.pb-h .rg b{display:block;font-size:15px;color:#fff}'+
-'.pb-g{display:grid;grid-template-columns:repeat(12,1fr);gap:10px;margin-bottom:10px}.pb-t{background:#fff;border:1px solid #dde1e6;border-radius:4px;padding:12px 14px;min-width:0;break-inside:avoid}'+
+'.pb-g{display:grid;grid-template-columns:repeat(12,1fr);gap:10px;margin-bottom:10px}.pb-t{background:#fff;border:1px solid #e4e7eb;border-radius:6px;padding:14px 16px;min-width:0;break-inside:avoid}'+
 '.pb-t h4{margin:0 0 10px;font-size:11.5px;font-weight:600;color:#5b6b7b;text-transform:uppercase;letter-spacing:.05em}'+
-'.pb-k{grid-column:span 2;border-top:4px solid var(--n)}.pb-k.r{border-top-color:var(--r)}.pb-k.ok{border-top-color:var(--ok)}.pb-k.g{border-top-color:var(--g)}.pb-k b{display:block;font-size:34px;line-height:1.05;font-weight:600;letter-spacing:-.03em}.pb-k span{display:block;margin-top:5px;font-size:11.5px;color:#5b6b7b}'+
+'.pb-k{grid-column:span 3}.pb-k span{display:block;font-size:11.5px;font-weight:600;color:#5b6b7b;text-transform:uppercase;letter-spacing:.05em}.pb-k b{display:block;margin:6px 0 4px;font-size:36px;line-height:1;font-weight:600;letter-spacing:-.03em}.pb-k.ok b{color:var(--ok)}.pb-k.r b{color:var(--r)}.pb-k small{display:block;font-size:12px;color:#8794a3}.pb-kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f2f4;font-size:12.5px}.pb-kv:last-of-type{border-bottom:0}.pb-kv b{font-weight:600}.pb-kv.z,.pb tr.z td,.pb td.z{color:#b3bcc6}'+
 '.s4{grid-column:span 4}.s5{grid-column:span 5}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}'+
 '.pb svg{display:block;width:100%;height:auto}.pb-lg{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:#5b6b7b}.pb-lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}'+
 '.pb-d{display:flex;align-items:center;gap:16px}.pb-d svg{width:130px;flex:none}.pb-d ul{list-style:none;margin:0;padding:0;font-size:12.5px;flex:1}.pb-d li{display:flex;align-items:center;gap:7px;padding:3px 0}.pb-d li i{width:10px;height:10px;border-radius:2px;flex:none}.pb-d li b{margin-left:auto;font-weight:600}'+
@@ -1699,7 +1699,7 @@ var PB_CSS='.pb{--r:#a6192e;--n:#2d3e50;--g:#9aa9b9;--ok:#1a7f4b;background:#ece
 '.pb-st{display:flex;height:22px;border-radius:3px;overflow:hidden;margin:4px 0 6px}.pb-st i{display:block;height:100%}.pb-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.pb-3 b{display:block;font-size:24px;font-weight:600}.pb-3 span{font-size:11px;color:#5b6b7b}'+
 '.pb table{width:100%;border-collapse:collapse;font-size:12.5px}.pb th{background:#f3f5f7;color:#5b6b7b;font-size:11px;text-transform:uppercase;letter-spacing:.04em;text-align:right;padding:7px 10px;font-weight:600;border-bottom:1px solid #dde1e6}.pb td{padding:7px 10px;text-align:right;border-bottom:1px solid #eef0f3}.pb th:first-child,.pb td:first-child{text-align:left}.pb tfoot td{font-weight:700;background:#f9fafb}'+
 '.pb-sub{margin:10px 0 0;font-size:12px;color:#5b6b7b}.pb-sub b{color:#2d3e50}.pb-vacio{color:#8794a3;font-size:12px;padding:8px 0}'+
-'@media(max-width:820px){.pb{padding:8px}.pb-k,.s4,.s5,.s7,.s8{grid-column:span 12}.pb-k{grid-column:span 6}.pb-h{flex-wrap:wrap}}';
+'@media(max-width:820px){.pb{padding:8px}.pb-k,.s4,.s5,.s7,.s8{grid-column:span 12}.pb-k{grid-column:span 6}.pb-k b{font-size:28px}.pb-h{flex-wrap:wrap}}';
 function pbColumnas(d){
   var W=560,H=230,L=30,T=22,B=34,iw=W-L-8,ih=H-T-B,n=d.dias.length||1,mx=1,largo=n>10;
   d.dias.forEach(function(x){mx=Math.max(mx,x.Llamada+x.WhatsApp+x.Email)});
@@ -1725,19 +1725,26 @@ function pbBarras(arr,lab,val,color){
   return arr.map(function(x){return '<div class="pb-b"><span title="'+esc(lab(x))+'">'+esc(lab(x))+'</span><div><i style="width:'+Math.max(2,Math.round(val(x)/mx*100))+'%;'+(color?'background:'+color:'')+'"></i></div><b>'+val(x)+'</b></div>'}).join('');
 }
 function semanalHtml(d,logo){
-  var k=function(n,t,c){return '<div class="pb-t pb-k '+(c||'')+'"><b>'+n+'</b><span>'+t+'</span></div>'};
-  var nm=d.nNuevoMes+d.nReact||1,fe=d.fechas.slice(0,10),extra=d.fechas.length>10?'<div class="pb-sub">+ '+(d.fechas.length-10)+' fechas más · '+d.fechas.slice(10).reduce(function(a,x){return a+x.n},0)+' leads</div>':'';
+  var pl=function(n,a,b){return n+' '+(n===1?a:b)};
+  var k=function(n,t,sub,c){return '<div class="pb-t pb-k '+(c||'')+'"><span>'+t+'</span><b>'+n+'</b><small>'+sub+'</small></div>'};
+  var kv=function(t,v,z){return '<div class="pb-kv'+(z||!v?' z':'')+'"><span>'+t+'</span><b>'+v+'</b></div>'};
+  var fe=d.fechas.slice(0,10),extra=d.fechas.length>10?'<div class="pb-sub">+ '+(d.fechas.length-10)+' fechas más · '+d.fechas.slice(10).reduce(function(a,x){return a+x.n},0)+' leads</div>':'';
+  var t=d.tot||{Llamada:0,WhatsApp:0,Email:0},cz=function(v){return '<td'+(v?'':' class="z"')+'>'+v+'</td>'};
   var o='<div class="pb"><div class="pb-h">'+(logo?'<img src="'+esc(logo)+'" alt="">':'')+'<div><h2>'+(d.personal?'Reporte de gestión':'Reporte semanal de gestión')+'</h2><small>'+esc(d.cliente)+' · '+esc(d.asesor)+'</small></div><div class="sp"></div><div class="rg">'+(d.personal?'Periodo':'Semana')+'<b>'+esc(d.rango)+'</b></div></div>'+
-  '<div class="pb-g">'+k(d.nGest,'Gestiones totales')+k(d.nTrab,'Leads trabajados')+k(d.pctResp+'%','Tasa de respuesta','ok')+k(d.agend,'Citas agendadas','ok')+k(d.ventas,'Ventas concretadas','ok')+k(d.perdSem,'Perdidos de la semana','r')+'</div>'+
-  '<div class="pb-g"><div class="pb-t s8"><h4>Gestiones por día</h4>'+pbColumnas(d)+'</div><div class="pb-t s4"><h4>Resultado de los leads trabajados</h4>'+pbDona(d)+
-  '<div class="pb-sub" style="margin-top:14px"><b>Nuevos del mes vs reactivación</b></div><div class="pb-st"><i style="width:'+Math.round(d.nNuevoMes/nm*100)+'%;background:#2d3e50"></i><i style="width:'+Math.round(d.nReact/nm*100)+'%;background:#9aa9b9"></i></div><div class="pb-lg" style="margin:0"><span><i style="background:#2d3e50"></i>Nuevos del mes: '+d.nNuevoMes+'</span><span><i style="background:#9aa9b9"></i>Reactivación: '+d.nReact+'</span></div></div></div>'+
+  '<div class="pb-g">'+
+    k(d.nGest,'Gestiones totales',pl(t.Llamada,'llamada','llamadas')+' · '+t.WhatsApp+' WhatsApp · '+pl(t.Email,'email','emails'))+
+    k(d.nTrab,'Leads trabajados',d.nNuevoMes+' nuevos del mes · '+d.nReact+' reactivación')+
+    k(d.pctResp+'%','Tasa de respuesta',d.nResp+' de '+d.nTrab+' respondieron',d.pctResp?'ok':'')+
+    k(d.agend,'Citas agendadas',pl(d.ventas,'venta','ventas')+' · '+pl(d.perdSem,'perdido','perdidos')+' en la semana',d.agend?'r':'')+
+  '</div>'+
+  '<div class="pb-g"><div class="pb-t s8"><h4>Gestiones por día</h4>'+pbColumnas(d)+'</div><div class="pb-t s4"><h4>Resultado de los leads trabajados</h4>'+pbDona(d)+'</div></div>'+
   '<div class="pb-g"><div class="pb-t s4"><h4>Leads trabajados por fecha de ingreso</h4>'+pbBarras(fe,function(x){return x.fecha},function(x){return x.n},'#a6192e')+extra+'</div>'+
   '<div class="pb-t s4"><h4>Leads por etapa hoy</h4>'+pbBarras(d.etapas,function(x){return x.e},function(x){return x.n})+'</div>'+
-  '<div class="pb-t s4"><h4>Citas con fecha en la semana</h4><div class="pb-3"><div><b>'+d.citas.asist+'</b><span>Asistieron</span></div><div><b>'+d.citas.noAs+'</b><span>No asistieron</span></div><div><b>'+d.citas.porDef+'</b><span>Por definir</span></div></div>'+
-  '<h4 style="margin-top:18px">Base de leads</h4><div class="pb-3"><div><b>'+d.nuevosSem+'</b><span>Nuevos en la semana</span></div><div><b>'+d.sinGestion+'</b><span>Activos sin gestión (de '+d.activos+')</span></div><div><b>'+d.perdTotal+'</b><span>Perdidos totales (de '+d.totalLeads+')</span></div></div></div></div>'+
+  '<div class="pb-t s4"><h4>Citas con fecha en la semana</h4>'+kv('Asistieron',d.citas.asist)+kv('No asistieron',d.citas.noAs)+kv('Por definir',d.citas.porDef)+
+  '<h4 style="margin-top:16px">Base de leads</h4>'+kv('Nuevos en la semana',d.nuevosSem)+kv('Activos sin gestión',d.sinGestion+' de '+d.activos,!d.sinGestion)+kv('Perdidos totales',d.perdTotal+' de '+d.totalLeads,!d.perdTotal)+'</div></div>'+
   '<div class="pb-g"><div class="pb-t s12"><h4>Detalle por día</h4><table><thead><tr><th>Día</th><th>Leads trabajados</th><th>Llamadas</th><th>WhatsApp</th><th>Emails</th><th>Gestiones</th></tr></thead><tbody>'+
-  d.dias.map(function(x){return '<tr><td>'+x.dn+' '+x.fecha+'</td><td>'+x.leads+'</td><td>'+x.Llamada+'</td><td>'+x.WhatsApp+'</td><td>'+x.Email+'</td><td><b>'+(x.Llamada+x.WhatsApp+x.Email)+'</b></td></tr>'}).join('')+
-  '</tbody><tfoot><tr><td>Total semana</td><td>'+d.nTrab+'</td><td>'+d.tot.Llamada+'</td><td>'+d.tot.WhatsApp+'</td><td>'+d.tot.Email+'</td><td>'+d.nGest+'</td></tr></tfoot></table></div></div></div>';
+  d.dias.map(function(x){var g=x.Llamada+x.WhatsApp+x.Email;return '<tr'+(g||x.leads?'':' class="z"')+'><td>'+x.dn+' '+x.fecha+'</td>'+cz(x.leads)+cz(x.Llamada)+cz(x.WhatsApp)+cz(x.Email)+'<td><b>'+(g||'–')+'</b></td></tr>'}).join('')+
+  '</tbody><tfoot><tr><td>Total</td><td>'+d.nTrab+'</td><td>'+t.Llamada+'</td><td>'+t.WhatsApp+'</td><td>'+t.Email+'</td><td>'+d.nGest+'</td></tr></tfoot></table></div></div></div>';
   return o;
 }
 function reportePdfHtml(texto,titulo,detalle){
@@ -1792,7 +1799,7 @@ function pdfSemanal(titulo){
   Promise.all([cargaScript('vendor/html2canvas.min.js'),cargaScript('vendor/jspdf.umd.min.js')]).then(function(){
     pbEstilo();
     host=document.createElement('div');host.style.cssText='position:fixed;left:-12000px;top:0;width:1120px;background:#fff';
-    host.innerHTML='<style>'+PB_CSS+'.pb{padding:0;background:#fff}.pb-k,.s4,.s5,.s7,.s8{}.pb-k{grid-column:span 2!important}.s4{grid-column:span 4!important}.s8{grid-column:span 8!important}.s12{grid-column:span 12!important}.pb-h{flex-wrap:nowrap!important}</style>'+semanalHtml(S.sem,'logo-bm.png');
+    host.innerHTML='<style>'+PB_CSS+'.pb{padding:0;background:#fff}.pb-k,.s4,.s5,.s7,.s8{}.pb-k{grid-column:span 3!important}.s4{grid-column:span 4!important}.s8{grid-column:span 8!important}.s12{grid-column:span 12!important}.pb-h{flex-wrap:nowrap!important}</style>'+semanalHtml(S.sem,'logo-bm.png');
     document.body.appendChild(host);
     var imgs=[].slice.call(host.querySelectorAll('img')).filter(function(i){return !i.complete});
     return Promise.all(imgs.map(function(i){return new Promise(function(r){i.onload=i.onerror=r})})).then(function(){

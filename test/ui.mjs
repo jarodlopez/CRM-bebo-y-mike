@@ -251,7 +251,7 @@ try {
   await pg.selectOption('#repType', 'semanal'); await pg.click('#repGen'); await pg.waitForFunction("document.getElementById('repTxt').value.includes('REPORTE SEMANAL')");
   const sem = await pg.inputValue('#repTxt');
   ok(/Total de gestiones: \d+/.test(sem) && /Perdidos totales en el CRM: \d+/.test(sem) && /Leads trabajados por fecha de ingreso/.test(sem), 'reporte semanal: solo números (gestiones, leads, perdidos, fechas de ingreso)');
-  await pg.waitForSelector('#repDash .pb-k'); ok((await pg.locator('#repDash .pb-k').count()) === 6 && (await pg.locator('#repDash svg').count()) >= 2 && await pg.isHidden('#repTxt') && /Gestiones por día/i.test(await pg.innerText('#repDash')) && /Detalle por día/i.test(await pg.innerText('#repDash')), 'reporte semanal tipo tablero: 6 indicadores, gráficas y tabla por día');
+  await pg.waitForSelector('#repDash .pb-k'); ok((await pg.locator('#repDash .pb-k').count()) === 4 && /ventas? · \d+ perdidos? en la semana/.test(await pg.innerText('#repDash .pb-k >> nth=3')) && (await pg.locator('#repDash svg').count()) >= 2 && await pg.isHidden('#repTxt') && /Gestiones por día/i.test(await pg.innerText('#repDash')) && /Detalle por día/i.test(await pg.innerText('#repDash')), 'reporte semanal tipo tablero: 6 indicadores, gráficas y tabla por día');
   if (SH) { await shot('pc-semanal'); await pg.setViewportSize({ width: 390, height: 800 }); await pg.waitForTimeout(200); await shot('movil-semanal'); await pg.setViewportSize({ width: 1400, height: 900 }); }
   const [dlp] = await Promise.all([pg.waitForEvent('download', { timeout: 20000 }), pg.click('#repPdf')]);
   const pdfB = fs.readFileSync(await dlp.path());
