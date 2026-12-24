@@ -46,6 +46,13 @@ export function leer(html) {
   return { total: r.nbHits || r.hits.length, parcial: (r.nbHits || 0) > r.hits.length, unidades };
 }
 
+/** Segundos que faltan para las 4:00 am de Puerto Rico (08:00 UTC todo el año): hasta ahí vale la lectura del día. */
+export function hastaCorte(ahora = Date.now()) {
+  const c = new Date(ahora); c.setUTCHours(8, 0, 0, 0);
+  if (c.getTime() <= ahora) c.setUTCDate(c.getUTCDate() + 1);
+  return Math.max(60, Math.ceil((c.getTime() - ahora) / 1000));
+}
+
 let ultima = null; // la misma instancia no vuelve a molestar al website en menos de 2 minutos
 export default async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -55,8 +62,9 @@ export default async function handler(req, res) {
       if (!r.ok) throw new Error('el website respondió ' + r.status);
       ultima = { t: Date.now(), d: leer(await r.text()) };
     }
-    // Vercel guarda la respuesta 1 hora y, si el website falla, sigue sirviendo la anterior hasta 1 día
-    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400');
+    // Una lectura al día: Vercel guarda la respuesta hasta las 4:00 am. Si el website falla después, sigue sirviendo la anterior.
+    // Sin stale-while-revalidate a propósito: el primero de la mañana recibiría la lista de ayer.
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=' + hastaCorte() + ', stale-if-error=172800');
     res.statusCode = 200;
     res.end(JSON.stringify({ ok: true, leido: new Date(ultima.t).toISOString(), ...ultima.d }));
   } catch (e) {

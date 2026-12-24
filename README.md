@@ -9,8 +9,8 @@ No hay servidor propio ni cuenta de servicio: solo una función de Vercel que le
 - `firestore.rules` reglas: solo los correos de la lista pueden leer y escribir
 - `public/sheet.js` envío de actualizaciones a la hoja de Invicta (cola, reintentos, estado)
 - `apps-script/Code.gs` script que vive en la hoja de Invicta y recibe lo que manda el CRM
-- `api/inventario.mjs` función de Vercel (se publica sola): lee https://www.beboymike.com/inventario y devuelve las unidades. Se guarda 1 hora
-- `public/inventario.js` copia del inventario en el navegador (6 horas), Guía → Inventario y lista de «Vehículo de interés»
+- `api/inventario.mjs` función de Vercel (se publica sola): lee https://www.beboymike.com/inventario y devuelve las unidades. Una lectura al día: se guarda hasta las 4:00 am de Puerto Rico
+- `public/inventario.js` copia del inventario en el navegador (hasta las 4:00 am), Guía → Inventario y lista de «Vehículo de interés»
 - `test/` pruebas (`node test/run.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)
 
 ## Puesta en marcha (una sola vez)
