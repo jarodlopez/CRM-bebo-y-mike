@@ -89,7 +89,8 @@ try {
 
   // Android cierra la pestaña durante la llamada: al recargar vuelve la pregunta
   await pg.tap('.ll-bar a.ll-b'); const g = { p: await pg.evaluate(() => localStorage.getItem('llamada_pendiente')) };
-  ok(!/555/.test(g.p) && !/Prueba/.test(g.p), 'lo que se guarda para retomar no lleva nombre ni teléfono');
+  const gk = JSON.parse(g.p), idsL = await pg.evaluate(() => S.leads.map((x) => x.id));
+  ok(Object.keys(gk).join() === 'id,t,sig' && typeof gk.t === 'number' && [gk.id].concat(gk.sig).every((x) => idsL.includes(x)), 'lo que se guarda para retomar son solo códigos de lead y la hora, sin nombre ni teléfono ' + g.p);
   await pg.evaluate(() => sessionStorage.setItem('fs', JSON.stringify(__fs.data))); await login(pg); await pg.waitForSelector('.ll-p:not(.hide)');
   ok(/Prueba Cinco/.test(await pg.innerText('#llPanel')) && (await lead(pg, 'Prueba Cinco')).ll === 0, 'si la página se recarga en medio de la llamada, la pregunta vuelve a salir y no hay nada registrado');
   await pg.tap('[data-llres="No contestó"]'); await pg.waitForSelector('.ll-go'); await pg.tap('#llPanel [data-llno]');
