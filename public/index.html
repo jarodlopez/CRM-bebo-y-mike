@@ -201,6 +201,8 @@ function stageCls(s){return 'st'+(ST_N[s]!=null?ST_N[s]:0)}
 var QUICK=[['Llamada','Buzón de voz','Buzón de voz'],['Llamada','No contesta','No contesta'],['Llamada','Responde llamada','Responde llamada'],['WhatsApp','Se envió mensaje de WhatsApp','WhatsApp enviado'],['WhatsApp','Respondió por WhatsApp','Respondió'],['Email','Se envió email','Email enviado']];
 function phone(l){return l.whatsapp||l.telefono||l.telefono2||''}
 function digits(p){return String(p||'').replace(/[^\d]/g,'')}
+/* número para enlaces de WhatsApp y teléfono: con 10 dígitos lleva el 1 delante; los demás van como están */
+function telUrl(p){var d=digits(p);return d.length===10?'1'+d:d}
 function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(v)o[v]=1});return Object.keys(o).sort()}
 
 // ---------- carga ----------
@@ -772,7 +774,7 @@ function openLead(id){
   $('dName').textContent=l.nombre||'(sin nombre)';
   $('dAv').textContent=iniciales(l.nombre);$('dAv').style.display='';
   $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+[l.origen,l.canal&&l.canal!==l.origen?l.canal:'',l.fecha?'creado '+fCorta(l.fecha,0,1):'',l.ultRespuesta?'respondió '+fCorta(l.ultRespuesta,0,1):''].filter(Boolean).map(esc).join(' · ');
-    var ph=digits(phone(l));
+    var ph=telUrl(phone(l));
   var msg=encodeURIComponent(waTexto(waActual(l),l));
   if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var tq=$('attToca'),xx=byId(S.cur);if(tq&&xx){var tt=tocaTxt(xx);tq.innerHTML=tt;tq.style.display=tt?'':'none'}var a=$('waLink'),x=byId(S.cur);if(a&&x)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(x),x)))}).catch(function(){})}
   var ownerOpts=['Unassigned'].concat(S.owners);
@@ -1070,6 +1072,8 @@ var SV={
   check:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>',
   ban:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
   phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  phoff:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2zM20.5 3.5l-6 6M14.5 3.5l6 6"/>',
+  voz:'<circle cx="6.5" cy="12" r="3.5"/><circle cx="17.5" cy="12" r="3.5"/><path d="M6.5 15.5h11"/>',
   wa:'<path d="M20 11.5a8 8 0 0 1-11.9 7L3 20l1.6-4.9A8 8 0 1 1 20 11.5z"/>',
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
@@ -1237,7 +1241,7 @@ function renderAgenda(){
       (its.length?its.map(function(l){var e=agEstado(l);return '<div class="ag-c '+e[0]+'" data-id="'+esc(l.id)+'"><div class="ag-ct"><b>'+horaCita(l.citaFecha)+'</b><span class="ag-e">'+e[1]+'</span></div>'+
         '<div class="ag-n">'+esc(l.nombre||'(sin nombre)')+'</div><small>'+esc(owner(l))+(l.vehiculo?' · '+esc(l.vehiculo):'')+'</small>'+
         '<div class="ag-a"><button type="button" data-asis="SI ✅" class="'+(e[0]==='as'?'on ':'')+'y" title="Asistió">'+svg('check')+'</button><button type="button" data-asis="NO 🚫" class="'+(e[0]==='na'?'on ':'')+'n" title="No asistió">'+svg('ban')+'</button><button type="button" data-asis="Reagendar" class="'+(e[0]==='re'?'on ':'')+'r" title="Reagendar">'+svg('refresh')+'</button>'+
-        (phone(l)&&!Llamar.esCel?'<a href="tel:+'+digits(phone(l))+'" title="Llamar">'+svg('phone')+'</a>':'')+'</div>'+Llamar.boton(l)+'</div>'}).join(''):'<div class="ag-v">Sin citas</div>')+'</div>';
+        (phone(l)&&!Llamar.esCel?'<a href="tel:+'+telUrl(phone(l))+'" title="Llamar">'+svg('phone')+'</a>':'')+Llamar.boton(l)+'</div></div>'}).join(''):'<div class="ag-v">Sin citas</div>')+'</div>';
   }
   el.innerHTML=h+'</div>';
   $('agOwner').onchange=function(){ag.owner=this.value;lsSet('ag_owner',ag.owner);renderAgenda()};
@@ -1446,14 +1450,14 @@ $('colaFilters').addEventListener('click',function(e){if(e.target.closest('[data
 
 /* ---------- contacto en un toque desde la cola: WhatsApp / Llamar / Copiar, y anotar cómo salió ---------- */
 function qaCell(i){
-  var l=byId(i.id)||i,ph=digits(phone(l)||i.telefono);
+  var l=byId(i.id)||i,ph=telUrl(phone(l)||i.telefono);
   var listo=i.grupo==='pendiente'||i.grupo==='sinexito'?'<button type="button" class="qb ok" data-qlisto="1" title="Completar por hoy (sin registrar contacto)">'+svg('check')+'</button>':'';
-  if(!ph)return '<span class="dim">Sin teléfono</span>'+(listo?'<span class="cqa">'+listo+'</span>':'')+Llamar.boton(l);
+  var ll=Llamar.icono(l);if(!ph)return '<span class="dim">Sin teléfono</span>'+(ll||listo?'<span class="cqa">'+ll+listo+'</span>':'');
   var msg=encodeURIComponent(waTexto(waActual(l),l));
-  return '<span class="tn">'+esc(i.telefono||phone(l))+'</span><span class="cqa">'+
+  return '<span class="tn">'+esc(i.telefono||phone(l))+Llamar.aviso(l)+'</span><span class="cqa">'+
     '<a class="qb wa" data-qa="WhatsApp" href="https://wa.me/'+ph+'?text='+msg+'" target="_blank" rel="noopener" title="Abrir WhatsApp con el mensaje">'+svg('wa')+'</a>'+
-    (Llamar.esCel?'':'<a class="qb" data-qa="Llamada" href="tel:+'+ph+'" title="Llamar">'+svg('phone')+'</a>')+
-    '<button type="button" class="qb" data-qcopy="1" title="Copiar mensaje">'+svg('copy')+'</button>'+listo+'</span>'+Llamar.boton(l);
+    (Llamar.esCel?ll:'<a class="qb" data-qa="Llamada" href="tel:+'+ph+'" title="Llamar">'+svg('phone')+'</a>')+
+    '<button type="button" class="qb" data-qcopy="1" title="Copiar mensaje">'+svg('copy')+'</button>'+listo+'</span>';
 }
 /* «Completar» queda guardado en el lead: sale de la cola de hoy en todos los dispositivos. No cuenta como intento en los reportes. */
 function completar(id){
@@ -1750,7 +1754,7 @@ $('repWa').onclick=function(){
   var t=$('repTxt').value;if(!t){toast('Genera el reporte primero');return}
   var enc=encodeURIComponent(t);
   if(enc.length>6000){toast('Reporte muy largo para el enlace, usa Copiar');return}
-  var ph=digits($('repPhone').value);
+  var ph=telUrl($('repPhone').value);
   window.open('https://wa.me/'+ph+'?text='+enc,'_blank');
 };
 

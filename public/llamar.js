@@ -11,8 +11,8 @@ var Llamar = (function () {
     (!!window.matchMedia && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 600);
   if (CEL) document.documentElement.classList.add('cel');
 
-  // lo que se guarda (en Llamadas, Último intento, Intentos ese día y Último resultado) y cómo se lee en el botón
-  var RES = [['Contestó', 'Contestó', 'ok'], ['No contestó', 'No contestó', ''], ['Buzón de voz', 'Buzón', ''], ['Número equivocado', 'Número equivocado', 'bad']];
+  // lo que se guarda (en Llamadas, Último intento, Intentos ese día y Último resultado), cómo se lee en el botón y su icono
+  var RES = [['Contestó', 'Contestó', 'check'], ['No contestó', 'No contestó', 'phoff'], ['Buzón de voz', 'Buzón', 'voz'], ['Número equivocado', 'Número equivocado', 'ban']];
   var GUARDA = 'llamada_pendiente', VENCE = 4 * 3600 * 1000;
   var pend = null;                    // llamada abierta que todavía no tiene resultado: {id, t, sig}
   var orden = { ids: [], ver: null }; // la lista tal como estaba al entrar: orden y filtro de ese momento
@@ -32,14 +32,22 @@ var Llamar = (function () {
   function boton(l) {
     if (!CEL || !l) return '';
     var n = numero(l);
-    return n ? '<a class="btn ll-b" data-llamar="' + esc(l.id) + '" href="tel:' + n + '">📞 Llamar</a>'
-      : '<span class="ll-n"><button type="button" class="btn ll-b" disabled>📞 Llamar</button><small>Número inválido</small></span>';
+    return n ? '<a class="btn ll-b" data-llamar="' + esc(l.id) + '" href="tel:' + n + '">' + svg('phone') + 'Llamar</a>'
+      : '<span class="ll-n"><button type="button" class="btn ll-b" disabled>' + svg('phone') + 'Llamar</button>' + aviso(l) + '</span>';
   }
+  // solo el icono, para la fila de la cola junto a WhatsApp, Copiar y Completar
+  function icono(l) {
+    if (!CEL || !l) return '';
+    var n = numero(l);
+    return n ? '<a class="qb" data-llamar="' + esc(l.id) + '" href="tel:' + n + '" title="Llamar" aria-label="Llamar">' + svg('phone') + '</a>'
+      : '<button type="button" class="qb" disabled title="Número inválido" aria-label="Llamar: número inválido">' + svg('phone') + '</button>';
+  }
+  function aviso(l) { return CEL && !numero(l) ? '<small class="ll-x">Número inválido</small>' : ''; }
   function celda(l) { return CEL ? '<td class="ll-c">' + boton(l) + '</td>' : ''; }
 
   // barra fija al pie de la ficha. En la computadora solo queda el enlace oculto que ya usaba «Lo próximo»
   function barra(l) {
-    if (!CEL) { var d = digits(phone(l)); return d ? '<a class="hide" href="tel:' + (numero(l) || '+' + d) + '"></a>' : ''; }
+    if (!CEL) { var d = telUrl(phone(l)); return d ? '<a class="hide" href="tel:' + (numero(l) || '+' + d) + '"></a>' : ''; }
     fijar(l.id);
     var s = enCola(l.id) ? true : siguiente(l.id);
     return '<div class="ll-bar">' + boton(l) + '<button type="button" class="btn ll-s" data-llsig="' + esc(l.id) + '"' + (s ? '' : ' disabled') + '>' + (s ? 'Siguiente lead' : 'Último de la lista') + '</button></div>';
@@ -112,7 +120,7 @@ var Llamar = (function () {
     if (!pend || document.hidden) return;
     var l = byId(pend.id), p = panel(); if (!l || !p.classList.contains('hide')) return;
     p.innerHTML = '<div class="ll-in"><small>' + esc(numero(l)) + '</small><b>' + esc(l.nombre || '(sin nombre)') + '</b><h3>¿Cómo salió la llamada?</h3><div class="ll-g">' +
-      RES.map(function (r) { return '<button type="button" class="btn ' + r[2] + '" data-llres="' + r[0] + '">' + r[1] + '</button>'; }).join('') +
+      RES.map(function (r) { return '<button type="button" class="btn" data-llres="' + r[0] + '">' + svg(r[2]) + r[1] + '</button>'; }).join('') +
       '</div><button type="button" class="ll-no" data-llno="1">No llamé, cerrar sin registrar</button></div>';
     p.classList.remove('hide');
   }
@@ -170,5 +178,5 @@ var Llamar = (function () {
     window.addEventListener('pageshow', volver);
   }
 
-  return { esCel: CEL, normaliza: normaliza, numero: numero, boton: boton, celda: celda, barra: barra, retomar: retomar, pendiente: function () { return !!pend; } };
+  return { esCel: CEL, normaliza: normaliza, numero: numero, boton: boton, icono: icono, aviso: aviso, celda: celda, barra: barra, retomar: retomar, pendiente: function () { return !!pend; } };
 })();
