@@ -390,7 +390,7 @@ try {
   ok(/TAREA 1 DE/.test(await pg.innerText('#dTask')) && (await pg.innerText('#dName')) === 'Prueba Frio Dos', '«Trabajarlos ahora» abre la cola en el lead de mayor prioridad');
   if (SH) { await pg.click('#cqExit'); await pg.click('nav [data-v=list]'); await pg.waitForSelector('#lvBar .st-al'); await shot('pc-sin-tocar'); }
   await pg.evaluate(() => { $('drawer').classList.remove('open'); S.cur = null; S.cq = null; lsSet('cc_queue', ''); S.leads = S.leads.filter((l) => !/^st\d/.test(l.id)); render(); });
-  await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col');
+  await pg.click('nav [data-v=list]'); await pg.click('#vmode [data-lm=pipe]'); await pg.waitForSelector('.col');
   ok(await pg.isHidden('#tbl') && await pg.isVisible('#kanban'), 'Leads: el modo Pipeline de trabajo oculta la tabla');
   // edición masiva desde el pipeline
   const kids = await pg.$$eval('.k', (els) => els.slice(0, 2).map((e) => e.dataset.id));
