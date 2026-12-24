@@ -29,7 +29,7 @@ function inventario(){
   return '<div class="inv-top"><div class="pills">'+[['todos','Todos'],['nuevos','Nuevos'],['usados','Usados']].map(function(o){return '<button type="button" class="pill'+(st.inv===o[0]?' on':'')+'" data-invf="'+o[0]+'">'+o[1]+' ('+c[o[0]]+')</button>'}).join('')+'</div>'+
     '<span class="user">Leído del website: '+esc(Inv.cuando())+'</span><button type="button" class="btn s" data-invya>Actualizar</button></div>'+
     (Inv.falla()?'<p class="kb-warn">No se pudo leer el website ahora ('+esc(Inv.falla())+'). Esta es la última lista guardada.</p>':d.parcial?'<p class="kb-warn">El website no respondió completo: pueden faltar unidades.</p>':'')+
-    '<p class="user">Precios del website, para uso interno. No se dan por teléfono.</p>'+
+    '<p class="user">El website se lee solo una vez al día (desde las 4:00 am). Precios para uso interno: no se dan por teléfono.</p>'+
     (G.length?'<div class="tw"><table class="kb-tb inv-t"><thead><tr><th>Modelo</th><th>Año</th><th>Precio web</th><th>Unidades</th><th>Detalle</th></tr></thead><tbody>'+G.map(function(g){
       return '<tr><td><b>'+esc(Inv.nom(g.x,1))+'</b><small>'+(g.x.n?'Nuevo':'Usado')+'</small></td><td>'+(g.x.y||'—')+'</td><td>'+pr(g)+'</td><td>'+g.u.length+'<i> '+(g.u.length===1?'unidad':'unidades')+'</i></td><td><details'+(q.length&&G.length<4?' open':'')+'><summary>'+(g.u.length===1?'Ver unidad':'Ver las '+g.u.length)+'</summary>'+g.u.sort(function(a,b){return (a.p||1e9)-(b.p||1e9)}).map(function(x){
         return '<div class="inv-u">'+[x.t,x.c,x.mi!=null&&!x.n?x.mi.toLocaleString('en-US')+' millas':'',x.p&&g.u.length>1?money(x.p):'',x.v?'VIN '+x.v:'',x.s?'Stock '+x.s:''].filter(Boolean).map(esc).join(' · ')+(/^https:\/\//.test(x.u||'')?' <a href="'+esc(x.u)+'" target="_blank" rel="noopener">Ver en el website</a>':'')+'</div>'}).join('')+'</details></td></tr>'}).join('')+'</tbody></table></div>':'<p>Nada coincide con la búsqueda.</p>');
@@ -60,7 +60,7 @@ window.renderGuia=function(){
   document.getElementById('kbBody').innerHTML='<p>Cargando…</p>';
   window.kbLoad().then(function(k){if(k)setKB(k);draw()}).catch(function(err){document.getElementById('kbBody').innerHTML='<p>No se pudo leer la guía: '+esc(err.message)+'</p>'});
 };
-function traeInv(ya){if(window.Inv)Inv.cargar(ya).then(function(){if(st.tab==='inv')draw()})}
+function traeInv(ya){if(window.Inv)Inv.cargar(ya,true).then(function(){if(st.tab==='inv')draw()})}
 /* abre Guía → Inventario ya buscando un modelo (desde la ficha del lead) */
 window.abrirInventario=function(q){st.tab='inv';st.q=q||'';st.inv='todos';S.view='guia';render();var i=document.getElementById('kbQ');if(i)i.value=st.q;draw();traeInv()};
 function draw(){

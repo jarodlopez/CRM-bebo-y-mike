@@ -1,7 +1,7 @@
 // Prueba del lector del inventario (api/inventario.mjs) con una página inventada. Uso: node test/inventario.mjs
 // Con --real lee además la página pública de verdad (necesita red): node test/inventario.mjs --real
 import assert from 'node:assert';
-import handler, { leer } from '../api/inventario.mjs';
+import handler, { leer, hastaCorte } from '../api/inventario.mjs';
 
 const hit = (vin, a, x) => Object.assign({ slug: vin, is_published: true, companies_id: 1, price: 20000, user: { firstname: 'Vendedor', lastname: 'Privado' },
   description: '<p>2023 X, Red, Unidad en EXCELENTES condiciones, con {llaves} y \\"comillas\\".</p>', variants: [{ sku: vin, attributes: { sold: '0' } }],
@@ -24,12 +24,18 @@ assert.equal(leer(pagina([hit('VIN0000000000001', {})], 5)).parcial, true);
 assert.throws(() => leer('<html></html>'), /cambió de formato/);
 assert.throws(() => leer(pagina([])), /no trajo unidades/);
 
+assert.equal(hastaCorte(Date.UTC(2026, 11, 24, 7, 0)), 3600, 'a las 3 am de PR falta una hora');
+assert.equal(hastaCorte(Date.UTC(2026, 11, 24, 8, 0)), 86400, 'a las 4 am en punto empieza el día nuevo');
+assert.equal(hastaCorte(Date.UTC(2026, 11, 31, 20, 0)), 43200, 'cruza el cambio de año');
+assert.equal(hastaCorte(Date.UTC(2026, 11, 24, 7, 59, 59)), 60);
+
 const pide = async () => { const o = { h: {}, setHeader(a, b) { o.h[a] = b; }, end(b) { o.b = JSON.parse(b); } }; await handler({}, o); return o; };
 const real = globalThis.fetch; let n = 0;
 globalThis.fetch = async () => ({ ok: false, status: 503 });
 let x = await pide(); assert.ok(x.statusCode === 502 && /respondió 503/.test(x.b.error) && x.h['Vercel-CDN-Cache-Control'] === 'no-store', 'un fallo no se guarda');
 globalThis.fetch = async () => { n++; return { ok: true, status: 200, text: async () => pagina([hit('VIN0000000000001', {})]) }; };
-x = await pide(); assert.ok(x.statusCode === 200 && x.b.ok && x.b.unidades.length === 1 && x.b.leido); await pide(); assert.equal(n, 1, 'no repite la lectura enseguida');
+x = await pide(); assert.ok(x.statusCode === 200 && x.b.ok && x.b.unidades.length === 1 && x.b.leido);
+assert.ok(/^public, s-maxage=\d+, stale-if-error/.test(x.h['Vercel-CDN-Cache-Control']) && !/revalidate/.test(x.h['Vercel-CDN-Cache-Control']), 'se guarda hasta las 4 am'); await pide(); assert.equal(n, 1, 'no repite la lectura enseguida');
 globalThis.fetch = real;
 if (process.argv.includes('--real')) {
   const t = await fetch('https://www.beboymike.com/inventario').then((q) => q.text()), d = leer(t), u = d.unidades;

@@ -1,22 +1,29 @@
 // Inventario del website de Bebo & Mike dentro del CRM.
-// Lo lee /api/inventario (api/inventario.mjs); aquí se guarda una copia en este navegador para no pedirlo cada vez
-// y para seguir viendo la última lista buena si el website falla. No toca Firestore ni los leads.
+// Lo lee /api/inventario (api/inventario.mjs) una vez al día: el día del inventario empieza a las 4:00 am de Puerto Rico.
+// Aquí se guarda una copia en este navegador para no pedirlo cada vez y para seguir viendo la última lista buena si el website falla. No toca Firestore ni los leads.
 (function(){
-var KEY='inv_web',HORAS=6;
-var D=leer(),pide=null,falla='';
+var KEY='inv_web';
+var D=leer(),pide=null,falla='',fallo=0;
 function leer(){try{var d=JSON.parse(localStorage.getItem(KEY)||'null');return d&&Array.isArray(d.u)&&d.u.length?d:null}catch(e){return null}}
 function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
 /** Mitsubishi es la marca de la casa: «Outlander 2027». Las demás llevan su marca: «Toyota Corolla Cross 2023». */
 function nom(x,sinAnio){return ((/^mitsubishi$/i.test(x.mk||'')||!x.mk?'':x.mk+' ')+x.m+(sinAnio||!x.y?'':' '+x.y)).trim()}
-function cargar(fuerza){
-  if(D&&!fuerza&&Date.now()-D.t<HORAS*36e5)return Promise.resolve(D);
+/** ¿La copia es de hoy? Cuenta desde las 4:00 am (08:00 UTC). Si el website falló y llegó una lista vieja, se vuelve a intentar cada hora. */
+function alDia(d,ahora){
+  ahora=ahora||Date.now();if(!d)return false;
+  var c=new Date(ahora);c.setUTCHours(8,0,0,0);if(c.getTime()>ahora)c.setUTCDate(c.getUTCDate()-1);
+  return new Date(d.leido||d.t).getTime()>=c.getTime()||ahora-d.t<36e5;
+}
+/** fuerza = botón «Actualizar» · insiste = se abrió la pestaña Inventario (las fichas, si acaba de fallar, esperan 30 minutos) */
+function cargar(fuerza,insiste){
+  if(!fuerza&&(alDia(D)||!insiste&&Date.now()-fallo<18e5))return Promise.resolve(D);
   if(pide)return pide;
   pide=fetch('/api/inventario'+(fuerza?'?ya='+Date.now():'')).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
     if(!r.ok||!j.ok||!Array.isArray(j.unidades)||!j.unidades.length)throw new Error(j.error||'el lector respondió '+r.status);
-    falla='';D={t:Date.now(),leido:j.leido,parcial:!!j.parcial,u:j.unidades};
+    falla='';fallo=0;D={t:Date.now(),leido:j.leido,parcial:!!j.parcial,u:j.unidades};
     try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
     return D;
-  })}).catch(function(e){falla=(e&&e.message)||String(e);return D}).then(function(d){pide=null;return d});
+  })}).catch(function(e){fallo=Date.now();falla=(e&&e.message)||String(e);return D}).then(function(d){pide=null;return d});
   return pide;
 }
 /** Unidades que coinciden con lo que quiere el cliente («outlander sport 2026», «Corolla»). Si pide un año que no hay, devuelve las de otros años. */
@@ -33,7 +40,7 @@ function grupos(arr){
   var g={},o=[];arr.forEach(function(x){var k=[x.n?1:0,norm(nom(x)),x.y].join('|');if(!g[k]){g[k]={x:x,u:[]};o.push(g[k])}g[k].u.push(x)});
   return o.sort(function(a,b){return (b.x.n?1:0)-(a.x.n?1:0)||nom(a.x,1).localeCompare(nom(b.x,1))||(b.x.y||0)-(a.x.y||0)});
 }
-window.Inv={cargar:cargar,buscar:buscar,grupos:grupos,nom:nom,norm:norm,
+window.Inv={cargar:cargar,alDia:alDia,buscar:buscar,grupos:grupos,nom:nom,norm:norm,
   datos:function(){return D},falla:function(){return falla},
   /** «Hoy, 9:15 am» · cuándo se leyó el website */
   cuando:function(){if(!D)return '';var f=new Date(D.leido||D.t),p=function(n){return ('0'+n).slice(-2)};if(isNaN(f))return '';
