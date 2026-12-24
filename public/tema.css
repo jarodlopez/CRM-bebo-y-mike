@@ -880,6 +880,14 @@ th.rso{cursor:pointer;white-space:nowrap}th.rso:hover{color:var(--brand)}
 }
 @media(max-width:560px){.rt-s{padding:8px 1px 8px 9px;font-size:9.5px;letter-spacing:-.02em}.rt-s:first-child{padding-left:3px}}
 
+/* ---------- nota de lo que dijo el lead ---------- */
+.nr{width:100%;text-align:left;scroll-margin:14px}.cel .drawer .nr{scroll-margin-bottom:92px}.nr[data-ok]{display:flex;align-items:center;gap:10px}
+.nr label{display:block;margin:0 0 5px;font-size:13px;font-weight:600;color:#33475b}
+.nr textarea{width:100%;min-height:62px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:#33475b;font:inherit;font-size:14px}
+.nr textarea:focus{outline:0;border-color:#7c98b6}
+.nr-b{display:flex;gap:6px;margin-top:7px}
+.qres .nr{max-width:640px}
+.ll-in .nr{margin-bottom:12px}.ll-in .nr textarea{font-size:16px}.ll-in .nr[data-ok]{justify-content:center}.ll-in [data-nrno]{display:none}.ll-in .btn[data-nrok]{background:#fff;border-color:var(--line);color:#33475b;border-radius:8px}
 /* ---------- llamada con un toque: solo existe en el celular (llamar.js) ---------- */
 .btn.ll-b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:6px 14px;border-radius:8px;background:#fff;border-color:var(--line);color:#33475b;font-size:13.5px;font-weight:600;white-space:nowrap}
 .ll-b .ic{width:16px;height:16px;color:#1e7d4f}a.ll-b:active{background:#f1fbf5;border-color:#bfe5cf}

@@ -329,10 +329,58 @@ document.addEventListener('click', function (e) {
 function renderVistas() { var el = document.getElementById('lvBar'); if (el) el.innerHTML = vistasHtml(); }
 
 /* ===================================================================
+   Cuando el lead responde: nota de lo que dijo, en el momento (ficha, cola y panel del celular)
+   El intento ya quedó registrado; la nota va al historial y no cuenta como otro intento.
+   =================================================================== */
+function respondio(n) { return !!n && EFECT.test(String(n.ultResultado || '').replace(/^[^:]*:\s*/, '')); }
+function notaHtml(id) {
+  return '<div class="nr" data-nr="' + esc(id) + '"><label>¿Qué dijo?</label><textarea rows="2" placeholder="Ej. Le interesa la Outlander, puede pasar el sábado en la tarde"></textarea>' +
+    '<div class="nr-b"><button type="button" class="btn s p" data-nrok="1">Guardar nota</button><button type="button" class="btn s" data-nrno="1">Sin nota</button></div></div>';
+}
+// deja la caja completa a la vista y lista para escribir (en el celular no abre el teclado sola)
+function notaFoco(box) {
+  var b = box && box.querySelector('.nr'); if (!b) return;
+  if (!Llamar.esCel) b.querySelector('textarea').focus({ preventScroll: true });
+  setTimeout(function () { b.scrollIntoView({ block: 'nearest' }); }, 60);
+}
+function notaCajas() { return [].slice.call(document.querySelectorAll('.nr[data-nr]')).filter(function (b) { return !b.dataset.ok; }); }
+function notaPend() { return notaCajas().some(function (b) { return b.querySelector('textarea').value.trim(); }); } // hay texto escrito sin guardar
+function notaFin(id, txt) { // la misma nota puede estar abierta en el panel y en la ficha: se cierran las dos
+  notaCajas().forEach(function (b) {
+    if (b.dataset.nr !== id) return;
+    b.dataset.ok = '1';
+    b.innerHTML = '<span class="user">' + txt + '</span>' + (S.cq && b.closest('#dBody') ? '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>' : '');
+  });
+}
+function notaGuardar(box) {
+  var id = box.dataset.nr, t = box.querySelector('textarea').value.trim(); if (!t || box.dataset.ok) return;
+  box.dataset.ok = '1'; box.querySelectorAll('button,textarea').forEach(function (x) { x.disabled = true; });
+  return run('addNote', id, t).then(function (n) {
+    delete box.dataset.ok; replaceLead(n); S.ctlT = 0; notaFin(id, 'Nota guardada'); toast('Nota guardada');
+    if (S.cur === id) fichaLive(n);
+    render();
+  }).catch(function () {
+    delete box.dataset.ok; box.querySelectorAll('button,textarea').forEach(function (x) { x.disabled = false; });
+    if (!document.contains(box)) alert('No se pudo guardar la nota de ' + ((byId(id) || {}).nombre || 'ese lead') + '. Cópiala para no perderla:\n\n' + t);
+  });
+}
+// si escribiste y pasas a otra cosa sin pulsar «Guardar nota», se guarda igual
+function notaSoltar() { notaCajas().forEach(notaGuardar); }
+document.addEventListener('click', function (e) {
+  if (!e.target.closest) return;
+  var b = e.target.closest('.nr button');
+  if (b && b.dataset.nrok) { var bx = b.closest('.nr'), ta = bx.querySelector('textarea'); if (ta.value.trim()) notaGuardar(bx); else ta.focus(); return; }
+  if (b && b.dataset.nrno) { var q = b.closest('.qres'); notaFin(b.closest('.nr').dataset.nr, 'Sin nota'); if (q) render(); return; }
+  if (e.target.closest('#dClose,#cqExit,#llPanel button,nav button,.qb,[data-qres],[data-att],[data-res],[data-nba]')) notaSoltar(); // los demás pasan por openLead o renderCola
+}, true);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') notaSoltar(); }, true);
+
+/* ===================================================================
    Seguimiento rápido después de registrar un intento sin éxito
    =================================================================== */
 function fupOffer(n) {
-  var r = document.getElementById('attRes'); if (!r || !n || EFECT.test(String(n.ultResultado || '').replace(/^[^:]*:\s*/, ''))) return;
+  var r = document.getElementById('attRes'); if (!r || !n) return;
+  if (respondio(n)) { r.innerHTML = notaHtml(n.id); notaFoco(r); return; }
   r.innerHTML = '<span class="user">¿Cuándo lo vuelves a intentar?</span><button type="button" class="btn s" data-fup="1">Mañana</button><button type="button" class="btn s" data-fup="3">En 3 días</button><button type="button" class="btn s" data-fup="7">En 1 semana</button>' +
     (S.cq ? '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>' : '');
 }

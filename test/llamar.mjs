@@ -61,6 +61,28 @@ try {
   await pc.evaluate(() => fupOffer(byId(S.cur))); await pc.evaluate(() => document.querySelector('[data-fup=sig]').click()); await pc.waitForFunction((n) => document.getElementById('dName').textContent !== n, uno);
   ok(await donde() === 0 && await visto(), 'ficha: «Siguiente lead» abre el otro lead desde arriba');
   await baja(); await pc.click('#cqSkip'); ok(await donde() === 0, 'ficha: «Omitir» también empieza arriba');
+  // cuando el lead responde sale la nota de lo que dijo
+  const hist = (g, n) => g.evaluate((x) => { const l = S.leads.find((y) => y.nombre === x); return { it: l.intentos, h: l.historial.split('\n').map((t) => t.replace(/^\[[^\]]*\] \S+ /, '')), nota: Object.values(__fs.data.log).filter((e) => e.id === l.id && e.action === 'Nota').map((e) => e.detail) }; }, n);
+  const quien = await pc.innerText('#dName'); await pc.click('[data-att=WhatsApp]'); await pc.click('[data-res="Respondió"]'); await pc.waitForSelector('#attRes .nr textarea');
+  ok(await pc.evaluate(() => document.activeElement === document.querySelector('#attRes .nr textarea')), 'nota: al marcar «Respondió» sale «¿Qué dijo?» lista para escribir'); await pc.waitForTimeout(150);
+  ok(await pc.evaluate(() => { const r = document.querySelector('#attRes [data-nrok]').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }), 'nota: la caja y su botón se ven completos sin bajar'); if (SH) await pc.screenshot({ path: path.join(SH, 'nota-pc.png') });
+  await pc.click('[data-nrok]'); ok((await hist(pc, quien)).nota.length === 0, 'nota: vacía no se guarda');
+  await pc.fill('.nr textarea', 'Quiere la Outlander roja');
+  await pc.evaluate(() => { window.__an = api.addNote; api.addNote = () => Promise.reject(new Error('sin red')); }); await pc.click('[data-nrok]'); await pc.waitForTimeout(150);
+  ok(await pc.inputValue('.nr textarea') === 'Quiere la Outlander roja' && await pc.locator('[data-nrok]').isEnabled(), 'nota: si falla al guardar, el texto sigue ahí para reintentar'); await pc.evaluate(() => { api.addNote = window.__an; });
+  await pc.click('[data-nrok]'); await pc.waitForFunction(() => /Nota guardada/.test(document.getElementById('attRes').textContent));
+  let hh = await hist(pc, quien); ok(hh.it === 1 && hh.nota.join() === 'Quiere la Outlander roja' && hh.h[0] === 'Quiere la Outlander roja' && /WhatsApp: Respondió/.test(hh.h[1]) && /Outlander roja/.test(await pc.textContent('#hist')), 'nota: queda en el historial sin sumar otro intento ' + JSON.stringify(hh));
+  await pc.click('#attRes [data-fup=sig]'); await pc.waitForFunction((n) => document.getElementById('dName').textContent !== n, quien);
+  const otro = await pc.innerText('#dName'); await pc.click('[data-att=Llamada]'); await pc.click('[data-res="Contestó"]'); await pc.waitForSelector('#attRes .nr textarea'); await pc.fill('.nr textarea', 'Llamar el lunes a las 5'); await pc.click('#cqNext'); await pc.waitForTimeout(200);
+  hh = await hist(pc, otro); ok(hh.nota.join() === 'Llamar el lunes a las 5' && hh.it === 1 && (await pc.innerText('#dName')) !== otro, 'nota: si pasas al siguiente sin pulsar «Guardar», se guarda igual en el lead correcto');
+  const buz = await pc.innerText('#dName'); await pc.click('[data-att=Llamada]'); await pc.click('[data-res="No contestó"]'); await pc.waitForSelector('[data-fup="1"]'); ok(await pc.locator('.nr').count() === 0, 'nota: si no contestó, no sale');
+  await pc.click('#cqExit'); await pc.waitForTimeout(250);
+  const fc = pc.locator('#colaBody .qr[data-id]').filter({ has: pc.locator('[data-qa=WhatsApp]') }).last(), idc = await fc.getAttribute('data-id'), nc = await pc.evaluate((i) => byId(i).nombre, idc);
+  await pc.evaluate((i) => qaRes(i, 'WhatsApp'), idc); await pc.click('[data-qres="Respondió"]'); await pc.waitForSelector('.qres .nr textarea'); if (SH) await pc.screenshot({ path: path.join(SH, 'nota-cola.png') });
+  await pc.fill('.qres textarea', 'Pasa el sábado'); await pc.click('.qres [data-nrok]'); await pc.waitForFunction(() => !document.querySelector('.qres') && document.querySelector('#colaBody .qr'));
+  ok((await hist(pc, nc)).nota.includes('Pasa el sábado'), 'nota: también desde la fila de la cola');
+  await pc.evaluate((i) => qaRes(i, 'WhatsApp'), idc); await pc.click('[data-qres="Respondió"]'); await pc.waitForSelector('.qres .nr'); const nn = (await hist(pc, nc)).nota.length; await pc.click('[data-nrno]'); await pc.waitForFunction(() => !document.querySelector('.qres')); ok((await hist(pc, nc)).nota.length === nn, 'nota: «Sin nota» sigue sin guardar nada');
+  { const r = await pc.evaluate(() => api.getReport('cierre', '', {})); ok(new RegExp(otro + ': Contestó la llamada.*Comentario: Llamar el lunes a las 5').test(r), 'nota: sale en el cierre como «Comentario», el formato de siempre'); }
   await pc.context().close();
 
   // ---------- celular ----------
@@ -110,7 +132,9 @@ try {
   await pg.tap(fila('Prueba Cuatro') + ' a.ll-b'); await salirYVolver(pg); await pg.tap('[data-llres="Contestó"]'); await pg.waitForTimeout(200);
   ok(await pg.evaluate(() => Llamar.pendiente()) && await pg.locator('[data-llres="Contestó"]').isEnabled(), 'si falla al guardar, el panel sigue ahí para reintentar');
   await pg.evaluate(() => { api.registrarIntento = window.__ri; }); await pg.tap('[data-llres="Contestó"]'); await pg.waitForSelector('.ll-go');
-  l = await lead(pg, 'Prueba Cuatro'); ok(l.ll === 1 && l.ult === 'Llamada: Contestó' && l.et === 'Contactado', '«Contestó» registra una sola llamada'); await pg.tap('#llPanel [data-llno]');
+  l = await lead(pg, 'Prueba Cuatro'); ok(l.ll === 1 && l.ult === 'Llamada: Contestó' && l.et === 'Contactado', '«Contestó» registra una sola llamada'); if (SH) await pg.screenshot({ path: path.join(SH, 'nota-cel.png') });
+  await pg.fill('#llPanel .nr textarea', 'Quiere cita el viernes'); await pg.tap('#llPanel [data-llno]'); await pg.waitForTimeout(200);
+  l = await pg.evaluate(() => { const x = S.leads.find((y) => y.nombre === 'Prueba Cuatro'); return { h: x.historial.split('\n')[0], ll: x.llamadas, n: Object.values(__fs.data.log).filter((e) => e.id === x.id && e.action === 'Nota').length }; }); ok(/Quiere cita el viernes$/.test(l.h) && l.ll === 1 && l.n === 1, 'celular: la nota del panel se guarda una sola vez, también al cerrar');
 
   // pipeline, cola, reactivación y agenda
   const cabe = async (v) => ok(await pg.evaluate(() => innerWidth === screen.width), v + ': la página no se sale de la pantalla');
