@@ -157,6 +157,7 @@ td.nt{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .ctl-sec{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
 .sec>h3{margin:0 0 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--ink);padding-bottom:10px;border-bottom:1px solid var(--line2)}
 #dBody>.sec{margin-top:24px}
+#dBody>.sec-reg{margin:12px 0}
 .sec>h3 .ic{color:var(--mut);width:16px;height:16px}
 .foot{display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
 .f{display:grid;grid-template-columns:1fr 1fr;gap:12px}

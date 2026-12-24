@@ -770,7 +770,7 @@ function pedirMotivo(quien){
   });
 }
 function openLead(id){
-  var l=byId(id);if(!l)return;S.cur=id;
+  var l=byId(id);if(!l)return;var otro=S.cur!==id;S.cur=id;
   $('dName').textContent=l.nombre||'(sin nombre)';
   $('dAv').textContent=iniciales(l.nombre);$('dAv').style.display='';
   $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+[l.origen,l.canal&&l.canal!==l.origen?l.canal:'',l.fecha?'creado '+fCorta(l.fecha,0,1):'',l.ultRespuesta?'respondió '+fCorta(l.ultRespuesta,0,1):''].filter(Boolean).map(esc).join(' · ');
@@ -780,13 +780,13 @@ function openLead(id){
   var ownerOpts=['Unassigned'].concat(S.owners);
   function F(lbl,inner,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><label>'+lbl+'</label>'+inner+'</div>'}
   $('dBody').innerHTML='<div id="dTop">'+(typeof fichaTop==='function'?fichaTop(l):leadKpis(l))+'</div>'+
+  '<section class="sec sec-reg">'+attHtml(l)+'</section>'+ // arriba, junto a los datos de contacto: se registra sin bajar
   '<div class="hl">'+
     '<div style="grid-column:1/-1"><small>Nombre'+cpb(l.nombre,'Nombre copiado')+'</small><b>'+esc(l.nombre||'—')+'</b></div>'+
     '<div><small>Teléfono'+cpb(phone(l),'Teléfono copiado')+'</small><b>'+esc(phone(l)||'—')+'</b></div><div><small>Correo'+cpb(l.correo,'Correo copiado')+'</small><b>'+esc(l.correo||'—')+'</b></div>'+
     '<div><small>Propietario</small><b>'+esc(owner(l))+'</b></div><div><small>Último contacto</small><b>'+esc(l.ultimoContacto?fechaCreado(l.ultimoContacto):'Nunca')+'</b></div>'+
     '<div><small>Creado</small><b>'+esc(fechaCreado(l.fecha))+'</b></div><div><small>Cargado al CRM</small><b>'+esc(l.cargado?fechaCreado(l.cargado):'—')+'</b></div>'+
   '</div>'+
-  '<div class="tk" id="tkBox">'+tkHtml(l)+'</div>'+
   '<div class="acts">'+
     (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a>':'')+
     '<button class="btn" data-copy="tplTxt">'+svgi('wa')+'Copiar mensaje</button>'+
@@ -794,8 +794,8 @@ function openLead(id){
     (typeof GRP_ETAPAS!=='undefined'&&GRP_ETAPAS.indexOf(l.etapa)!==-1?'<button class="btn" data-copy="grpTxt" title="Copiar el mensaje para el grupo">'+svg('copy')+'Mensaje al grupo</button>':'')+
     '</div>'+
   '<div class="acts dec"><button class="btn ok" data-ag="Confirmación de cita">'+svgi('check')+'Se agendó</button><button class="btn bad" data-ag="Perdido">'+svgi('no')+'No agendó</button></div>'+
+  '<div class="tk" id="tkBox">'+tkHtml(l)+'</div>'+
   (typeof grupoHtml==='function'?grupoHtml(l):'')+
-  sec('Registrar gestión','phone',attHtml(l))+
   perfilHtml(l)+
   sec('Datos del lead','user',
    '<div class="f">'+
@@ -829,6 +829,7 @@ function openLead(id){
   sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp · '+esc(plNom(waKey(l)))+(colaDe(l.id)&&colaDe(l.id).plantilla===waKey(l)?' (el que toca hoy)':'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>')+
   Llamar.barra(l);
   pillify($('dBody'));paintTask();
+  if(otro)$('dBody').scrollTop=0; // otro lead empieza arriba; al guardar el mismo, se queda donde estabas
   $('drawer').classList.add('open');
 }
 $('dClose').onclick=function(){$('drawer').classList.remove('open');S.cur=null};

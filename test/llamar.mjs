@@ -51,6 +51,16 @@ try {
   ok(await pc.locator('.ll-b').count() === 0, 'computadora con la ventana pequeña: tampoco sale'); await pc.setViewportSize({ width: 1400, height: 900 });
   await pc.click('tr.row td:nth-child(3)'); await pc.waitForSelector('#drawer.open #att');
   ok(await pc.locator('.ll-bar,.ll-b').count() === 0 && await pc.locator('#dBody a[href^="tel:"]').evaluateAll((a) => a.every((x) => !x.offsetParent)), 'computadora: la ficha no muestra el botón');
+  // la ficha empieza arriba en cada lead y «Contacto hoy» se ve sin bajar
+  await pc.click('#dClose'); await pc.setViewportSize({ width: 1400, height: 760 }); await ir(pc, 'cola'); await pc.click('#cqStart'); await pc.waitForSelector('#drawer.open #att'); await pc.waitForTimeout(300);
+  const baja = () => pc.evaluate(() => { const d = document.getElementById('dBody'); d.scrollTop = 600; return d.scrollTop; }), donde = () => pc.evaluate(() => document.getElementById('dBody').scrollTop);
+  const visto = () => pc.evaluate(() => { const r = document.querySelector('#att .row2').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight && document.querySelector('#att').getBoundingClientRect().bottom <= document.querySelector('#dBody .hl').getBoundingClientRect().top; });
+  ok(await visto() && await pc.locator('#att').count() === 1, 'ficha: «Llamé / Envié WhatsApp / Envié email» se ven sin bajar, encima de los datos de contacto');
+  const uno = await pc.innerText('#dName'); await pc.click('[data-att=Llamada]'); await pc.click('[data-res="Buzón de voz"]'); await pc.waitForSelector('[data-fup=sig]');
+  ok(await baja() > 300 && await pc.evaluate(() => { openLead(S.cur); return document.getElementById('dBody').scrollTop > 300; }), 'ficha: al refrescar el mismo lead no se mueve');
+  await pc.evaluate(() => fupOffer(byId(S.cur))); await pc.evaluate(() => document.querySelector('[data-fup=sig]').click()); await pc.waitForFunction((n) => document.getElementById('dName').textContent !== n, uno);
+  ok(await donde() === 0 && await visto(), 'ficha: «Siguiente lead» abre el otro lead desde arriba');
+  await baja(); await pc.click('#cqSkip'); ok(await donde() === 0, 'ficha: «Omitir» también empieza arriba');
   await pc.context().close();
 
   // ---------- celular ----------

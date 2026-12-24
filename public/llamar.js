@@ -99,10 +99,9 @@ var Llamar = (function () {
   function abrir(id) {
     var k = S.cq ? S.cq.ids.indexOf(id) : -1; if (k >= 0) S.cq.i = k;
     seguir = true; try { openLead(id); } finally { seguir = false; }
-    document.getElementById('dBody').scrollTop = 0;
   }
   function pasar(id) {
-    if (enCola(id)) { cqGo(1); document.getElementById('dBody').scrollTop = 0; return; } // cola en curso: sigue su propio turno
+    if (enCola(id)) { cqGo(1); return; } // cola en curso: sigue su propio turno
     var s = siguiente(id); if (s) abrir(s); else toast('Era el último de la lista');
   }
 
