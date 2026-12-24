@@ -6,4 +6,4 @@ http.createServer((req, res) => {
   const f = path.join(root, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
   fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); res.end(d); });
-}).listen(3113, () => console.log('listo'));
+}).listen(+process.env.PORT || 3113, () => console.log('listo'));

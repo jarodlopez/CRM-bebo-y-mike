@@ -43,7 +43,7 @@ export const CONFIG = {
   REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true, pidioAgendar: true, descanso: true }, // automatizaciones (se pueden apagar en Secuencias)
   DESCANSO: 2, // días entre un contacto y el siguiente: a quien se contactó ayer no se le vuelve a pedir hoy (regla «descanso»)
   DIAS_FRIO: 3, // lead activo sin contacto en más de estos días = se marca como frío y sube en la cola
-  RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
+  RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó', 'Número equivocado'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
   RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
   // listas de la tabla "Agendamientos" de Invicta
   OPCIONES: {

@@ -214,7 +214,7 @@ function load(todo){ // todo = botón «Recargar»: vuelve a leer también la bi
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
-    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();
+    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=function(){load(true)}});
 }
 function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
@@ -227,7 +227,7 @@ function badgeBandeja(){
   }).catch(function(){});
 }
 // al volver a la pestaña tras un rato, trae de nuevo los datos para no ver información vieja
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&LOADED&&(Date.now()-LOADED>120000||(DIA&&DIA!==today()))&&!$('drawer').classList.contains('open'))load()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&LOADED&&(Date.now()-LOADED>120000||(DIA&&DIA!==today()))&&!$('drawer').classList.contains('open')&&!Llamar.pendiente())load()});
 /* cambio de día: si la pantalla se quedó abierta de ayer, la cola y los contadores se recalculan solos (los pendientes de ayer pasan primero) */
 setInterval(function(){if(LOADED&&DIA&&DIA!==today()&&!$('drawer').classList.contains('open'))load()},60000);
 
@@ -435,17 +435,18 @@ $('vmode').addEventListener('click',function(e){
   S.lmode=b.dataset.lm;lsSet('lead_mode',S.lmode);if(S.lmode==='pipe')S.fl.etapa='';
   buildFiltersKeep();renderLeads();
 });
+function ordenPipe(arr){var pts=(S.fl.smart==='react'||S.fl.smart==='hot')&&typeof leadScore==='function';return arr.sort(function(a,b){return pts?leadScore(b).v-leadScore(a).v:b._t-a._t})}
 function renderPipe(){
   var rows=filtered(true),by={};
   S.stages.forEach(function(s){by[s]=[]});
   rows.forEach(function(l){(by[l.etapa]||(by[l.etapa]=[])).push(l)});
   var t=today();
-  var verReact=S.fl.smart==='react'||S.fl.etapa===REACT,porPts=(S.fl.smart==='react'||S.fl.smart==='hot')&&typeof leadScore==='function';
+  var verReact=S.fl.smart==='react'||S.fl.etapa===REACT;
   $('kanban').innerHTML=S.stages.filter(function(s){return verReact?s===REACT||by[s].length:s!==REACT}).map(function(s){
-    var arr=by[s].sort(function(a,b){return porPts?leadScore(b).v-leadScore(a).v:b._t-a._t}),lim=(S.pipeN&&S.pipeN[s])||40,show=arr.slice(0,lim);
+    var arr=ordenPipe(by[s]),lim=(S.pipeN&&S.pipeN[s])||40,show=arr.slice(0,lim);
     return '<div class="col c'+(ST_N[s]!=null?ST_N[s]:0)+'" data-stage="'+esc(s)+'"><h4><span><input type="checkbox" class="kcol" title="Seleccionar toda la columna"'+(arr.length&&arr.every(function(x){return S.sel[x.id]})?' checked':'')+'> '+esc(s)+'</span><span>'+arr.length+'</span></h4>'+
       show.map(function(l){return '<div class="k c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+(S.sel[l.id]?' sel':'')+'" draggable="true" data-id="'+l.id+'"><input type="checkbox" class="kcb"'+(S.sel[l.id]?' checked':'')+'><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+[owner(l),l.canal].filter(Boolean).map(esc).join(' · ')+'</small>'+(typeof kExtra==='function'?kExtra(l):'')+
-        (segPend(l)?'<div class="'+(l.proximo<=t?'due':'user')+'">Seguimiento: '+esc(fSeg(l.proximo))+'</div>':'')+'</div>'}).join('')+
+        (segPend(l)?'<div class="'+(l.proximo<=t?'due':'user')+'">Seguimiento: '+esc(fSeg(l.proximo))+'</div>':'')+Llamar.boton(l)+'</div>'}).join('')+
       (arr.length>lim?'<button type="button" class="btn s k-more" data-kmore="'+esc(s)+'">Ver '+Math.min(60,arr.length-lim)+' más · faltan '+(arr.length-lim)+'</button>':'')+'</div>';
   }).join('');
   updBulk();
@@ -468,17 +469,20 @@ $('kanban').addEventListener('click',function(e){
   var k=t.closest('.k');if(k)openLead(k.dataset.id)});
 
 var COLS=[['score','Puntos'],['nombre','Nombre'],['fecha','Creado'],['cargado','Cargado'],['ult','Última gestión'],['etapa','Etapa'],['propietario','Propietario'],['canal','Canal'],['tel','Teléfono'],['vehiculo','Vehículo'],['asistencia','Asistencia'],['cierre','Cierre - Pago'],['proximo','Seguimiento']];
-function renderList(){
+function listaLeads(){ // filtro y orden de la vista Leads (todas las páginas)
   var rows=filtered(false),k=S.sort.k,d=S.sort.d;
-  rows.sort(function(a,b){
+  return rows.sort(function(a,b){
     var x,y;
     if(k==='score'&&typeof leadScore==='function'){x=leadScore(a).v;y=leadScore(b).v}else if(k==='ult'&&typeof ultGest==='function'){x=ultGest(a);y=ultGest(b)}else if(k==='fecha'){x=a._t;y=b._t}else if(k==='tel'){x=phone(a);y=phone(b)}else if(k==='propietario'){x=owner(a);y=owner(b)}else{x=(a[k]||'').toString().toLowerCase();y=(b[k]||'').toString().toLowerCase()}
     return x<y?-d:x>y?d:0;
   });
+}
+function renderList(){
+  var rows=listaLeads();
   var pages=Math.max(1,Math.ceil(rows.length/S.perPage));if(S.page>=pages)S.page=pages-1;
   var slice=rows.slice(S.page*S.perPage,(S.page+1)*S.perPage),t=today();
   $('tbl').innerHTML='<thead><tr><th><input type="checkbox" id="selAll"></th>'+COLS.map(function(c){return '<th data-sort="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.d>0?' ▲':' ▼'):'')+'</th>'}).join('')+'</tr></thead><tbody>'+
-   slice.map(function(l){return '<tr class="row c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+'" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l,true):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b>'+(typeof stChip==='function'?stChip(l):'')+'</td><td>'+esc(fCorta(l.fecha))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+(typeof ultGestCell==='function'?ultGestCell(l):'')+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(fSeg(l.proximo))+'</td></tr>'}).join('')+'</tbody>';
+   slice.map(function(l){return '<tr class="row c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+'" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l,true):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b>'+(typeof stChip==='function'?stChip(l):'')+'</td><td>'+esc(fCorta(l.fecha))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+(typeof ultGestCell==='function'?ultGestCell(l):'')+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(fSeg(l.proximo))+'</td>'+Llamar.celda(l)+'</tr>'}).join('')+'</tbody>';
   $('pager').innerHTML='<span>'+rows.length+' leads</span><button class="btn s" id="pp"'+(S.page===0?' disabled':'')+'>←</button><span>Pág. '+(S.page+1)+' / '+pages+'</span><button class="btn s" id="pn"'+(S.page>=pages-1?' disabled':'')+'>→</button>';
   updBulk();
 }
@@ -782,7 +786,7 @@ function openLead(id){
   '</div>'+
   '<div class="tk" id="tkBox">'+tkHtml(l)+'</div>'+
   '<div class="acts">'+
-    (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a><a class="btn" href="tel:+'+ph+'">'+svgi('phone')+'Llamar</a>':'')+
+    (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a>':'')+
     '<button class="btn" data-copy="tplTxt">'+svgi('wa')+'Copiar mensaje</button>'+
     (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">'+svgi('mail')+'Correo</a>':'')+
     (typeof GRP_ETAPAS!=='undefined'&&GRP_ETAPAS.indexOf(l.etapa)!==-1?'<button class="btn" data-copy="grpTxt" title="Copiar el mensaje para el grupo">'+svg('copy')+'Mensaje al grupo</button>':'')+
@@ -820,7 +824,8 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(typeof histHtml==='function'?histHtml(l):(esc(l.historial)||'<span class="user">Sin notas todavía.</span>'))+'</div>')+
   etiqHtml(l)+
-  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp · '+esc(plNom(waKey(l)))+(colaDe(l.id)&&colaDe(l.id).plantilla===waKey(l)?' (el que toca hoy)':'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>');
+  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp · '+esc(plNom(waKey(l)))+(colaDe(l.id)&&colaDe(l.id).plantilla===waKey(l)?' (el que toca hoy)':'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>')+
+  Llamar.barra(l);
   pillify($('dBody'));paintTask();
   $('drawer').classList.add('open');
 }
@@ -955,7 +960,7 @@ function renderReact(){
     '<button class="btn p" id="reactSel">Reactivar seleccionados</button><button class="btn" id="reactAll">Seleccionar los de la lista</button><button class="btn" id="reactNone">Quitar selección</button></div>';
   if(!rows.length){$('reactBody').innerHTML=h+'<div class="cq-empty">No hay leads en reactivación con ese filtro.</div>';return}
   h+='<div class="tw"><table><thead><tr><th></th><th class="rso" data-ro="score">Puntos'+(f.o==='score'?' ▼':'')+'</th><th>Nombre</th><th>Motivo</th><th class="rso" data-ro="'+(f.o==='gnew'?'gold':'gnew')+'">Última gestión'+(f.o==='gnew'?' ▼':f.o==='gold'?' ▲':'')+'</th><th>Teléfono</th><th>Creado</th><th>Cargado</th><th>Pasó aquí</th><th>Intentos</th><th>Propietario</th><th></th></tr></thead><tbody>'+
-    rows.slice(0,300).map(function(l){var m=motivoDe(l);return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b></td><td><span class="chip '+MOT_CLS[m]+'">'+m+'</span></td><td>'+(typeof ultGestCell==='function'?ultGestCell(l)+'<br>':'')+(l.ultResultado?'<small>'+esc(l.ultResultado)+'</small>':'')+'</td><td>'+esc(phone(l))+'</td><td>'+esc(fCorta(l.fecha,0,1))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+esc(fCorta(l.reactivacionFecha))+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
+    rows.slice(0,300).map(function(l){var m=motivoDe(l);return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b>'+Llamar.boton(l)+'</td><td><span class="chip '+MOT_CLS[m]+'">'+m+'</span></td><td>'+(typeof ultGestCell==='function'?ultGestCell(l)+'<br>':'')+(l.ultResultado?'<small>'+esc(l.ultResultado)+'</small>':'')+'</td><td>'+esc(phone(l))+'</td><td>'+esc(fCorta(l.fecha,0,1))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+esc(fCorta(l.reactivacionFecha))+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
     (rows.length>300?'<div class="user">Se muestran 300 de '+rows.length+'.</div>':'');
   $('reactBody').innerHTML=h;
 }
@@ -1232,7 +1237,7 @@ function renderAgenda(){
       (its.length?its.map(function(l){var e=agEstado(l);return '<div class="ag-c '+e[0]+'" data-id="'+esc(l.id)+'"><div class="ag-ct"><b>'+horaCita(l.citaFecha)+'</b><span class="ag-e">'+e[1]+'</span></div>'+
         '<div class="ag-n">'+esc(l.nombre||'(sin nombre)')+'</div><small>'+esc(owner(l))+(l.vehiculo?' · '+esc(l.vehiculo):'')+'</small>'+
         '<div class="ag-a"><button type="button" data-asis="SI ✅" class="'+(e[0]==='as'?'on ':'')+'y" title="Asistió">'+svg('check')+'</button><button type="button" data-asis="NO 🚫" class="'+(e[0]==='na'?'on ':'')+'n" title="No asistió">'+svg('ban')+'</button><button type="button" data-asis="Reagendar" class="'+(e[0]==='re'?'on ':'')+'r" title="Reagendar">'+svg('refresh')+'</button>'+
-        (phone(l)?'<a href="tel:+'+digits(phone(l))+'" title="Llamar">'+svg('phone')+'</a>':'')+'</div></div>'}).join(''):'<div class="ag-v">Sin citas</div>')+'</div>';
+        (phone(l)&&!Llamar.esCel?'<a href="tel:+'+digits(phone(l))+'" title="Llamar">'+svg('phone')+'</a>':'')+'</div>'+Llamar.boton(l)+'</div>'}).join(''):'<div class="ag-v">Sin citas</div>')+'</div>';
   }
   el.innerHTML=h+'</div>';
   $('agOwner').onchange=function(){ag.owner=this.value;lsSet('ag_owner',ag.owner);renderAgenda()};
@@ -1443,12 +1448,12 @@ $('colaFilters').addEventListener('click',function(e){if(e.target.closest('[data
 function qaCell(i){
   var l=byId(i.id)||i,ph=digits(phone(l)||i.telefono);
   var listo=i.grupo==='pendiente'||i.grupo==='sinexito'?'<button type="button" class="qb ok" data-qlisto="1" title="Completar por hoy (sin registrar contacto)">'+svg('check')+'</button>':'';
-  if(!ph)return '<span class="dim">Sin teléfono</span>'+(listo?'<span class="cqa">'+listo+'</span>':'');
+  if(!ph)return '<span class="dim">Sin teléfono</span>'+(listo?'<span class="cqa">'+listo+'</span>':'')+Llamar.boton(l);
   var msg=encodeURIComponent(waTexto(waActual(l),l));
   return '<span class="tn">'+esc(i.telefono||phone(l))+'</span><span class="cqa">'+
     '<a class="qb wa" data-qa="WhatsApp" href="https://wa.me/'+ph+'?text='+msg+'" target="_blank" rel="noopener" title="Abrir WhatsApp con el mensaje">'+svg('wa')+'</a>'+
-    '<a class="qb" data-qa="Llamada" href="tel:+'+ph+'" title="Llamar">'+svg('phone')+'</a>'+
-    '<button type="button" class="qb" data-qcopy="1" title="Copiar mensaje">'+svg('copy')+'</button>'+listo+'</span>';
+    (Llamar.esCel?'':'<a class="qb" data-qa="Llamada" href="tel:+'+ph+'" title="Llamar">'+svg('phone')+'</a>')+
+    '<button type="button" class="qb" data-qcopy="1" title="Copiar mensaje">'+svg('copy')+'</button>'+listo+'</span>'+Llamar.boton(l);
 }
 /* «Completar» queda guardado en el lead: sale de la cola de hoy en todos los dispositivos. No cuenta como intento en los reportes. */
 function completar(id){
@@ -2052,6 +2057,7 @@ $('pasteOk').onclick=function(){
 };
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(pedirMotivo.cancela){pedirMotivo.cancela();return}if(!$('beModal').classList.contains('hide')||!$('pasteModal').classList.contains('hide')){$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');return}$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');$('dClose').click()}});
 </script>
+<script src="llamar.js"></script>
 <script src="crm360.js"></script>
 <script src="puente.js"></script>
 <script src="vista.js"></script>

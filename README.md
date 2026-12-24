@@ -11,7 +11,8 @@ No hay servidor propio ni cuenta de servicio: solo una función de Vercel que le
 - `apps-script/Code.gs` script que vive en la hoja de Invicta y recibe lo que manda el CRM
 - `api/inventario.mjs` función de Vercel (se publica sola): lee https://www.beboymike.com/inventario y devuelve las unidades. Una lectura al día: se guarda hasta las 4:00 am de Puerto Rico
 - `public/inventario.js` copia del inventario en el navegador (hasta las 4:00 am), Guía → Inventario y lista de «Vehículo de interés»
-- `test/` pruebas (`node test/run.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)
+- `public/llamar.js` llamada con un toque, solo en el celular (enlace `tel:` que abre la app de Phone.com; sin API ni tokens): normaliza el número, pregunta el resultado al volver y pasa al siguiente lead
+- `test/` pruebas (`node test/run.mjs`, `node test/llamar.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)
 
 ## Puesta en marcha (una sola vez)
 1. Firebase → Build → **Firestore Database** → Crear base de datos (modo producción, región cercana).
