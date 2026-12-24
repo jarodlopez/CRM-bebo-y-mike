@@ -36,7 +36,9 @@ El FDL solo escribe los días con actividad. Si cambias el script, vuelve a Impl
 
 ## Funciones del flujo de gestión
 - **Intentos de contacto:** en cada lead, «Llamé / Envié WhatsApp / Envié email» con su resultado (Contestó, Buzón de voz, Pidió agendar…). Meta: 3 por lead al día (2 llamadas + 1 WhatsApp).
-- **Cola del día:** por contactar, intentados sin éxito, con éxito y con 3 intentos. Sugiere el siguiente paso.
+- **Cola del día:** por contactar, contactados hoy a los que les falta un paso, con éxito, listos por hoy y sin tarea. Sugiere el siguiente paso.
+  - No salen los leads con una cita más adelante (solo el recordatorio del día antes y la confirmación del mismo día) ni los contactados ayer (regla «No repetir a quien contacté ayer», en Secuencias). Un seguimiento o una tarea puestos para hoy sí salen.
+  - «Completar» guarda `colaHecha` en el lead: sale de la cola de hoy en todos los dispositivos y no cuenta como intento en los reportes. Registrar un contacto cierra las tareas de ese canal que ya tocaban.
 - **Se agendó / No agendó:** un clic en el lead. Completa vehículo de interés y fecha de la cita para que salgan en el cierre.
 - **Pegar formulario** (nuevo lead): pega el formulario de Meta y detecta nombre, teléfono, correo, vehículo y notas.
 - **Reporte:** cierre de gestión (agendamientos del día, seguimientos pendientes, resultados) e inicio de gestión.

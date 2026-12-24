@@ -49,7 +49,7 @@ function leadScore(l) {
     if (String(l.pfTrade || '').trim() && !no.test(String(l.pfTrade).trim())) add('Tiene trade-in', 3);
     if (n.sinContacto != null && n.sinContacto <= 2 && (n.positivos > 0 || l.ultRespuesta)) add('Contacto reciente', 5);
     if (/^no/i.test(String(l.asistencia || ''))) add('No asistió a una cita', -8);
-    if (l.proximo && l.proximo < today()) add('Seguimiento vencido', -5);
+    if (segPend(l) && segPend(l) < today()) add('Seguimiento vencido', -5);
     v = Math.max(1, Math.min(99, Math.round(v)));
     r = { v: v, nivel: v >= 60 ? 'Caliente' : v >= 30 ? 'Tibio' : 'Frío', f: f };
   }
@@ -73,8 +73,9 @@ function nbaDe(l) {
   if (cd && cd < t && !String(l.asistencia || '').trim() && (l.etapa === 'Confirmación de cita' || l.etapa === 'Por reagendar'))
     return { ic: 'cal', t: 'Marcar si asistió a la cita', d: 'La cita fue el ' + fCorta(cd) + ' y falta indicar si vino.', b: [['asis:SI ✅', 'Asistió', 'p'], ['asis:NO 🚫', 'No asistió', '']] };
   if (cd === t) return { ic: 'cal', t: 'Cita hoy' + hs, d: 'Confirma que viene y avísale al vendedor.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
-  if (cd === dMas(1) && l.etapa === 'Confirmación de cita') return { ic: 'cal', t: 'Confirmar la cita de mañana' + hs, d: 'Envíale el recordatorio por WhatsApp.', b: [['wa', 'Enviar recordatorio', 'p'], ['call', 'Llamar', '']] };
-  if (l.proximo && l.proximo <= t) return { ic: 'alert', t: 'Seguimiento ' + (l.proximo < t ? 'vencido' : 'para hoy'), d: (l.proximo < t ? 'Estaba programado para el ' + fCorta(l.proximo) : 'Está programado para hoy') + (l.proxAccion ? ': ' + l.proxAccion : '') + '.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
+  if (citaViva(l) > dMas(1)) return { ic: 'cal', t: 'Tiene cita el ' + fCorta(cd) + hs, d: 'No hay que contactarlo por ahora: el recordatorio sale en la cola el día antes.' + (l.etapa === 'Confirmación de cita' || l.etapa === 'En proceso de documentos' ? '' : l.etapa === 'Por reagendar' ? ' Si esa cita se canceló, quítale la fecha.' : ' Pásalo a «Confirmación de cita» para que cuente como agendado.'), b: [['cita', 'Cambiar la cita', '']] };
+  if (cd === dMas(1)) return { ic: 'cal', t: 'Confirmar la cita de mañana' + hs, d: 'Envíale el recordatorio por WhatsApp.', b: [['wa', 'Enviar recordatorio', 'p'], ['call', 'Llamar', '']] };
+  if (segPend(l) && l.proximo <= t) return { ic: 'alert', t: 'Seguimiento ' + (l.proximo < t ? 'vencido' : 'para hoy'), d: (l.proximo < t ? 'Estaba programado para el ' + fCorta(l.proximo) : 'Está programado para hoy') + (l.proxAccion ? ': ' + l.proxAccion : '') + '.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
   if (l.etapa === 'Nuevo' && !l.ultimoContacto) return { ic: 'bolt', t: n.dias === 0 ? 'Llamar ahora' : 'Hacer el primer contacto', d: n.dias === 0 ? 'Entró hoy: los primeros minutos son los que más cierran.' : 'Nadie lo ha contactado todavía (' + n.dias + (n.dias === 1 ? ' día' : ' días') + ').', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
   if (l.etapa === 'Por agendar' || l.etapa === 'Por reagendar') return { ic: 'cal', t: 'Fijar la fecha de la cita', d: 'Ya mostró interés: cierra día y hora.', b: [['cita', 'Poner fecha de cita', 'p'], ['wa', 'WhatsApp', '']] };
   if (n.sinResp >= 5 && n.dias != null && n.dias > 7 && l.etapa !== 'Reactivación') return { ic: 'refresh', t: 'Pasar a Reactivación', d: n.sinResp + ' intentos sin respuesta: sácalo de la cola diaria y retómalo más adelante.', b: [['react', 'Pasar a Reactivación', 'p'], ['wa', 'Último WhatsApp', '']] };
@@ -194,8 +195,8 @@ function prioCola(items) {
    =================================================================== */
 function alertasExtra() {
   var t = today(), A = [], act = S.leads.filter(function (l) { return ABIERTAS.indexOf(l.etapa) !== -1; });
-  var tareaPend = function (l) { return (l.tareas || []).some(function (x) { return !x.hecha && x.fecha >= t; }); };
-  var hot = act.filter(function (l) { var u = diasK(l.ultimoContacto); return leadScore(l).v >= 60 && (u == null || u >= 2); });
+  var tareaPend = function (l) { return (l.tareas || []).some(function (x) { return tareaViva(l, x, t) && x.fecha >= t; }); };
+  var hot = act.filter(function (l) { var u = diasK(l.ultimoContacto); return leadScore(l).v >= 60 && (u == null || u >= 2) && !(citaViva(l) >= t); });
   if (hot.length) A.push({ k: 'hot', c: 'r', i: 'bolt', t: hot.length + (hot.length === 1 ? ' lead caliente lleva' : ' leads calientes llevan') + ' más de un día sin contacto', s: 'Son los que más probabilidad tienen de comprar. Llámalos primero.', L: hot.sort(function (a, b) { return leadScore(b).v - leadScore(a).v; }) });
   var resp = act.filter(function (l) {
     if (['Contactado', 'Por agendar', 'Por reagendar'].indexOf(l.etapa) === -1 || !l.ultRespuesta) return false;
@@ -345,7 +346,7 @@ document.addEventListener('click', function (e) {
 /* etiqueta con el motivo por el que el lead está hoy en la cola */
 var MOTIVO_CLS = { citahoy: 'r', asistencia: 'r', recordatorio: 'r', vencido: 'r', hoy: 'a', tarea: 'a', sinfecha: 'a', cerrar: 'g', agendar: 'g', docs: 'a', rescate: 'a', primero: 'b', cadencia: '', reactivacion: '' };
 function motivoChip(i) {
-  if (!i || !i.motivoTxt || i.grupo === 'exito' || i.grupo === 'completo' || i.grupo === 'aldia') return '';
+  if (!i || !i.motivoTxt || i.grupo === 'exito' || i.grupo === 'sinexito' || i.grupo === 'completo' || i.grupo === 'aldia') return '';
   return ' <span class="mo ' + (MOTIVO_CLS[i.motivo] || '') + '" title="Por qué está en la cola hoy">' + esc(i.motivoTxt) + '</span>';
 }
 
@@ -353,15 +354,17 @@ function motivoChip(i) {
    Leads sin tocar: aviso en Leads y Pipeline, y envío a la cola por prioridad
    =================================================================== */
 var ST_ACT = ['Nuevo', 'Intentando contacto', 'Contactado', 'Por agendar', 'Por reagendar', 'En proceso de documentos'];
+/** Último día en que se trabajó: contacto, nota, cambio de etapa o «Completar» en la cola (la misma cuenta que usa la cola). */
+function ultTrab(l) { return [l.ultimoContacto, l.ultIntento, l.colaHecha].map(function (v) { v = String(v || '').substring(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }).sort().pop(); }
 function diasSinTocar(l) {
-  var u = diasK(l.ultimoContacto); if (u != null) return u;
+  var u = diasK(ultTrab(l)); if (u != null) return u;
   var c = diasK(l.cargado); if (c != null) return c;
   return l._t ? Math.max(0, Math.floor((Date.now() - l._t) / 864e5)) : null;
 }
-/** Activo, sin gestión en más de 3 días y sin un seguimiento programado a futuro (la misma regla que usa la cola). */
+/** Activo, sin gestión en más de 3 días, sin cita por delante y sin un seguimiento programado a futuro (la misma regla que usa la cola). */
 function sinTocar(l) {
   if (ST_ACT.indexOf(l.etapa) === -1) return false;
-  if (l.proximo && l.proximo > today()) return false;
+  if ((l.proximo && l.proximo > today()) || citaViva(l) >= today()) return false;
   var d = diasSinTocar(l); return d != null && d > 3;
 }
 function prioLead(l) {

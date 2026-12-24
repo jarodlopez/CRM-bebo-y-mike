@@ -69,7 +69,7 @@
     },
     cola: function () {
       return window.api.getCola().then(function (c) {
-        var items = (c.items || []).filter(function (i) { return i.grupo === 'pendiente' || i.grupo === 'sinexito'; }).slice(0, 60).map(function (i) {
+        var items = (c.items || []).filter(function (i) { return i.grupo === 'pendiente'; }).slice(0, 60).map(function (i) {
           return { id: i.id, nombre: i.nombre || '', etapa: i.etapa || '', telefono: i.telefono || '', paso: i.paso || '', sugerencia: i.sugerencia || '', frio: !!i.frio, cita: !!i.cita, vencido: !!i.vencido, grupo: i.grupo };
         });
         return { items: items, cuenta: c.cuenta || {} };

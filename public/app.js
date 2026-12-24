@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendP
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, writeBatch, increment, onSnapshot }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { createApi } from "./core.js";
+import { createApi, segPendiente, tareaViva, citaViva } from "./core.js";
 import { createSheetSync } from "./sheet.js";
 
 const firebaseConfig = {
@@ -102,6 +102,8 @@ const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: 
 
 // La interfaz llama a window.api.<función>(...) y recibe una promesa
 window.api = {};
+// las mismas reglas de la cola: qué seguimiento, tarea y cita siguen en pie
+window.segPend = segPendiente; window.tareaViva = tareaViva; window.citaViva = citaViva;
 Object.keys(core).forEach((k) => {
   window.api[k] = async (...args) => {
     try {

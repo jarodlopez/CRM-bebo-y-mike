@@ -196,7 +196,7 @@ td.nt{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .qh em{font-style:normal;font-size:12px;font-weight:600;color:var(--mut);background:#e9eef4;border-radius:999px;padding:1px 9px}
 .cq-empty{color:var(--dim);padding:14px 16px;border:1px dashed var(--line);border-radius:var(--r2)}
 .cq-tbl{border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;background:var(--card);overflow-x:auto}
-.cq-h,.qr{display:grid;grid-template-columns:minmax(200px,2.2fr) 84px 140px 96px 132px 140px minmax(150px,1.5fr) 18px;gap:12px;align-items:center;padding:0 16px;min-width:1040px}
+.cq-h,.qr{display:grid;grid-template-columns:minmax(200px,2.2fr) 84px 140px 96px 150px 140px minmax(150px,1.5fr) 18px;gap:12px;align-items:center;padding:0 16px;min-width:1058px}
 .cq-h{height:38px;background:#f1f4f8;border-bottom:1px solid var(--line2);font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 .qr{min-height:58px;padding-top:8px;padding-bottom:8px;border:0;border-bottom:1px solid var(--line2);border-radius:0;margin:0;background:none;cursor:pointer;position:relative;transition:background .12s}
 .qr:last-child{border-bottom:0}
@@ -590,6 +590,9 @@ a{color:#0091ae}
 .cq-t:has(.cqa){flex-direction:column;align-items:flex-start;gap:4px}
 .cq-t .tn{display:block;font-size:12.5px;color:var(--ink)}
 .cqa{display:inline-flex;gap:6px}
+.qb.ok:hover{border-color:#128c4a;color:#128c4a}
+.cc-pkh small{display:block;width:100%;order:9;color:var(--mut);font-size:12px;margin-top:4px}
+.cq-fin{margin-top:8px}.cq-fin summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--mut);padding:6px 0}
 .qb{width:32px;height:30px;display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;padding:0}
 .qb:hover{border-color:var(--brand);color:var(--brand)}.qb.wa{color:#128c4a;border-color:#bfe5cf;background:#f1fbf5}.qb.wa:hover{background:#e3f6ea;color:#0c6e39}
 .qb svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

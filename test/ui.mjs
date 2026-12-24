@@ -496,6 +496,33 @@ try {
   await pg.click('nav [data-v=react]'); await pg.waitForSelector('#rfPasan'); await pg.click('#rfPasan'); await pg.waitForFunction(() => S.view === 'list' && S.fl.smart === 'pasan');
   { const tx = await pg.innerText('#tbl'); ok(/Por Pasar/.test(tx) && !/Con Seguimiento/.test(tx), 'Reactivación: «por pasar» abre la lista y respeta lo que tiene seguimiento'); }
   await pg.evaluate(async (ids) => { await api.deleteLeads(ids); S.leads = S.leads.filter((l) => ids.indexOf(l.id) < 0 && !/^pp\d$/.test(l.id)); aplicarVista({}); }, pf);
+  // la cola no pide de más: con cita por delante no sale, y lo completado o contactado desaparece de «Por contactar hoy»
+  { const cl = await pg.evaluate(async () => {
+      const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return ymd(x); }, mk = (nombre, tel) => api.createLead({ nombre, whatsapp: tel });
+      const a = await mk('Cola Con Cita', '+17875550301'), b = await mk('Cola Completar', '+17875550302'), c = await mk('Cola Llamado', '+17875550303'), e = await mk('Cola En Fila', '+17875550304');
+      S.leads.push(await api.updateLead(a.id, { etapa: 'Por agendar', citaFecha: d(5) + 'T10:00' }), b, c, e);
+      S.cq = null; S.colaTipo = ''; S.colaSin = false; return [a.id, b.id, c.id, e.id]; });
+    const sec = (id) => pg.evaluate((id) => { const q = document.querySelector('#colaBody .qr[data-id="' + id + '"]'); return q ? q.closest('.cq-sec').querySelector('.qh').textContent : ''; }, id);
+    const pinta = async () => { await pg.evaluate(() => renderCola()); await pg.waitForSelector('#colaBody .qr'); };
+    await pg.click('nav [data-v=cola]'); await pinta();
+    ok(/^(Sin tarea|Listos por) hoy/.test(await sec(cl[0])) && /^Por contactar hoy/.test(await sec(cl[1])), 'Cola: el que tiene una cita más adelante no sale por contactar');
+    ok(/Tiene cita el/.test(await pg.innerText('.qr[data-id="' + cl[0] + '"]')), 'Cola: dice que ya tiene cita');
+    const n0 = await pg.evaluate(() => cqPendientes().length);
+    await pg.click('.qr[data-id="' + cl[1] + '"] [data-qlisto]'); await pg.waitForFunction((n) => cqPendientes().length === n, n0 - 1);
+    await pg.waitForFunction((id) => { const q = document.querySelector('#colaBody .qr[data-id="' + id + '"]'); return q && /^Listos por hoy/.test(q.closest('.cq-sec').querySelector('.qh').textContent); }, cl[1]);
+    ok(await pg.evaluate((id) => byId(id).intentos === 0 && byId(id).colaHecha === today(), cl[1]), 'Cola: completar desde la lista lo saca de hoy sin contar un intento');
+    await pg.evaluate((id) => openLead(id), cl[2]); await pg.waitForSelector('#att'); await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]'); await pg.waitForFunction(() => /1 intento/.test(document.querySelector('#att .att-n').textContent));
+    ok(!/Hoy toca:/.test(await pg.innerText('#att')), 'Ficha: después de llamar ya no dice «Hoy toca»'); await pg.click('#dClose'); await pinta();
+    ok(/falta un paso/.test(await sec(cl[2])) && await pg.evaluate((id) => cqPendientes().indexOf(id) < 0, cl[2]), 'Cola: el que ya se llamó hoy pasa a su propia sección y no vuelve a la fila');
+    await shot('pc-cola-secciones');
+    // cola en curso: «Completar y siguiente» queda guardado en el lead
+    await pg.evaluate((id) => { S.cq = { ids: [id], i: 0, done: {} }; cqOpen(); }, cl[3]); await pg.waitForSelector('#dTask:not(.hide)');
+    ok(/Completar y siguiente/.test(await pg.innerText('#cqNext')), 'Cola: botón completar y siguiente'); await pg.click('#cqNext'); await pg.waitForFunction(() => !S.cq); await pinta();
+    ok(/^Listos por hoy/.test(await sec(cl[3])), 'Cola: «Completar y siguiente» lo deja completado aunque la cola termine');
+    // crear cola con filtros: por defecto deja fuera los ocupados
+    ok(await pg.evaluate((ids) => { const f = Object.assign({}, S.cc); S.cc.mes = S.cc.tipo = S.cc.etapa = S.cc.owner = ''; S.cc.ges = 'libre'; const a = ccLeads().map((l) => l.id); S.cc.ges = ''; const b = ccLeads().map((l) => l.id); Object.assign(S.cc, f); return ids.every((x) => a.indexOf(x) < 0 && b.indexOf(x) >= 0); }, cl), 'Crear cola: «Por contactar» deja fuera citas futuras y trabajados hoy; «Todos» los incluye');
+    ok(await pg.evaluate((id) => { const l = Object.assign({}, byId(id), { cargado: '2026-01-01', ultimoContacto: '2026-01-02', ultIntento: '', colaHecha: '' }), n = nbaDe(l); return !sinTocar(l) && sinTocar(Object.assign({}, l, { citaFecha: '' })) && /^Tiene cita el/.test(n.t); }, cl[0]), 'Con cita por delante no sale como «sin tocar» y la ficha lo explica');
+    await pg.evaluate(async (ids) => { await api.deleteLeads(ids); S.leads = S.leads.filter((l) => ids.indexOf(l.id) < 0); S.cq = null; }, cl); }
   // formulario de Meta: «¿cuándo compra?» pasa al perfil solo si se entiende
   ok(await pg.evaluate(() => [cuandoDe('Este mes'), cuandoDe('En 1 a 3 meses'), cuandoDe('Más de 3 meses'), cuandoDe('Solo estoy mirando'), cuandoDe('El próximo año'), cuandoDe('Lo más temprano posible'), cuandoDe('depende')].join('|')) === 'Este mes|1 a 3 meses|Más adelante|Solo mirando|Más adelante|Este mes|', 'Lead nuevo: entiende cuándo piensa comprar');
   // inventario del website: Guía → Inventario y vehículo de interés

@@ -40,7 +40,8 @@ export const CONFIG = {
     { dia: 5, canal: 'Llamada', t: 'Llamar' },
     { dia: 7, canal: 'WhatsApp', t: 'WhatsApp de cierre o programar contacto futuro', p: 'wa_cierre', oEmail: true }
   ],
-  REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true, pidioAgendar: true }, // automatizaciones (se pueden apagar en Secuencias)
+  REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true, pidioAgendar: true, descanso: true }, // automatizaciones (se pueden apagar en Secuencias)
+  DESCANSO: 2, // días entre un contacto y el siguiente: a quien se contactó ayer no se le vuelve a pedir hoy (regla «descanso»)
   DIAS_FRIO: 3, // lead activo sin contacto en más de estos días = se marca como frío y sube en la cola
   RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
   RES_AGENDAR: 'Pidió agendar', // éxito extra, válido en cualquier canal
@@ -81,6 +82,36 @@ export function etapaTrasIntento(etapa, texto) {
   if (EFECTIVO.test(t)) return etapa === 'Contactado' ? '' : 'Contactado';
   return etapa === 'Nuevo' ? 'Intentando contacto' : '';
 }
+const diaDe = (v) => (/^\d{4}-\d{2}-\d{2}/.test(str(v)) ? str(v).substring(0, 10) : '');
+const NOTA_AGENDAR = 'Pidió agendar: fijar día y hora de la cita';
+/** Próximo seguimiento que sigue pendiente ('' si ya se cumplió: hubo un contacto ese día o después). No cambia nada en la base. */
+export function segPendiente(l) {
+  const px = diaDe(l.proximo); if (!px) return '';
+  return diaDe(l.ultIntento) >= px || diaDe(l.colaHecha) >= px || diaDe(l.ultimoContacto) > px ? '' : px;
+}
+/** Fecha de la cita que sigue en pie ('' si no hay o si se cayó: está en «Por reagendar» con la asistencia en No o Reagendar). */
+export function citaViva(l) {
+  return l.etapa === 'Por reagendar' && /^(no|reagendar)/.test(normName(l.asistencia)) ? '' : diaDe(l.citaFecha);
+}
+/** ¿La tarea sigue haciendo falta? No, si está hecha, si ya se contactó por ese canal en su día o después, o si era para conseguir una cita y la cita ya está puesta. */
+export function tareaViva(l, t, hoy) {
+  if (!t || t.hecha) return false;
+  hoy = hoy || dayKey(new Date());
+  if (t.por === 'sistema' && citaViva(l) >= t.fecha) return false;
+  const ui = diaDe(l.ultIntento), mismo = str(l.ultResultado).indexOf(t.tipo + ':') === 0;
+  return !(t.fecha < hoy && mismo && (t.nota === NOTA_AGENDAR ? ui > t.fecha : ui >= t.fecha));
+}
+/** Al registrar un contacto se cierran las tareas que ya tocaban: las de ese canal, o todas si el cliente respondió. Una tarea de hoy con hora que no ha llegado se queda. */
+function cerrarTareas(tareas, tipo, texto, ahora) {
+  const hoy = dayKey(ahora), h = pad(ahora.getHours()) + ':' + pad(ahora.getMinutes()), resp = EFECTIVO.test(str(texto));
+  let n = 0;
+  const r = (tareas || []).map((t) => {
+    if (t.hecha || t.fecha > hoy || (t.fecha === hoy && t.hora && t.hora > h) || !(tipo === '*' || t.tipo === tipo || resp)) return t;
+    if (t.nota === NOTA_AGENDAR && texto === CONFIG.RES_AGENDAR) return t; // sigue faltando la fecha
+    n++; return Object.assign({}, t, { hecha: true });
+  });
+  return n ? r : null;
+}
 const PROPUESTAS = ['Por agendar', 'Por reagendar', 'Confirmación de cita']; // pasar a estos estatus = "llamada propuesta" del FDL
 const TOUCH_FDL = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 }; // acciones que cuentan como "gestión" del día
 const EFECTIVO = /^(Responde llamada|Pidió que lo llamen|Respondió|Contestó|Pidió agendar)/i; // resultados que cuentan como "contactado"
@@ -89,8 +120,8 @@ const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado',
-  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia', 'etapaDesde',
-  'pfCuando', 'pfPago', 'pfCredito', 'pfPronto', 'pfMensual', 'pfTrade']; // cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
+  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia', 'etapaDesde', 'colaHecha',
+  'pfCuando', 'pfPago', 'pfCredito', 'pfPronto', 'pfMensual', 'pfTrade']; // colaHecha = último día en que se completó en la cola sin registrar contacto · cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
 const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
 const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
@@ -475,7 +506,8 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const nueva = { id: nuevoToken().substring(0, 10), tipo: 'Llamada', fecha: addDays(dayKey(new Date()), 1), hora: '', nota: 'No asistió a la cita: llamar para reagendar', hecha: false, por: 'sistema' };
         tareas = (before.tareas || []).concat([nueva]); while (tareas.length > 40) { const i = tareas.findIndex((x) => x.hecha); tareas.splice(i === -1 ? 0 : i, 1); }
       }
-      if (p.etapa && p.etapa !== CONFIG.STAGES[0] && !('ultimoContacto' in (patch || {}))) p.ultimoContacto = dayKey(new Date());
+      // guardar la ficha manda siempre la etapa: solo cuenta como gestión si de verdad cambió
+      if (p.etapa && p.etapa !== str(before.etapa) && p.etapa !== CONFIG.STAGES[0] && !('ultimoContacto' in (patch || {}))) p.ultimoContacto = dayKey(new Date());
       if (p.etapa && p.etapa !== str(before.etapa)) p.etapaDesde = dayKey(new Date()); // para medir cuánto lleva en la etapa
       const after = Object.assign({}, before, p, tareas ? { tareas } : {});
       const ops = [];
@@ -595,10 +627,12 @@ export function createApi({ fs, db, getEmail, onLive }) {
       const cnt = { ultIntento: hoyKey, intentosDia: hoy, ultResultado: tipo + ': ' + texto };
       const upd = Object.assign({}, p, { historial: prepend(before.historial, line), ultimoContacto: hoyKey, ultIntento: hoyKey, ultResultado: cnt.ultResultado });
       if (EFECTIVO.test(texto)) upd.ultRespuesta = hoyKey; // el lead respondió: reinicia el plazo de 7 días
+      const cerradas = cerrarTareas(before.tareas, tipo, str(resultado).trim() === CONFIG.RES_AGENDAR ? CONFIG.RES_AGENDAR : texto, new Date());
+      if (cerradas) upd.tareas = cerradas;
       // regla: «Pidió agendar» sin cita → tarea de hoy para fijar día y hora (si no hay ya una igual pendiente)
-      const NOTA_AG = 'Pidió agendar: fijar día y hora de la cita';
+      const NOTA_AG = NOTA_AGENDAR;
       if (seqCfg.reglas.pidioAgendar && str(resultado).trim() === CONFIG.RES_AGENDAR && !str(before.citaFecha).trim() && !(before.tareas || []).some((x) => !x.hecha && x.nota === NOTA_AG)) {
-        let tareas = (before.tareas || []).concat([{ id: nuevoToken().substring(0, 10), tipo: 'Llamada', fecha: hoyKey, hora: '', nota: NOTA_AG, hecha: false, por: 'sistema' }]);
+        let tareas = (upd.tareas || before.tareas || []).concat([{ id: nuevoToken().substring(0, 10), tipo: 'Llamada', fecha: hoyKey, hora: '', nota: NOTA_AG, hecha: false, por: 'sistema' }]);
         while (tareas.length > 40) { const i = tareas.findIndex((x) => x.hecha); tareas.splice(i === -1 ? 0 : i, 1); }
         upd.tareas = tareas;
       }
@@ -622,6 +656,19 @@ export function createApi({ fs, db, getEmail, onLive }) {
       return api.logActivity(id, tipo, r, '', {});
     },
 
+    /**
+     * «Completar» en la cola sin registrar un contacto: el lead sale de la cola de hoy en todos los dispositivos y se cierran sus tareas que ya tocaban.
+     * NO cuenta como intento ni como gestión en los reportes, y vuelve cuando le toque según su cadencia.
+     */
+    async completarCola(id) {
+      await ensureLeads();
+      const before = getLead(id), ahora = new Date(), upd = { colaHecha: dayKey(ahora) };
+      const cerradas = cerrarTareas(before.tareas, '*', '', ahora); if (cerradas) upd.tareas = cerradas;
+      await commit([['update', doc(db, 'leads', before.id), upd]]);
+      const after = Object.assign({}, before, upd); cache.set(after.id, after);
+      return after;
+    },
+
     /** Misma gestión en varios leads (ej. 13 buzones de voz). */
     async bulkLog(ids, tipo, resultado) {
       if (TIPOS.indexOf(tipo) === -1) throw new Error('Tipo de gestión no válido');
@@ -638,6 +685,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
           const ck = CONTADOR[tipo], hoy = (before.ultIntento === today ? before.intentosDia : 0) + 1;
           const upd = { historial: prepend(before.historial, line), ultimoContacto: today, ultIntento: today, ultResultado: tipo + ': ' + texto };
           if (EFECTIVO.test(texto)) upd.ultRespuesta = today;
+          const cerradas = cerrarTareas(before.tareas, tipo, texto, new Date()); if (cerradas) upd.tareas = cerradas;
           const nu = etapaTrasIntento(before.etapa, texto); if (nu) { upd.etapa = nu; upd.etapaDesde = today; }
           ops.push(['update', doc(db, 'leads', before.id), Object.assign({}, upd, { intentosDia: hoy, intentos: increment(1), [ck]: increment(1) })]);
           ops.push(logOp(before.id, before.nombre, tipo, texto));
@@ -867,7 +915,9 @@ export function createApi({ fs, db, getEmail, onLive }) {
     /**
      * Cola del día según la cadencia (CONFIG.CADENCIA): cada lead tiene su «día N» (desde que entró al CRM o respondió) y una siguiente acción.
      * Lo que no se hizo en su día queda atrasado y sube al inicio de la cola; el orden por fecha de creación se conserva dentro de cada grupo.
-     * Grupos: pendiente (toca y no se ha intentado hoy), sinexito (toca otra acción y ya se intentó hoy), exito, completo (lo de hoy está hecho) y aldia (hoy no toca nada).
+     * Quién NO entra aunque la cadencia lo pida: el que tiene una cita por delante (solo sale para el recordatorio del día antes y para confirmar el mismo día)
+     * y el que se contactó ayer (regla «descanso»). Lo atrasado se retoma paso a paso, contando desde el último contacto, no todo de golpe.
+     * Grupos: pendiente (toca y no se ha trabajado hoy), sinexito (ya se trabajó hoy y falta otro paso del mismo día), exito, completo (lo de hoy está hecho) y aldia (hoy no toca nada).
      */
     async getCola() {
       await ensureLeads();
@@ -889,45 +939,54 @@ export function createApi({ fs, db, getEmail, onLive }) {
         let sig = null;
         cad.forEach((m) => {
           const desdeDia = addDays(base, m.dia);
-          let hecho = true;
+          let hecho = true, hoyM = false;
           m.acciones.forEach((ac) => {
             if ((ac.siNoResp && respondio) || (ac.conCorreo && !str(l.correo).trim())) return;
             const k = arr.findIndex((a, j) => !usados[j] && a.day >= desdeDia && ac.c.indexOf(a.canal) !== -1);
-            if (k >= 0) { usados[k] = 1; return; }
+            if (k >= 0) { usados[k] = 1; if (arr[k].day === hoy) hoyM = true; return; }
             if (ac.opcional) { if (desdeDia <= hoy) opc.push(ac); return; } // email: queda como sugerencia, no frena el paso
             hecho = false;
             if (!sig) sig = { m, ac, desdeDia };
           });
+          if (sig && sig.m === m) sig.hoy = hoyM; // hoy ya se hizo parte de este paso (llamada sin respuesta → falta el WhatsApp)
           pasos.push({ dia: m.dia, hecho });
         });
         // plantilla de WhatsApp que toca: la del paso actual o, si es una llamada, la del último paso de WhatsApp hasta ese día
         const diaRef = sig ? sig.m.dia : dia;
         let plantilla = sig && sig.ac.p ? sig.ac.p : '';
         if (!plantilla) cad.forEach((m) => { if (m.dia <= diaRef) m.acciones.forEach((ac) => { if (ac.p && ac.canal === 'WhatsApp') plantilla = ac.p; }); });
-        const ultK = f10(l.ultimoContacto), frio = seqCfg.reglas.sinTocar && diasEntre(ultK || base, hoy) > CONFIG.DIAS_FRIO;
+        const ultK = f10(l.ultimoContacto), marcado = f10(l.colaHecha) === hoy;
+        // último día en que se trabajó: contacto, nota, cambio de etapa o «Completar» en la cola
+        const gest = [ultK, f10(l.ultIntento), f10(l.colaHecha)].filter((x) => x && x <= hoy).sort().pop() || '';
+        const libre = gest ? addDays(gest, seqCfg.reglas.descanso ? CONFIG.DESCANSO : 1) : ''; // antes de este día no se le vuelve a pedir contacto
+        const hechoHoy = !!delHoy.length || marcado;
+        const cf = citaViva(l), citaFut = cf > hoy, citaHoy = cf === hoy && !str(l.asistencia).trim(), conCita = citaFut || citaHoy;
+        const frio = seqCfg.reglas.sinTocar && !conCita && diasEntre(gest || base, hoy) > CONFIG.DIAS_FRIO;
         const fk = fechaToKey(l.fecha), nuevoMes = !fk || fk.substring(0, 7) === hoy.substring(0, 7); // registrado este mes = nuevo; antes = reactivación del mes
-        const tarea = (l.tareas || []).filter((x) => !x.hecha && x.fecha <= hoy).sort((a, b) => (a.fecha + a.hora < b.fecha + b.hora ? -1 : 1))[0];
-        const vencido = (!!l.proximo && l.proximo < hoy) || (!!tarea && tarea.fecha < hoy), paraHoy = !!l.proximo && l.proximo === hoy, futuro = !!l.proximo && l.proximo > hoy;
-        let toca = !!sig && sig.desdeDia <= hoy && !futuro;
-        const atraso = toca ? diasEntre(sig.desdeDia, hoy) : 0;
+        const tarea = (l.tareas || []).filter((x) => x.fecha <= hoy && tareaViva(l, x, hoy)).sort((a, b) => (a.fecha + a.hora < b.fecha + b.hora ? -1 : 1))[0];
+        const px = conCita ? '' : segPendiente(l); // con una cita por delante, el seguimiento anterior ya cumplió su función
+        const segVenc = !!px && px < hoy, vencido = segVenc || (!!tarea && tarea.fecha < hoy), paraHoy = px === hoy, futuro = px > hoy;
+        const tocaDia = !sig ? '' : sig.hoy ? hoy : libre > sig.desdeDia ? libre : sig.desdeDia;
+        let toca = !!sig && tocaDia <= hoy && !futuro && !conCita && !marcado;
+        const atraso = toca ? diasEntre(tocaDia, hoy) : 0;
         let paso = toca ? 'Día ' + sig.m.dia + ': ' + sig.ac.t : '', sugerencia = toca ? sig.ac.s : '';
         if (tarea) { toca = true; paso = 'Tarea: ' + tarea.tipo + (tarea.nota ? ' · ' + tarea.nota : ''); sugerencia = tarea.tipo === 'Llamada' ? 'Llamar' : tarea.tipo === 'Email' ? 'Email' : 'WhatsApp'; }
         if (tarea && /^No asistió/.test(tarea.nota)) plantilla = 'wa_noasistio';
-        else if ((vencido || paraHoy) && !toca) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
+        else if ((segVenc || paraHoy) && !toca && !marcado) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
         // reglas de negocio además de la cadencia
-        const ultDias = diasEntre(ultK || base, hoy), sinTrabajar = !delHoy.length && !futuro && ultDias > CONFIG.DIAS_FRIO;
+        const ultDias = diasEntre(gest || base, hoy), sinTrabajar = !hechoHoy && !futuro && !conCita && ultDias > CONFIG.DIAS_FRIO;
         const ultCanal = (/^\[[^\]]*\]\s[^:]*:\s(Llamada|WhatsApp|Email):/m.exec(str(l.historial)) || [])[1] || '';
         let motivo = '';
-        if (seg && !toca) {
-          const cf = f10(l.citaFecha);
+        if (citaHoy && !toca) {
+          if (!hechoHoy) { toca = true; paso = 'Cita hoy: confirmar que viene'; sugerencia = 'WhatsApp'; motivo = 'citahoy'; }
+        } else if (seg && !toca && !hechoHoy) {
           if (l.etapa === CONFIG.STAGE_CITA && !cf) { toca = true; paso = 'Cita sin fecha: fijar día y hora'; sugerencia = 'Llamar'; motivo = 'sinfecha'; }
-          else if (l.etapa === CONFIG.STAGE_CITA && cf < hoy && !str(l.asistencia).trim()) { toca = true; paso = 'La cita fue el ' + fechaHum(cf) + ': confirmar si asistió o reagendar'; sugerencia = 'Llamar'; motivo = 'asistencia'; }
-          else if (l.etapa === CONFIG.STAGE_CITA && cf === hoy && !delHoy.length) { toca = true; paso = 'Cita hoy: confirmar que viene'; sugerencia = 'WhatsApp'; motivo = 'citahoy'; }
+          else if (l.etapa === CONFIG.STAGE_CITA && cf < hoy && !str(l.asistencia).trim() && !(gest > cf && libre > hoy)) { toca = true; paso = 'La cita fue el ' + fechaHum(cf) + ': confirmar si asistió o reagendar'; sugerencia = 'Llamar'; motivo = 'asistencia'; }
           else if (l.etapa === 'En proceso de documentos' && sinTrabajar) { toca = true; paso = 'Documentos sin movimiento hace ' + ultDias + ' días'; sugerencia = 'Llamar'; motivo = 'docs'; }
         } else if (!seg && !toca && seqCfg.reglas.sinTocar && sinTrabajar) {
           toca = true; paso = 'Sin tocar hace ' + ultDias + ' días'; sugerencia = ultCanal === 'Llamada' ? 'WhatsApp' : 'Llamar'; motivo = 'rescate';
         }
-        if (!toca) paso = futuro ? 'Seguimiento programado para el ' + fechaHum(l.proximo) : sig ? 'Próximo contacto: ' + fechaHum(sig.desdeDia) : 'Secuencia completa';
+        if (!toca) paso = citaFut ? 'Tiene cita el ' + fechaHum(cf) : citaHoy ? 'Cita hoy' : futuro ? 'Seguimiento programado para el ' + fechaHum(px) : sig ? 'Próximo contacto: ' + fechaHum(tocaDia > hoy ? tocaDia : addDays(hoy, 1)) : 'Secuencia completa';
         // prioridad: qué se trabaja primero (más alto = antes)
         let prio = 0;
         if (toca) {
@@ -944,11 +1003,11 @@ export function createApi({ fs, db, getEmail, onLive }) {
           else if (nuevoMes) { prio = 60 + Math.min(10, atraso * 3) + (!ultK && dia === 0 ? 5 : 0); motivo = !ultK ? 'primero' : 'cadencia'; }
           else { prio = 40 + Math.min(10, atraso * 3); motivo = 'reactivacion'; }
         }
-        const grupo = exito ? 'exito' : toca ? (delHoy.length ? 'sinexito' : 'pendiente') : delHoy.length ? 'completo' : 'aldia';
+        const grupo = exito ? 'exito' : toca ? (hechoHoy ? 'sinexito' : 'pendiente') : hechoHoy || gest === hoy ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-          proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, paraHoy, intentos: l.intentos, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
-          sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy),
-          canal: tarea ? tarea.tipo : toca && sig ? sig.ac.canal : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' || grupo === 'sinexito' ? prio : 0, motivo, motivoTxt: motivo === 'cadencia' && (!sig || !sig.m.dia) ? 'Completar el primer contacto' : MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias).replace('{d}', sig ? sig.m.dia : '') : '',
+          proximo: px, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, paraHoy, citaFut, intentos: l.intentos, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
+          sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy) || (marcado ? 'Completado sin registrar contacto' : ''),
+          canal: tarea ? tarea.tipo : toca && sig ? sig.ac.canal : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' ? prio : 0, motivo, motivoTxt: motivo === 'cadencia' && (!sig || !sig.m.dia) ? 'Completar el primer contacto' : MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias).replace('{d}', sig ? sig.m.dia : '') : '',
           extra: toca && grupo !== 'exito' && opc.length && !arr.some((a) => a.canal === 'Email') ? 'Tiene correo: también puedes enviarle un email (opcional)' : '' };
       });
       // regla: citas de mañana → recordatorio hoy (si nadie las ha contactado hoy)
@@ -956,21 +1015,22 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const man = addDays(hoy, 1), porId = {}; items.forEach((i) => { porId[i.id] = i; });
         const hoyLogs = {}; Object.keys(intentos).forEach((id) => { hoyLogs[id] = intentos[id].filter((a) => a.day === hoy); });
         Array.from(cache.values()).forEach((l) => {
-          if (f10(l.citaFecha) !== man || l.etapa === 'Perdido' || l.etapa === 'Ganado' || /^no/.test(normName(l.asistencia))) return;
-          const dh = hoyLogs[l.id] || [], ex = dh.some((a) => EFECTIVO.test(a.res));
+          if (citaViva(l) !== man || l.etapa === 'Perdido' || l.etapa === 'Ganado' || /^no/.test(normName(l.asistencia))) return;
+          const dh = hoyLogs[l.id] || [], ex = dh.some((a) => EFECTIVO.test(a.res)), ya = dh.length || f10(l.colaHecha) === hoy;
           const hora = /T(\d{2}):(\d{2})/.exec(str(l.citaFecha)), hs = hora ? ' a las ' + (((+hora[1]) % 12) || 12) + ':' + hora[2] + (+hora[1] < 12 ? ' am' : ' pm') : '';
-          const rec = { paso: 'Recordatorio: cita mañana' + hs, sugerencia: dh.length ? '' : 'WhatsApp', canal: 'WhatsApp', plantilla: 'wa_recordatorio', cita: true, prio: 90, motivo: 'recordatorio', motivoTxt: MOTIVO_TXT.recordatorio };
+          const rec = { paso: 'Recordatorio: cita mañana' + hs, sugerencia: ya ? '' : 'WhatsApp', canal: 'WhatsApp', plantilla: 'wa_recordatorio', cita: true, prio: 90, motivo: 'recordatorio', motivoTxt: MOTIVO_TXT.recordatorio };
           const it = porId[l.id];
-          if (it) { if (!dh.length) Object.assign(it, rec, { grupo: 'pendiente' }); else if (SEGUIMIENTO.indexOf(it.etapa) !== -1) Object.assign(it, rec, { sugerencia: '', grupo: ex ? 'exito' : 'completo', prio: 0 }); else it.cita = true; return; }
+          if (it && ya && it.grupo === 'sinexito') { it.cita = true; return; } // le queda una tarea de hoy por otro canal
+          if (it) { Object.assign(it, rec, ya ? { grupo: ex ? 'exito' : 'completo', prio: 0 } : { grupo: 'pendiente' }); return; }
           items.push(Object.assign({ id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
             proximo: l.proximo, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido: false, paraHoy: false, intentos: l.intentos, tipo: 'cita', hoy: dh.length,
-            grupo: ex ? 'exito' : dh.length ? 'completo' : 'pendiente', fecha: l.fecha, ts: fechaTs(l.fecha), dia: 0, atraso: 0, pasos: [], detalle: detalleIntentos(dh), frio: false, extra: '' }, rec));
+            grupo: ex ? 'exito' : ya ? 'completo' : 'pendiente', fecha: l.fecha, ts: fechaTs(l.fecha), dia: 0, atraso: 0, pasos: [], detalle: detalleIntentos(dh), frio: false, extra: '' }, rec));
         });
       }
       // primero seguimientos vencidos, luego los leads NUEVOS del mes (prioridad), después lo atrasado de días anteriores y por fecha de creación (la más reciente arriba)
       items.sort((a, b) => (b.prio || 0) - (a.prio || 0) || (a.vencido ? 0 : 1) - (b.vencido ? 0 : 1) || (a.tipo === 'cita' ? 0 : 1) - (b.tipo === 'cita' ? 0 : 1) || (a.frio ? 0 : 1) - (b.frio ? 0 : 1) || (a.tipo === 'nuevo' ? 0 : 1) - (b.tipo === 'nuevo' ? 0 : 1) || (a.atraso > 0 ? 0 : 1) - (b.atraso > 0 ? 0 : 1) || b.atraso - a.atraso || b.ts - a.ts || a.hoy - b.hoy || a.nombre.localeCompare(b.nombre));
       const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0, aldia: 0 }, tipos = { nuevo: 0, reactivacion: 0, cita: 0 };
-      items.forEach((i) => { cuenta[i.grupo]++; if (i.grupo === 'pendiente' || i.grupo === 'sinexito') { tipos[i.tipo]++; if (i.cita && i.tipo !== 'cita') tipos.cita++; } });
+      items.forEach((i) => { cuenta[i.grupo]++; if (i.grupo === 'pendiente') { tipos[i.tipo]++; if (i.cita && i.tipo !== 'cita') tipos.cita++; } });
       return { fecha: hoy, cuenta, tipos, items, cadencia: seqGrupos.base };
     },
 
@@ -1079,7 +1139,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
 
   // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
   let chain = Promise.resolve();
-  ['getBootstrap', 'setSecuencias', 'setAjustes', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'setSecuencias', 'setAjustes', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'completarCola', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });
@@ -1105,7 +1165,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
     if (g === colaGen) semCache.set(k, { t: Date.now(), v });
     return v;
   };
-  ['getBootstrap', 'setSecuencias', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'setSecuencias', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'completarCola', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     if (!fn) return;
     api[k] = async (...a) => {

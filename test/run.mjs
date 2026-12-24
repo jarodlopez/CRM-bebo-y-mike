@@ -328,7 +328,8 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.strictEqual(rc2.canales[0].canal, 'Facebook'); assert.strictEqual(rc2.canales[0].leads, 1); assert.deepStrictEqual([rc2.dias[0].leads, rc2.dias[0].react], [1, 3]);
   // en la cola, el nuevo del mes va antes que los de meses anteriores
   const colaT = await a3.getCola(); assert.strictEqual(colaT.items[0].id, nuevoHoy.id); assert.strictEqual(colaT.items[0].tipo, 'nuevo'); assert.strictEqual(colaT.items[1].tipo, 'reactivacion');
-  assert.deepStrictEqual(colaT.tipos, { nuevo: 1, reactivacion: 2, cita: 0 }); // Rita A ya está en cita: no entra a la cola
+  assert.deepStrictEqual(colaT.tipos, { nuevo: 1, reactivacion: 1, cita: 0 }); // Rita A ya está en cita y con Rita B ya se habló hoy (hay nota): no se vuelven a pedir
+  assert.strictEqual(colaT.items.find((x) => x.id === rb.id).grupo, 'completo');
   await a3.deleteLeads([nuevoHoy.id]);
   assert.ok(rc.actividad.whatsapp >= 1);
   assert.ok(rc.comentarios.some((c) => /Hilux/.test(c.texto)) && rc.comentarios.some((c) => /cuota/.test(c.texto)), JSON.stringify(rc.comentarios));
@@ -450,7 +451,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     // limpieza del editor
     const c = limpiarSecuencias({ secuencias: [{ nombre: 'X', pasos: [{ dia: 99, canal: 'Fax' }, { dia: 2.4, canal: 'Llamada', t: '  hola  ' }] }], plantillas: { wa_x: 'Hola', malo: 'x' }, reglas: { recordatorio: false } });
     assert.deepStrictEqual(c.secuencias[0], { id: 'base', nombre: 'X', pasos: [{ dia: 2, canal: 'Llamada', t: 'hola' }] });
-    assert.deepStrictEqual(c.plantillas, { wa_x: 'Hola' }); assert.deepStrictEqual(c.reglas, { noAsistio: true, recordatorio: false, sinTocar: true, pidioAgendar: true });
+    assert.deepStrictEqual(c.plantillas, { wa_x: 'Hola' }); assert.deepStrictEqual(c.reglas, { noAsistio: true, recordatorio: false, sinTocar: true, pidioAgendar: true, descanso: true });
     assert.strictEqual(limpiarSecuencias({}).secuencias[0].pasos.length, CONFIG.SECUENCIA.length, 'vacío = secuencia por defecto');
     assert.ok(agruparPasos(CONFIG.SECUENCIA).find((g) => g.dia === 0).acciones.find((a) => a.canal === 'Email').opcional);
     // guardar una secuencia nueva y asignarla a un lead
@@ -572,7 +573,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.ok(fs.store.data.config.ajustes && (!fs.store.data.config.secuencias || fs.store.data.config.secuencias.json), 'no toca los otros documentos de config');
   // seguimiento para hoy ≠ vencido
   const h = await a.createLead({ nombre: 'Para Hoy', whatsapp: '+17875550102' }), v = await a.createLead({ nombre: 'Ya Vencido', whatsapp: '+17875550103' });
-  await a.updateLead(h.id, { etapa: 'Contactado', proximo: dK(0) }); await a.updateLead(v.id, { etapa: 'Contactado', proximo: dK(-1) });
+  await a.updateLead(h.id, { etapa: 'Contactado', proximo: dK(0) }); await a.updateLead(v.id, { etapa: 'Contactado', proximo: dK(-1), ultimoContacto: dK(-3) });
   { const it = (await a.getCola()).items, H = it.find((x) => x.id === h.id), V = it.find((x) => x.id === v.id);
     assert.ok(H.paraHoy && !H.vencido && H.motivoTxt === 'Seguimiento para hoy' && H.grupo === 'pendiente', JSON.stringify(H));
     assert.ok(V.vencido && !V.paraHoy && V.motivoTxt === 'Seguimiento vencido' && V.prio > H.prio, JSON.stringify(V)); }
@@ -592,4 +593,73 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   await Promise.all([a.addTarea(h.id, { tipo: 'Llamada', nota: 'una' }), a.addTarea(h.id, { tipo: 'WhatsApp', nota: 'dos' })]); assert.strictEqual(L()[h.id].tareas.length, 2);
   await a.deleteLeads([p1.id, m1.id, m2.id, h.id, v.id].concat(ids)); delete fs.store.data.log.zz1;
   console.log('perfil, ajustes y excepciones de Reactivación OK');
+}
+
+// --- la cola no pide de más: citas por delante, contactados ayer y completados
+{
+  const fs = await import('./fake_fs.js?cola'), a = createApi({ fs, db: {}, getEmail: () => email }); await a.getBootstrap();
+  const dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); }, L = () => fs.store.data.leads;
+  let tel = 0, seq = 0;
+  const mk = async (nombre, campos, intentos) => {
+    const l = await a.createLead({ nombre, whatsapp: '+1787555' + String(1000 + ++tel) }); Object.assign(L()[l.id], { cargado: dK(-5) }, campos);
+    (intentos || []).forEach(([n, canal, res]) => { fs.store.data.log['c' + ++seq] = { ts: new Date(dK(n) + 'T10:00').getTime() + seq, day: dK(n), user: 'x', id: l.id, lead: nombre, action: canal, detail: res };
+      Object.assign(L()[l.id], { ultimoContacto: dK(n), ultIntento: dK(n), ultResultado: canal + ': ' + res }); });
+    return l.id;
+  };
+  const cola = async () => { const c = await a.getCola(); return (id) => c.items.find((x) => x.id === id) || { grupo: 'fuera' }; };
+  const ayerL = [[-1, 'Llamada', 'No contestó']];
+  // 1) con cita por delante no se sugiere contacto, aunque la etapa siga en «Por agendar», haya un seguimiento viejo o la tarea de fijar la cita
+  const f1 = await mk('F Por agendar', { etapa: 'Por agendar', citaFecha: dK(4) + 'T10:00' });
+  const f2 = await mk('F Seguimiento', { etapa: 'Contactado', citaFecha: dK(4), proximo: dK(-2) });
+  const f3 = await mk('F Tarea', { etapa: 'Por agendar', citaFecha: dK(4), tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(-1), nota: 'Pidió agendar: fijar día y hora de la cita', hecha: false, por: 'sistema' }] });
+  const f4 = await mk('F Confirmada', { etapa: 'Confirmación de cita', citaFecha: dK(4), proximo: dK(-1) });
+  const f5 = await mk('F Docs', { etapa: 'En proceso de documentos', citaFecha: dK(4) });
+  const f6 = await mk('F Mañana', { etapa: 'Por agendar', citaFecha: dK(1) + 'T10:00' });
+  const f7 = await mk('F Hoy', { etapa: 'Por agendar', citaFecha: dK(0) + 'T16:00' });
+  const f8 = await mk('F Tarea mía', { etapa: 'Confirmación de cita', citaFecha: dK(4), tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(0), nota: 'Pedir la licencia', hecha: false, por: 'yo@x.com' }] });
+  const f9 = await mk('F Cancelada', { etapa: 'Por reagendar', asistencia: 'NO 🚫', citaFecha: dK(3) }), f10 = await mk('F Reagendada', { etapa: 'Confirmación de cita', asistencia: 'NO 🚫', citaFecha: dK(3) });
+  // 2) contactado ayer
+  const y1 = await mk('Y Atrasado', {}, ayerL);                                   // entró hace 5 días y se llamó por primera vez ayer
+  const y2 = await mk('Y Seguimiento', { proximo: dK(-1) }, ayerL);               // el seguimiento era ayer y se cumplió ayer
+  const y3 = await mk('Y Tarea', { tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(-2), nota: '', hecha: false, por: 'yo@x.com' }] }, ayerL);
+  const y4 = await mk('Y Respondió', { etapa: 'Contactado', ultRespuesta: dK(-1) }, [[-1, 'WhatsApp', 'Respondió']]);
+  const y5 = await mk('Y Programado', { proximo: dK(0) }, ayerL);                 // ayer se acordó volver a llamar hoy: sí sale
+  const y6 = await mk('Y Antier', {}, [[-2, 'Llamada', 'No contestó']]);          // ya descansó: sí sale, sin inventar atraso
+  const y7 = await mk('Y Vencido', { proximo: dK(-1) }, [[-3, 'Llamada', 'No contestó']]); // nadie lo ha llamado desde entonces: sí sale
+  await a.getBootstrap(); let q = await cola();
+  [f1, f2, f3, f4, f5].forEach((id) => assert.deepStrictEqual([q(id).grupo, q(id).citaFut, q(id).vencido, q(id).frio], ['aldia', true, false, false], q(id).nombre + ' ' + JSON.stringify(q(id))));
+  assert.match(q(f1).paso, /^Tiene cita el /);
+  assert.deepStrictEqual([q(f6).grupo, q(f6).motivo], ['pendiente', 'recordatorio']); assert.deepStrictEqual([q(f7).grupo, q(f7).motivo], ['pendiente', 'citahoy']);
+  assert.deepStrictEqual([q(f8).grupo, q(f8).motivo], ['pendiente', 'tarea'], 'lo que el usuario anotó para hoy se respeta');
+  assert.deepStrictEqual([q(f9).grupo, q(f10).grupo], ['pendiente', 'aldia'], 'si la cita se cayó sí hay que llamarlo; con fecha nueva confirmada, no');
+  [y1, y2, y3, y4].forEach((id) => assert.strictEqual(q(id).grupo, 'aldia', q(id).nombre + ' ' + JSON.stringify(q(id))));
+  assert.deepStrictEqual([q(y5).grupo, q(y5).motivo], ['pendiente', 'hoy']); assert.deepStrictEqual([q(y6).grupo, q(y6).atraso], ['pendiente', 0]); assert.deepStrictEqual([q(y7).grupo, q(y7).motivo], ['pendiente', 'vencido']);
+  // 3) al contactar o completar, sale de «por contactar»
+  const nLog = () => Object.keys(fs.store.data.log).length, conteo = async () => (await a.getCola()).tipos.nuevo + (await a.getCola()).tipos.reactivacion;
+  const antes = await conteo(), logs0 = nLog();
+  await a.completarCola(y6); q = await cola();
+  assert.deepStrictEqual([q(y6).grupo, q(y6).detalle], ['completo', 'Completado sin registrar contacto']); assert.strictEqual(await conteo(), antes - 1);
+  assert.strictEqual(nLog(), logs0, 'completar no cuenta como intento en los reportes'); assert.strictEqual(L()[y6].intentos, 0); assert.strictEqual(L()[y6].colaHecha, dK(0));
+  await a.completarCola(y7); await a.completarCola(f8); await a.completarCola(f7); q = await cola();
+  [y7, f8, f7].forEach((id) => assert.strictEqual(q(id).grupo, 'completo', JSON.stringify(q(id)))); assert.ok(L()[f8].tareas[0].hecha);
+  await a.registrarIntento(y5, 'Llamada', 'No contestó'); q = await cola(); assert.notStrictEqual(q(y5).grupo, 'pendiente');
+  const otro = createApi({ fs, db: {}, getEmail: () => email }); await otro.getBootstrap();
+  assert.strictEqual((await otro.getCola()).items.find((x) => x.id === y6).grupo, 'completo', 'también en otro dispositivo');
+  // al día siguiente de completarlo tampoco vuelve; al otro sí
+  L()[y6].colaHecha = dK(-1); await a.getBootstrap(); q = await cola(); assert.strictEqual(q(y6).grupo, 'aldia');
+  L()[y6].colaHecha = dK(-2); await a.getBootstrap(); q = await cola(); assert.strictEqual(q(y6).grupo, 'pendiente');
+  // al registrar un contacto se cierra la tarea que tocaba, pero no la de otro canal ni una con hora más tarde
+  const t1 = await a.createLead({ nombre: 'T Tareas', whatsapp: '+17875552001' });
+  await a.addTarea(t1.id, { tipo: 'Llamada', nota: 'una' }); await a.addTarea(t1.id, { tipo: 'WhatsApp', nota: 'dos' }); await a.addTarea(t1.id, { tipo: 'Llamada', fecha: dK(2), nota: 'tres' });
+  if (new Date().getHours() < 23) await a.addTarea(t1.id, { tipo: 'Llamada', hora: '23:59', nota: 'cuatro' });
+  const n1 = await a.registrarIntento(t1.id, 'Llamada', 'No contestó');
+  assert.deepStrictEqual(n1.tareas.map((t) => t.hecha).slice(0, 3), [true, false, false]); assert.ok(!n1.tareas[3] || !n1.tareas[3].hecha);
+  assert.deepStrictEqual(L()[t1.id].tareas.map((t) => t.hecha).slice(0, 3), [true, false, false]);
+  // guardar la ficha sin cambiar la etapa no se hace pasar por un contacto
+  await a.updateLead(y1, { etapa: 'Nuevo', telefono: '+17875552002' }); await a.updateLead(f1, { etapa: 'Por agendar', vehiculo: 'Outlander' });
+  assert.deepStrictEqual([L()[y1].ultimoContacto, L()[f1].ultimoContacto], [dK(-1), '']);
+  // la regla se puede apagar: entonces solo se espera al día siguiente
+  const cfg = JSON.parse(JSON.stringify(a.getSecuencias())); cfg.reglas.descanso = false; await a.setSecuencias(cfg);
+  q = await cola(); assert.strictEqual(q(y1).grupo, 'pendiente'); assert.strictEqual(q(f1).grupo, 'aldia', 'con cita futura sigue fuera');
+  console.log('cola sin repetidos OK');
 }
