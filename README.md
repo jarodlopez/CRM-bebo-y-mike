@@ -1,7 +1,7 @@
 # CRM Leads · Bebo y Mike
 
 Sitio estático en Vercel + login con Firebase (correo y contraseña) + datos en Firestore.
-No hay servidor, ni Apps Script, ni cuenta de servicio.
+No hay servidor propio ni cuenta de servicio: solo una función de Vercel que lee el inventario público del dealer.
 
 - `public/index.html` interfaz (Resumen, Pipeline, Leads, Cola del día, Reporte, Reporte Invicta)
 - `public/core.js` lógica: datos, métricas, cola y reportes de WhatsApp
@@ -9,7 +9,9 @@ No hay servidor, ni Apps Script, ni cuenta de servicio.
 - `firestore.rules` reglas: solo los correos de la lista pueden leer y escribir
 - `public/sheet.js` envío de actualizaciones a la hoja de Invicta (cola, reintentos, estado)
 - `apps-script/Code.gs` script que vive en la hoja de Invicta y recibe lo que manda el CRM
-- `test/` pruebas (`node test/run.mjs`, `node test/sheet.mjs`, `node test/ui.mjs`)
+- `api/inventario.mjs` función de Vercel (se publica sola): lee https://www.beboymike.com/inventario y devuelve las unidades. Se guarda 1 hora
+- `public/inventario.js` copia del inventario en el navegador (6 horas), Guía → Inventario y lista de «Vehículo de interés»
+- `test/` pruebas (`node test/run.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)
 
 ## Puesta en marcha (una sola vez)
 1. Firebase → Build → **Firestore Database** → Crear base de datos (modo producción, región cercana).
