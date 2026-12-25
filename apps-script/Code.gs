@@ -11,12 +11,14 @@
  *  - action 'pullLeads': devuelve las filas de las tablas (las que agregue el dealer incluidas) para que el CRM las incorpore.
  *  - action 'publicarFdl': llena "Reporte FDL <Mes>" (Nuevos contactos, Seguimientos, Llamadas propuestas, Llamadas agendadas)
  *    solo en los días con actividad; los demás días no se tocan.
+ *  - acciones 'citas' y 'marcarCita': la página del dealer (…/citas.html?k=<clave>) lista las citas y marca Asistencia y Cierre - Pago.
+ *    Se entra con la clave del enlace, sin iniciar sesión; esa clave no sirve para nada más. El CRM recoge lo marcado con 'marcas'.
  *
  * Implementación: Ejecutar como "Yo" · Acceso "Cualquier persona". La seguridad la da el token de Firebase + ALLOWED_EMAILS.
  */
 
 // ====== CONFIGURACIÓN ======
-var VERSION = 'v4'; // si abres la URL del script en el navegador debe mostrar esta versión
+var VERSION = 'v5'; // si abres la URL del script en el navegador debe mostrar esta versión
 var INVICTA_ID = '164xdW2Wu3ms5U1CYMI8yTxhBWvnEdd3Ag8HsVC4SowU'; // archivo "Reporte Bebo & Mike - Invicta"
 var FIREBASE_API_KEY = 'AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw'; // clave web pública del proyecto crmbeboymike
 var ALLOWED_EMAILS = ['jlopez@invictabp.com'];                    // mismos correos de firestore.rules
@@ -61,11 +63,16 @@ function verifyToken_(idToken) {
 /** El CRM manda texto JSON (text/plain, evita el preflight de CORS): { token, action, ... } */
 function doPost(e) {
   try {
-    var req = JSON.parse(e.postData.contents);
-    var email = verifyToken_(req.token);
-    if (ALLOWED_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) === -1) throw new AuthError_('Tu correo no tiene acceso');
-    var actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_, borrarLeads: borrarLeads_, moverReactivacion: moverReactivacion_ };
+    var req = JSON.parse(e.postData.contents), actions;
+    if (CON_CLAVE_.hasOwnProperty(req.action)) { validaClave_(req.clave); actions = CON_CLAVE_; }
+    else {
+      var email = verifyToken_(req.token);
+      if (ALLOWED_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) === -1) throw new AuthError_('Tu correo no tiene acceso');
+      actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_, borrarLeads: borrarLeads_, moverReactivacion: moverReactivacion_,
+        claveCitas: claveCitas_, marcas: marcas_ };
+    }
     if (!actions.hasOwnProperty(req.action)) throw new Error('Acción no permitida');
+    if (SOLO_LEE_[req.action]) return json_({ ok: true, result: actions[req.action](req) }); // no escribe en la hoja: no hace falta esperar turno
     var lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try { return json_({ ok: true, result: actions[req.action](req) }); } finally { lock.releaseLock(); }
@@ -75,7 +82,11 @@ function doPost(e) {
 }
 function ping_() { return { archivo: ss_().getName(), version: VERSION }; }
 
+var CON_CLAVE_ = { citas: citas_, marcarCita: marcarCita_ }; // las únicas que se usan sin iniciar sesión
+var SOLO_LEE_ = { ping: 1, marcas: 1, citas: 1 };
+
 // ====== UTILIDADES ======
+function props_() { return PropertiesService.getScriptProperties(); }
 function ss_() { return SpreadsheetApp.openById(INVICTA_ID); }
 function tz_() { return Session.getScriptTimeZone(); }
 function todayKey_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'); }
@@ -287,12 +298,13 @@ function syncLeads_(req) {
     }
     return dest[tipo];
   }
+  var marcas = marcasCitas_();
   leads.forEach(function (l) {
     if (!l || !l.id || !String(l.nombre || '').trim()) { res.omitidos++; return; }
     var kn = norm_(l.nombre), ref = byId[String(l.id)] || filaPorNombre_(l, byName[kn], tabs);
     if (ref) { // ya está: se actualiza en su fila
       var t = tabs[ref.tab];
-      t.vals[ref.i] = mergeRow_(t.vals[ref.i], l, t.mes, op);
+      t.vals[ref.i] = conMarca_(mergeRow_(t.vals[ref.i], l, t.mes, op), l, marcas[String(l.id)]);
       t.dirty[ref.i] = 1;
       byId[String(l.id)] = ref;
       res.actualizados++;
@@ -381,6 +393,93 @@ function moverReactivacion_(req) {
     if (bloque.length) put_(sh, FIRST_ROW_ + desde, START_COL_, bloque.length, COLS_.length, bloque);
   });
   return res;
+}
+
+// ====== CITAS: el dealer marca la asistencia desde un enlace ======
+var CITAS_ATRAS_ = 14, CITAS_ADELANTE_ = 7, MARCAS_DIAS_ = 60; // días que muestra la página · días que se guarda una marca
+var ASISTENCIA_ = { si: 'SI ✅', no: 'NO 🚫', compro: 'SI ✅' };
+
+/** Clave del enlace. req.nueva = true crea otra y la anterior deja de funcionar. */
+function claveCitas_(req) {
+  var p = props_(), k = p.getProperty('CLAVE_CITAS');
+  if (!k || req.nueva) { k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); p.setProperty('CLAVE_CITAS', k); }
+  return { clave: k };
+}
+function validaClave_(k) {
+  var c = props_().getProperty('CLAVE_CITAS');
+  if (!c || String(k || '') !== c) throw new AuthError_('Este enlace ya no funciona. Pide uno nuevo.');
+}
+/**
+ * Lo que marcó el dealer: { idLead: { v: 'si' | 'no' | 'compro', t: cuándo, b: 1 si antes marcó «Compró» y lo corrigió } }.
+ * Se guarda aparte de la hoja porque la hora dice cuál es el dato más nuevo: el del dealer o el del CRM.
+ */
+function marcasCitas_() {
+  var p = props_().getProperties(), out = {};
+  Object.keys(p).forEach(function (k) { if (k.indexOf('M_') === 0) out[k.substring(2)] = JSON.parse(p[k]); });
+  return out;
+}
+/** Una marca vale para la cita si se hizo ese día o después. Si el cliente se reagendó, la marca era de la cita anterior. */
+function marcaVale_(m, cita) { return !!m && !!cita && Utilities.formatDate(new Date(m.t), tz_(), 'yyyy-MM-dd') >= String(cita).substring(0, 10); }
+/** Al sincronizar: si el dealer marcó la cita después de lo último que vio el CRM (l.marcaT), se respeta lo que marcó. */
+function conMarca_(r, l, m) {
+  if (!marcaVale_(m, l.citaFecha) || m.t <= String(l.marcaT || '')) return r;
+  r[COL_.asistencia] = ASISTENCIA_[m.v];
+  if (m.v === 'compro') r[COL_.cierre] = 'SI ✅'; else if (m.b) r[COL_.cierre] = '';
+  return r;
+}
+/** Para el CRM. Lo marcado hace menos de un minuto espera a la próxima consulta, por si el dealer se equivocó de botón y lo corrige. */
+function marcas_() {
+  var m = marcasCitas_(), lim = new Date(Date.now() - 60000).toISOString();
+  Object.keys(m).forEach(function (k) { if (m[k].t > lim) delete m[k]; });
+  return { marcas: m };
+}
+function masDias_(k, n) { var p = k.split('-'); return Utilities.formatDate(new Date(+p[0], +p[1] - 1, +p[2] + n, 12), tz_(), 'yyyy-MM-dd'); }
+/** Recorre las filas con cita y CRM ID vigente: fn(pestaña, índice de fila, fila, id, cita). */
+function cadaCita_(fn) {
+  leadTabs_().forEach(function (sh) {
+    if (sh.getMaxColumns() < START_COL_ + COLS_.length - 1) return; // pestaña antigua, sin las columnas del CRM
+    readTab_(sh).forEach(function (r, i) {
+      var id = String(r[COL_.id]).trim(), c = cell_('citaFecha', r[COL_.citaFecha]);
+      if (id && !ID_VIEJO_.test(id) && /^\d{4}-\d{2}-\d{2}/.test(c)) fn(sh, i, r, id, c);
+    });
+  });
+}
+/** Página del dealer: citas de los últimos 14 días y los próximos 7. Nombre abreviado, sin teléfono ni correo. */
+function citas_() {
+  var hoy = todayKey_(), desde = masDias_(hoy, -CITAS_ATRAS_), hasta = masDias_(hoy, CITAS_ADELANTE_), marcas = marcasCitas_(), ya = {}, out = [];
+  cadaCita_(function (sh, i, r, id, c) {
+    var dia = c.substring(0, 10), a = norm_(r[COL_.asistencia]), m = marcas[id], e = '';
+    if (ya[id] || dia < desde || dia > hasta) return;
+    if (dia <= hoy) {
+      if (marcaVale_(m, c)) e = m.v;
+      else if (/^si/.test(a) || r[COL_.etapa] === 'Ganado') e = /^si/.test(norm_(r[COL_.cierre])) || r[COL_.etapa] === 'Ganado' ? 'compro' : 'si';
+      else if (/^no/.test(a) && r[COL_.etapa] !== 'Confirmación de cita') e = 'no'; // con cita confirmada, ese «No» puede ser de la cita anterior: se pregunta
+    }
+    if (r[COL_.etapa] === 'Perdido' && !e) return;
+    ya[id] = 1;
+    var n = String(r[COL_.nombre]).trim().split(/\s+/);
+    out.push({ id: id, nombre: n[0] + (n[1] ? ' ' + n[1].charAt(0).toUpperCase() + '.' : ''), cita: c.substring(0, 16), vehiculo: String(r[COL_.vehiculo] || ''), vendedor: String(r[COL_.vendedor] || ''), estado: e });
+  });
+  return { hoy: hoy, citas: out.sort(function (a, b) { return a.cita < b.cita ? -1 : a.cita > b.cita ? 1 : 0; }) };
+}
+/** req = { clave, id, valor: 'si' | 'no' | 'compro' }. Escribe en las columnas de siempre: Asistencia y, si compró, Cierre - Pago. */
+function marcarCita_(req) {
+  var id = String(req.id || ''), v = String(req.valor || ''), hoy = todayKey_(), hecho = false;
+  if (!ASISTENCIA_.hasOwnProperty(v)) throw new Error('Opción no válida');
+  var antes = marcasCitas_()[id], m = { v: v, t: new Date().toISOString() };
+  cadaCita_(function (sh, i, r, x, c) {
+    if (x !== id) return;
+    if (c.substring(0, 10) > hoy) throw new Error('Esa cita todavía no ha llegado');
+    if (v !== 'compro' && marcaVale_(antes, c) && (antes.v === 'compro' || antes.b)) m.b = 1;
+    put_(sh, FIRST_ROW_ + i, START_COL_ + COL_.asistencia, 1, 1, [[ASISTENCIA_[v]]]);
+    if (v === 'compro' || m.b) put_(sh, FIRST_ROW_ + i, START_COL_ + COL_.cierre, 1, 1, [[v === 'compro' ? 'SI ✅' : '']]);
+    hecho = true;
+  });
+  if (!hecho) throw new Error('No encuentro esa cita. Actualiza la página.');
+  var p = props_(), viejas = masDias_(hoy, -MARCAS_DIAS_), todas = marcasCitas_();
+  Object.keys(todas).forEach(function (k) { if (todas[k].t.substring(0, 10) < viejas) p.deleteProperty('M_' + k); });
+  p.setProperty('M_' + id, JSON.stringify(m));
+  return { estado: v };
 }
 
 // ====== HOJA -> CRM ======

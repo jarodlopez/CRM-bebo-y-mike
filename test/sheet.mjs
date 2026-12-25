@@ -56,11 +56,13 @@ const fmt = (d, p) => p.replace('h:mma', (d.getHours() % 12 || 12) + ':' + pad(d
   .replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate()))
   .replace("'T'", 'T').replace('HH', pad(d.getHours())).replace('mm', pad(d.getMinutes()));
 let fetchCalls = 0;
+const PROPS = {}; // propiedades del script: la clave del enlace del dealer y lo que ha marcado
 Object.assign(globalThis, {
   SpreadsheetApp: { openById: () => ss, DataValidationCriteria: { VALUE_IN_LIST: 'LIST', VALUE_IN_RANGE: 'RANGE' }, CopyPasteType: { PASTE_FORMAT: 1 } },
   Session: { getScriptTimeZone: () => 'America/Managua' },
   Utilities: { formatDate: (d, tz, p) => fmt(d, p), base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'),
-    computeDigest: (a, s) => crypto.createHash('sha256').update(s).digest(), DigestAlgorithm: { SHA_256: 1 } },
+    computeDigest: (a, s) => crypto.createHash('sha256').update(s).digest(), DigestAlgorithm: { SHA_256: 1 }, getUuid: () => crypto.randomUUID() },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in PROPS ? PROPS[k] : null), getProperties: () => Object.assign({}, PROPS), setProperty: (k, v) => { PROPS[k] = String(v); }, deleteProperty: (k) => { delete PROPS[k]; } }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ s, setMimeType() { return this; }, getContent: () => s }) },
@@ -271,6 +273,57 @@ console.log('eliminar en la hoja OK');
     manda({ nuevos: 0, seg: 0, prop: 0, agend: 0, cero: true }); assert.deepStrictEqual(celda(), [0, 0, 0, 0], 'con la marca queda en cero');
   }
   console.log('eliminados fuera del FDL OK');
+}
+
+// ---- enlace del dealer: ve las citas y marca quién asistió, sin iniciar sesión ----
+{
+  const tok = 'tok:jlopez@invictabp.com', dia = (n) => { const d = new Date(now); d.setDate(d.getDate() + n); return fmt(d, 'yyyy-MM-dd'); };
+  let clave;
+  const pagina = (action, mas) => post(Object.assign({ action, clave }, mas)), fila = (id) => tab.g.find((r) => r[16] === id), marcas = () => post({ token: tok, action: 'marcas' }).result.marcas;
+  const envejece = (id, min) => { const m = JSON.parse(PROPS['M_' + id]); m.t = new Date(Date.parse(m.t) - min * 60000).toISOString(); PROPS['M_' + id] = JSON.stringify(m); };
+  assert.strictEqual(pagina('citas').auth, true, 'mientras no se cree el enlace no entra nadie');
+  assert.strictEqual(post({ action: 'claveCitas' }).auth, true, 'la clave solo se pide con sesión');
+  clave = post({ token: tok, action: 'claveCitas' }).result.clave; assert.match(clave, /^[0-9a-f]{64}$/);
+  assert.strictEqual(post({ token: tok, action: 'claveCitas' }).result.clave, clave, 'el enlace es siempre el mismo');
+  // la clave no abre nada más, y sin ella no se ven las citas
+  for (const a of ['ping', 'pullLeads', 'syncLeads', 'borrarLeads', 'marcas', 'claveCitas', 'moverReactivacion']) assert.strictEqual(pagina(a).auth, true, a + ' no se puede usar con la clave del enlace');
+  for (const c of ['', 'otra', undefined]) assert.match(post({ token: tok, action: 'citas', clave: c }).error, /ya no funciona/);
+  const nuevo = async (nombre, tel, campos) => { const l = await api.createLead({ nombre, whatsapp: tel, correo: tel.slice(-4) + '@example.com' }); await api.updateLead(l.id, campos); return l.id; }, CC = 'Confirmación de cita';
+  const ayer = await nuevo('Carmen Rivera Prueba', '7875550211', { etapa: CC, citaFecha: dia(-1) + 'T10:30', vehiculo: 'Outlander', propietario: 'Tricia' }), deHoy = await nuevo('luis ejemplo', '7875550212', { etapa: CC, citaFecha: dia(0) + 'T16:00', asistencia: 'SI ✅' }),
+    futura = await nuevo('Futura Prueba', '7875550213', { etapa: CC, citaFecha: dia(2) + 'T09:00' }), vieja = await nuevo('Vieja Prueba', '7875550214', { etapa: CC, citaFecha: dia(-20) + 'T09:00' }), perdida = await nuevo('Perdida Prueba', '7875550215', { etapa: 'Perdido', citaFecha: dia(-1) + 'T09:00' }),
+    ganada = await nuevo('Ganada Prueba', '7875550216', { etapa: 'Ganado', citaFecha: dia(-2) + 'T09:00' }), ids = [ayer, deHoy, futura, vieja, perdida, ganada];
+  sync.mark(ids); await sync.flush(false);
+  const ve = () => { const o = {}; pagina('citas').result.citas.forEach((c) => { if (ids.includes(c.id)) o[c.id] = c; }); return o; };
+  let v = ve(); assert.deepStrictEqual(Object.keys(v).sort(), [ayer, deHoy, futura, ganada].sort(), 'solo las citas recientes y las que vienen');
+  assert.deepStrictEqual(v[ayer], { id: ayer, nombre: 'Carmen R.', cita: dia(-1) + 'T10:30', vehiculo: 'Outlander', vendedor: 'Tricia', estado: '' });
+  assert.deepStrictEqual([v[deHoy].nombre, v[deHoy].estado, v[ganada].estado], ['luis E.', 'si', 'compro']); assert.ok(!/555|@/.test(JSON.stringify(v)), 'sin teléfonos ni correos');
+  // marcar escribe solo Asistencia y Cierre - Pago de esa fila
+  const antes = fila(ayer).slice(), otras = JSON.stringify(tab.g.filter((r) => r[16] !== ayer));
+  assert.strictEqual(pagina('marcarCita', { id: ayer, valor: 'compro' }).result.estado, 'compro'); assert.deepStrictEqual([fila(ayer)[5], fila(ayer)[6]], ['SI ✅', 'SI ✅']);
+  assert.strictEqual(ve()[ayer].estado, 'compro');
+  pagina('marcarCita', { id: ayer, valor: 'no' }); assert.deepStrictEqual([fila(ayer)[5], fila(ayer)[6]], ['NO 🚫', ''], 'al corregir «Compró» se quita el cierre');
+  const igual = fila(ayer).slice(); igual[5] = antes[5]; igual[6] = antes[6]; assert.deepStrictEqual(igual, antes); assert.strictEqual(JSON.stringify(tab.g.filter((r) => r[16] !== ayer)), otras);
+  // lo que no se puede
+  const foto = JSON.stringify(tab.g);
+  assert.match(pagina('marcarCita', { id: futura, valor: 'si' }).error, /todavía no ha llegado/); assert.match(pagina('marcarCita', { id: 'nadie', valor: 'si' }).error, /No encuentro/);
+  for (const x of ['', 'SI ✅', 'toString', '=1+1']) assert.match(pagina('marcarCita', { id: ayer, valor: x }).error, /no válida/);
+  assert.strictEqual(post({ action: 'marcarCita', clave: 'otra', id: ayer, valor: 'si' }).auth, true); assert.strictEqual(JSON.stringify(tab.g), foto, 'nada de eso escribe');
+  // el CRM todavía no sabe que el dealer marcó: al sincronizar no pisa lo que marcó
+  pagina('marcarCita', { id: deHoy, valor: 'no' }); await api.updateLead(deHoy, { vehiculo: 'Mirage' }); sync.mark([ayer, deHoy]); await sync.flush(false);
+  assert.deepStrictEqual([fila(deHoy)[5], fila(deHoy)[22], fila(ayer)[5], fila(ayer)[6]], ['NO 🚫', 'Mirage', 'NO 🚫', '']);
+  // el CRM las recoge al minuto (por si el dealer se equivocó de botón) y una sola vez
+  assert.ok(!marcas()[ayer] && !marcas()[deHoy]); envejece(ayer, 3); envejece(deHoy, 3);
+  let h = await api.aplicarMarcas(marcas()); assert.deepStrictEqual(h.map((l) => [l.id, l.etapa, l.asistencia]).sort(), [[ayer, 'Por reagendar', 'NO 🚫'], [deHoy, 'Por reagendar', 'NO 🚫']].sort()); assert.strictEqual((await api.aplicarMarcas(marcas())).length, 0);
+  // después manda lo que se corrija en el CRM
+  await api.updateLead(deHoy, { asistencia: 'SI ✅' }); sync.mark([ayer, deHoy]); await sync.flush(false); assert.deepStrictEqual([fila(deHoy)[5], fila(deHoy)[9], fila(ayer)[9]], ['SI ✅', CC, 'Por reagendar']); assert.strictEqual(fila(ayer)[8], 'No asistió a la cita');
+  // se reagendó: la marca era de la cita anterior. El día de la nueva se vuelve a preguntar, aunque la hoja conserve el «NO»
+  await api.updateLead(ayer, { etapa: CC, citaFecha: dia(3) + 'T11:00' }); sync.mark([ayer]); await sync.flush(false); assert.strictEqual(ve()[ayer].estado, ''); assert.strictEqual((await api.aplicarMarcas(marcas())).length, 0);
+  { const real = globalThis.todayKey_; globalThis.todayKey_ = () => dia(3); try { assert.strictEqual(ve()[ayer].estado, ''); assert.strictEqual(ve()[ayer].cita, dia(3) + 'T11:00'); } finally { globalThis.todayKey_ = real; } }
+  // las marcas de hace más de 60 días se limpian solas
+  PROPS.M_viejo = JSON.stringify({ v: 'si', t: new Date(Date.now() - 70 * 864e5).toISOString() }); pagina('marcarCita', { id: deHoy, valor: 'si' }); assert.ok(!PROPS.M_viejo && PROPS['M_' + deHoy] && PROPS['M_' + ayer]);
+  // cambiar el enlace: el anterior deja de funcionar
+  const vieja0 = clave; clave = post({ token: tok, action: 'claveCitas', nueva: true }).result.clave; assert.notStrictEqual(clave, vieja0); assert.ok(pagina('citas').ok); assert.match(post({ action: 'citas', clave: vieja0 }).error, /ya no funciona/);
+  console.log('enlace del dealer OK');
 }
 
 // ---- falla de red / estado pendiente se conserva ----

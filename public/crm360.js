@@ -75,8 +75,10 @@ function scoreHtml(l, mini) {
 /* ---------- siguiente mejor acción ---------- */
 function dMas(k) { var d = new Date(); d.setDate(d.getDate() + k); return ymd(d); }
 function ultCanal(l) { var m = /^\[[^\]]*\]\s[^:]*:\s(Llamada|WhatsApp|Email):/m.exec(String(l.historial || '')); return m ? m[1] : ''; }
+function compro(l) { return /^s[ií]/i.test(String(l.cierre || '')); }
 function nbaDe(l) {
   if (!l || l.etapa === 'Ganado' || l.etapa === 'Perdido') return null;
+  if (compro(l)) return { ic: 'check', t: 'Compró: pasarlo a Ganado', d: '«Cierre - Pago» dice que sí. En Ganado cuenta como venta y sale de la cola.', b: [['ganado', 'Pasar a Ganado', 'p']] };
   var n = leadNums(l), t = today(), cita = String(l.citaFecha || ''), cd = cita.substring(0, 10);
   var tope = topeTxt(l), waYa = [['wa', 'Enviar WhatsApp', 'p'], ['call', 'Llamar', '']];
   var hora = (/T(\d{2}):(\d{2})/.exec(cita) || null), hs = hora ? ' a las ' + ((+hora[1] % 12) || 12) + ':' + hora[2] + (+hora[1] < 12 ? ' am' : ' pm') : '';
@@ -169,6 +171,7 @@ document.addEventListener('click', function (e) {
   if (a === 'cita') { var ci = document.getElementById('e_citaFecha'); if (ci) { var d = ci.closest('details'); if (d) d.open = true; ci.scrollIntoView({ block: 'center', behavior: 'smooth' }); ci.focus(); } return; }
   if (a === 'perfil') { var ps = document.getElementById('pfSec'); if (ps) { ps.querySelector('details').open = true; ps.scrollIntoView({ block: 'start', behavior: 'smooth' }); var pb = ps.querySelector('.pill'); if (pb) pb.focus({ preventScroll: true }); } return; }
   if (a === 'react') { if (confirm('¿Pasar este lead a Reactivación?')) saveLead(l.id, { etapa: 'Reactivación' }, true); return; }
+  if (a === 'ganado') { saveLead(l.id, { etapa: 'Ganado' }, true); return; }
   if (a.indexOf('asis:') === 0) { saveLead(l.id, { asistencia: a.substring(5) }, true); return; }
 });
 
@@ -208,6 +211,8 @@ function prioCola(items) {
 function alertasExtra() {
   var t = today(), A = [], act = S.leads.filter(function (l) { return ABIERTAS.indexOf(l.etapa) !== -1; });
   var tareaPend = function (l) { return (l.tareas || []).some(function (x) { return tareaViva(l, x, t) && x.fecha >= t; }); };
+  var comp = act.filter(compro);
+  if (comp.length) A.push({ k: 'comp', c: 'r', i: 'check', n: comp.length === 1 ? 'Compró, falta pasarlo a Ganado' : 'Compraron, falta pasarlos a Ganado', t: comp.length + (comp.length === 1 ? ' lead compró y sigue abierto' : ' leads compraron y siguen abiertos'), s: '«Cierre - Pago» dice que sí. Pásalos a Ganado para que cuenten como venta.', L: comp });
   var hot = act.filter(function (l) { var u = diasK(l.ultimoContacto); return leadScore(l).v >= 60 && (u == null || u >= 2) && !(citaViva(l) >= t); });
   if (hot.length) A.push({ k: 'hot', c: 'r', i: 'bolt', n: 'Calientes sin contacto', t: hot.length + (hot.length === 1 ? ' lead caliente lleva' : ' leads calientes llevan') + ' más de un día sin contacto', s: 'Son los que más probabilidad tienen de comprar. Llámalos primero.', L: hot.sort(function (a, b) { return leadScore(b).v - leadScore(a).v; }) });
   var resp = act.filter(function (l) {

@@ -90,6 +90,12 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
     if (!url) throw new Error('Falta conectar la hoja');
     return call(url, 'moverReactivacion', { dryRun: !!dryRun });
   }
+  /** Cualquier otra acción del script (enlace del dealer, respaldo, leads de Meta). */
+  async function accion(action, body) {
+    const url = getUrl();
+    if (!url) throw new Error('Falta conectar la hoja');
+    return call(url, action, body);
+  }
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(() => { flush(false).catch(() => {}); }, delay);
@@ -105,7 +111,7 @@ export function createSheetSync({ getUrl, getToken, api, storage, onStatus, fetc
       write(); status(getUrl() ? 'pending' : 'off');
       if (getUrl()) schedule();
     },
-    flush, traer, publicar, moverReactivacion,
+    flush, traer, publicar, moverReactivacion, accion,
     pending: () => dirty.size + del.size,
     start() { if (dirty.size && getUrl()) schedule(); else status(getUrl() ? 'ok' : 'off'); }
   };

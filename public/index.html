@@ -216,7 +216,7 @@ function load(todo){ // todo = botón «Recargar»: vuelve a leer también la bi
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
-    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();
+    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=function(){load(true)}});
 }
 function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
@@ -232,6 +232,20 @@ function badgeBandeja(){
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&LOADED&&(Date.now()-LOADED>120000||(DIA&&DIA!==today()))&&!$('drawer').classList.contains('open')&&!Llamar.pendiente()&&!notaPend())load()});
 /* cambio de día: si la pantalla se quedó abierta de ayer, la cola y los contadores se recalculan solos (los pendientes de ayer pasan primero) */
 setInterval(function(){if(LOADED&&DIA&&DIA!==today()&&!$('drawer').classList.contains('open')&&!notaPend())load()},60000);
+
+/* lo que marcó el dealer desde su enlace de citas: se trae solo, y solo si hay citas recientes (no lee la base de datos) */
+function marcasDealer(){
+  var t=today(),d=agMas(t,-14);
+  if(!LOADED||document.hidden||S.sinMarcas||!S.leads.some(function(l){var c=String(l.citaFecha||'').substring(0,10);return c>=d&&c<=t}))return;
+  window.api.traerMarcas().then(function(L){
+    if(!L.length)return;
+    L.forEach(replaceLead);S.colaItems=null;
+    toast(L.length===1?'El dealer marcó la cita de '+(L[0].nombre||'un lead')+': '+agEstado(L[0])[1].toLowerCase()+(/^s/i.test(L[0].cierre||'')?' y compró':''):'El dealer marcó '+L.length+' citas');
+    if(!$('drawer').classList.contains('open'))liveRepinta();
+  }).catch(function(e){if(hojaVieja(e))S.sinMarcas=true}); // script sin actualizar: no se vuelve a preguntar
+}
+function hojaVieja(e){return /Acción no permitida/.test(e&&e.message||'')}
+setInterval(marcasDealer,300000);
 
 // ---------- filtros ----------
 function filtersHtml(id,withStage){
@@ -1291,7 +1305,8 @@ function renderAgenda(){
   var cnt={as:0,na:0,re:0,pe:0,sm:0};L.forEach(function(l){cnt[agEstado(l)[0]]++});
   var h='<div class="ag-bar"><div class="ag-nav"><button type="button" class="btn s" data-ag="-7" title="Semana anterior">&lsaquo;</button><button type="button" class="btn s" data-ag="hoy">Esta semana</button><button type="button" class="btn s" data-ag="7" title="Semana siguiente">&rsaquo;</button>'+
     '<b>Del '+fCorta(ag.lunes)+' al '+fCorta(dom)+'</b></div>'+
-    '<label>Vendedor <select id="agOwner"><option value="">Todos</option>'+Object.keys(owners).sort().map(function(o){return '<option'+(o===ag.owner?' selected':'')+'>'+esc(o)+'</option>'}).join('')+(ag.owner&&!owners[ag.owner]?'<option selected>'+esc(ag.owner)+'</option>':'')+'</select></label></div>'+
+    '<label>Vendedor <select id="agOwner"><option value="">Todos</option>'+Object.keys(owners).sort().map(function(o){return '<option'+(o===ag.owner?' selected':'')+'>'+esc(o)+'</option>'}).join('')+(ag.owner&&!owners[ag.owner]?'<option selected>'+esc(ag.owner)+'</option>':'')+'</select></label>'+
+    '<button type="button" class="btn s" data-cit="ver" aria-expanded="'+!!S.citAb+'">Enlace para el dealer</button></div>'+(S.citAb?citBox():'')+
     '<div class="ag-k"><span><b>'+L.length+'</b> '+(L.length===1?'cita':'citas')+'</span><span class="as"><b>'+cnt.as+'</b> asistieron</span><span class="na"><b>'+cnt.na+'</b> no asistieron</span><span class="re"><b>'+cnt.re+'</b> por reagendar</span><span class="pe"><b>'+cnt.pe+'</b> pendientes</span>'+(cnt.sm?'<span class="sm"><b>'+cnt.sm+'</b> sin marcar</span>':'')+'</div>'+
     '<div class="ag-w">';
   for(var i=0;i<7;i++){
@@ -1305,8 +1320,24 @@ function renderAgenda(){
   el.innerHTML=h+'</div>';
   $('agOwner').onchange=function(){ag.owner=this.value;lsSet('ag_owner',ag.owner);renderAgenda()};
 }
+/* enlace con el que el dealer marca la asistencia sin abrir la hoja */
+function citBox(){
+  return '<div class="cl-link" id="citBox"><div><b>Enlace para el dealer</b><span>'+esc(S.citErr||'Ahí ven sus citas y marcan «Asistió», «Compró» o «No asistió» sin abrir la hoja. Lo que marquen llega solo a este CRM. No muestra teléfonos ni correos.')+'</span></div>'+
+    (S.citErr?'':'<input readonly aria-label="Enlace para el dealer" value="'+esc(S.citK?linkCitas():'Creando enlace…')+'">'+(S.citK?'<button type="button" class="btn s p" data-cit="copia">Copiar enlace</button><a class="btn s" target="_blank" rel="noopener" href="'+esc(linkCitas())+'">Abrir</a><button type="button" class="btn s bad" data-cit="nueva" title="Crea un enlace nuevo; el anterior deja de funcionar">Cambiar enlace</button>':''))+'</div>';
+}
+function linkCitas(){return location.origin+'/citas.html?k='+S.citK}
+function citClave(nueva){
+  S.citErr='';
+  return window.api.claveCitas(nueva).then(function(k){S.citK=k;if(nueva)toast('Enlace nuevo creado')},function(e){S.citErr=hojaVieja(e)?'Para usarlo hay que actualizar el Apps Script de la hoja: pega el Code.gs nuevo y ve a Implementar → Administrar implementaciones → editar → nueva versión.':'No se pudo crear el enlace: '+(e.message||e)}).then(renderAgenda);
+}
 document.addEventListener('click',function(e){
   if(!e.target.closest||!e.target.closest('#agBody'))return;
+  var ci=e.target.closest('[data-cit]');
+  if(ci){var q=ci.dataset.cit;
+    if(q==='ver'){S.citAb=!S.citAb;renderAgenda();if(S.citAb&&!S.citK)citClave()}
+    else if(q==='copia')copyTxt(linkCitas(),'Enlace copiado');
+    else if(confirm('Se crea un enlace nuevo y el anterior deja de funcionar. ¿Continuar?')){ci.disabled=true;citClave(true)}
+    return}
   var n=e.target.closest('[data-ag]');
   if(n){var v=n.dataset.ag;S.ag.lunes=v==='hoy'?agLunes(today()):agMas(S.ag.lunes,+v);renderAgenda();return}
   var b=e.target.closest('[data-asis]'),c=e.target.closest('.ag-c');if(!c)return;

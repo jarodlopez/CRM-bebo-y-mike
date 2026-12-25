@@ -5,6 +5,7 @@ import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, w
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { createApi, segPendiente, tareaViva, citaViva, topeLlamadas, llamadasSinResp, waPrimero, conWaPrimero, intentosDe, horasLlamada, otraHora, primerContacto, FRANJAS } from "./core.js";
 import { createSheetSync } from "./sheet.js";
+import { SHEET_URL } from "./hoja-url.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw",
@@ -65,9 +66,6 @@ window.bandejaCargar = async (items) => {
 };
 
 // ---- Envío a la hoja de Invicta (Apps Script apps-script/Code.gs) ----
-// URL de la implementación (Implementar -> Administrar implementaciones -> URL de la aplicación web). Si se deja vacía,
-// el botón "Hoja" la pide una vez y la guarda en este navegador.
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwSHWvLoEKwNZGJyIZgSyUp9lIkxI1bXVA1XDUpBDiWeY00-bTAx7MB1Fc9FWI8I9hnpA/exec';
 const ls = { getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* bloqueado */ } } };
 const sheetUrl = () => SHEET_URL || ls.getItem('sheetUrl') || '';
@@ -96,9 +94,12 @@ window.sheetSync = async () => {
 core.traerHoja = () => sheet.traer();
 core.publicarInvicta = (mes) => sheet.publicar(mes);
 core.moverReactivacion = (dry) => sheet.moverReactivacion(dry);
+// Citas del dealer: la clave de su enlace (nueva = la anterior deja de funcionar) y lo que haya marcado desde ahí
+core.claveCitas = async (nueva) => (await sheet.accion('claveCitas', { nueva: !!nueva })).clave;
+core.traerMarcas = async () => core.aplicarMarcas((await sheet.accion('marcas')).marcas);
 // Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
 const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id],
-  bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0] };
+  bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0], traerMarcas: (r) => r.map((l) => l.id) };
 
 // La interfaz llama a window.api.<función>(...) y recibe una promesa
 window.api = {};
@@ -108,9 +109,10 @@ Object.keys(core).forEach((k) => {
   window.api[k] = async (...args) => {
     try {
       const r = await core[k](...args);
-      if (MARCA[k]) sheet.mark(MARCA[k](r, args));
+      const ids = MARCA[k] ? MARCA[k](r, args) : [];
+      if (ids.length) sheet.mark(ids);
       if (k === 'deleteLeads') sheet.borrar(r.ids);
-      if (MARCA[k] || ['importCsv', 'deleteLeads', 'reactivarLeads', 'traerHoja', 'bandejaCargar'].indexOf(k) !== -1) window.dispatchEvent(new Event('datoscambiaron'));
+      if (ids.length || ['importCsv', 'deleteLeads', 'reactivarLeads', 'traerHoja', 'bandejaCargar'].indexOf(k) !== -1) window.dispatchEvent(new Event('datoscambiaron'));
       // la interfaz recibe copias: si modificara los objetos de la caché de core.js, updateLead no vería el cambio de estatus y no lo registraría
       return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
     } catch (e) {

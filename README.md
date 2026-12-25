@@ -28,11 +28,11 @@ Crea su usuario en Authentication y agrega su correo en la lista de `firestore.r
 El CRM manda a la hoja **todos los leads** (marca "SI ✅" en Agendamiento a los agendados) y los conteos del **Reporte FDL**.
 1. Abre el archivo "Reporte Bebo & Mike - Invicta" → Extensiones → Apps Script → pega `apps-script/Code.gs` (revisa `ALLOWED_EMAILS`).
 2. Implementar → Nueva implementación → Aplicación web → Ejecutar como **Yo**, acceso **Cualquier persona** → copia la URL que termina en `/exec`.
-3. En el CRM pulsa **Hoja: conectar** y pega la URL (se guarda en ese navegador; o ponla en `SHEET_URL` de `public/app.js`).
+3. En el CRM pulsa **Hoja: conectar** y pega la URL (se guarda en ese navegador; o ponla en `public/hoja-url.js`, que también la usa la página del dealer).
 4. Desde ahí cada cambio se envía solo a los pocos segundos. El botón **Hoja** hace una sincronización completa y muestra el estado.
 
 Cómo escribe: cada lead va a la primera fila en blanco de "Agendamientos <Mes>" (según la columna Prospecto) con las 8 columnas de Invicta;
-si ya existe (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila. **Asistencia y Cierre - Pago nunca se tocan.**
+si ya existe (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila. **Asistencia y Cierre - Pago solo se escriben si el CRM trae un valor o si el dealer los marca desde su enlace.**
 Dos clientes con el mismo nombre y distinto teléfono o correo van en filas distintas.
 El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en todos los reportes. Si cambias el script, vuelve a Implementar → Administrar implementaciones → editar → nueva versión.
 
@@ -52,6 +52,10 @@ El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en
 - **Pegar formulario** (nuevo lead): pega el formulario de Meta y detecta nombre, teléfono, correo, vehículo y notas.
 - **Reporte:** cierre de gestión (agendamientos del día, seguimientos pendientes, resultados) e inicio de gestión.
 - **Reporte Invicta:** tabla FDL del mes + agendados; «Publicar» la escribe en la hoja.
+- **Enlace para el dealer (Agenda):** página para el celular (`public/citas.html`) donde el dealer ve las citas de los últimos 14 días y los próximos 7 y marca «Asistió», «Compró» o «No asistió», sin iniciar sesión y sin abrir la hoja. No muestra teléfonos ni correos.
+  - Lo marcado se escribe en Asistencia y Cierre - Pago, y llega solo al CRM (al abrirlo y cada 5 minutos). «No asistió» pasa el lead a Por reagendar con su tarea; «Compró» avisa para pasarlo a Ganado. No cuenta como gestión tuya.
+  - Si después de marcar se reagenda la cita, la nueva vuelve a salir sin marcar. «Cambiar enlace» crea otro y el anterior deja de funcionar.
+  - La clave y las marcas se guardan en las propiedades del Apps Script (hace falta la versión `v5` o superior).
 - **Traer de Invicta:** incorpora al CRM las filas nuevas que agregue el dealer en «Agendamientos <Mes>» y trae Asistencia y Cierre - Pago. Las filas nuevas vuelven a la hoja con su CRM ID, sin duplicarse.
 Tras actualizar `apps-script/Code.gs` hay que volver a implementar (Administrar implementaciones → editar → nueva versión).
 

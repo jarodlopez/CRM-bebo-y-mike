@@ -752,3 +752,41 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     assert.deepStrictEqual(r, { WhatsApp: { n: 2, resp: 1, cita: 1, ll: 1 }, Llamada: { n: 1, resp: 1, cita: 1, ll: 2 }, enPlazo: 1 }); }
   console.log('tope de llamadas, WhatsApp primero, mejor hora y primer contacto OK');
 }
+
+// --- asistencia: una cita nueva quita el «No asistió» de la anterior, corregirlo deshace la regla y lo que marca el dealer no cuenta como gestión propia
+{
+  const fs = await import('./fake_fs.js?asistencia'), a = createApi({ fs, db: {}, getEmail: () => 'yo@x.com' }); await a.getBootstrap();
+  const dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); }, CC = 'Confirmación de cita', NO = 'NO 🚫', SI = 'SI ✅';
+  const mk = async (nombre, campos) => { const l = await a.createLead({ nombre, whatsapp: '7875550311' + nombre.length }); return a.updateLead(l.id, campos); };
+  const regla = (l) => (l.tareas || []).filter((t) => t.por === 'sistema' && !t.hecha).length;
+  // cita nueva después de un «No asistió»: queda limpia para mañana (recordatorio) y para el día de la cita
+  let l = await mk('Uno Prueba', { etapa: CC, citaFecha: dK(-1) + 'T10:00' }); l = await a.updateLead(l.id, { asistencia: NO }); assert.deepStrictEqual([l.etapa, regla(l)], ['Por reagendar', 1]);
+  l = await a.updateLead(l.id, { etapa: CC, citaFecha: dK(1) + 'T10:00' }); assert.strictEqual(l.asistencia, '');
+  // la hoja sigue diciendo «NO» de la cita anterior: al traer de la hoja no vuelve, pero lo que el dealer escriba nuevo sí llega
+  const traer = async (asistencia) => { await a.importDesdeHoja([{ id: l.id, nombre: l.nombre, asistencia }]); return fs.store.data.leads[l.id].asistencia; };
+  assert.deepStrictEqual([await traer(NO), await traer('Reagendar')], ['', 'Reagendar']); Object.assign(fs.store.data.leads[l.id], { asistencia: '' }); await a.getBootstrap();
+  const c = (await a.getCola()).items.find((i) => i.id === l.id); assert.deepStrictEqual([c.motivo, c.canal], ['recordatorio', 'WhatsApp']);
+  // si no cambia la fecha, o la fecha nueva ya pasó, o la asistencia viene en el mismo cambio, no se toca
+  let m = await mk('Dos Prueba', { etapa: CC, citaFecha: dK(-3) + 'T10:00' }); m = await a.updateLead(m.id, { asistencia: 'Reagendar' });
+  m = await a.updateLead(m.id, { citaFecha: dK(-3) + 'T10:00', vehiculo: 'Mirage' }); assert.strictEqual(m.asistencia, 'Reagendar'); m = await a.updateLead(m.id, { citaFecha: dK(-2) + 'T10:00' }); assert.strictEqual(m.asistencia, 'Reagendar');
+  m = await a.updateLead(m.id, { citaFecha: dK(2) + 'T10:00', asistencia: 'Reagendar' }); assert.strictEqual(m.asistencia, 'Reagendar');
+  // corregir un «No asistió» marcado por error: vuelve a su etapa, se quita la tarea y los reportes quedan como estaban, sin contar otro agendamiento
+  let n = await mk('Tres Prueba', { etapa: CC, citaFecha: dK(-1) + 'T10:00' });
+  const f0 = JSON.stringify((await a.getFdl()).dias), k0 = (await a.getControl()).hoy.agend; await a.updateLead(n.id, { asistencia: NO }); n = await a.updateLead(n.id, { asistencia: SI });
+  assert.deepStrictEqual([n.etapa, regla(n)], [CC, 0]); assert.deepStrictEqual([JSON.stringify((await a.getFdl()).dias), (await a.getControl()).hoy.agend], [f0, k0]);
+  // si la etapa la puso la persona (no hay tarea de la regla), no se mueve
+  let o = await mk('Cuatro Prueba', { etapa: 'Por reagendar', citaFecha: dK(-1) + 'T10:00' }); Object.assign(fs.store.data.leads[o.id], { asistencia: NO }); await a.getBootstrap(); o = await a.updateLead(o.id, { asistencia: SI }); assert.strictEqual(o.etapa, 'Por reagendar');
+  // lo que marca el dealer
+  const p = await mk('Cinco Prueba', { etapa: CC, citaFecha: dK(-1) + 'T10:00', ultimoContacto: dK(-2) }), q = await mk('Seis Prueba', { etapa: CC, citaFecha: dK(-1) + 'T10:00' }), r = await mk('Siete Prueba', { etapa: CC, citaFecha: dK(1) + 'T10:00' });
+  const t1 = new Date(Date.now() - 6e5).toISOString(), t2 = new Date(Date.now() - 3e5).toISOString(), cuenta = async () => { const d = (await a.getFdl()).dias[dK(0)]; return [d.nuevos, d.seg, d.prop, d.agend, JSON.stringify((await a.getControl()).hoy)]; }, antes = await cuenta(), com = fs.store.commits;
+  const h = await a.aplicarMarcas({ [p.id]: { v: 'no', t: t1 }, [q.id]: { v: 'compro', t: t1 }, [r.id]: { v: 'si', t: t1 }, borrado: { v: 'si', t: t1 }, [l.id]: { v: 'raro', t: t1 } });
+  assert.deepStrictEqual(h.map((x) => [x.nombre, x.etapa, x.asistencia, x.cierre, x.marcaT]), [['Cinco Prueba', 'Por reagendar', NO, '', t1], ['Seis Prueba', CC, SI, SI, t1]], 'la cita de mañana, el lead borrado y un valor raro se ignoran');
+  assert.strictEqual(fs.store.commits, com + 2); assert.match(h[0].historial, /^\[\d\d\/\d\d\/\d{4} \d\d:\d\d\] Dealer: No asistió a la cita/); assert.strictEqual(regla(h[0]), 1); assert.strictEqual(h[0].ultimoContacto, dK(-2), 'no es un contacto tuyo');
+  antes[3]--; assert.deepStrictEqual(await cuenta(), antes, 'ni cuenta en tus números (como siempre, quien no asistió deja de contar como agendado)');
+  assert.strictEqual((await a.aplicarMarcas({ [p.id]: { v: 'no', t: t1 } })).length, 0, 'cada marca se aplica una vez');
+  // si «Traer de Invicta» llegó antes que la marca, el «NO» entra sin la regla: la marca la completa, sin repetir la tarea si ya estaba
+  const w = await mk('Ocho Prueba', { etapa: CC, citaFecha: dK(-1) + 'T10:00' }); await a.importDesdeHoja([{ id: w.id, nombre: w.nombre, asistencia: NO }]); const w2 = (await a.aplicarMarcas({ [w.id]: { v: 'no', t: t1 } }))[0]; assert.deepStrictEqual([w2.etapa, regla(w2)], ['Por reagendar', 1]);
+  const z = await mk('Nueve Prueba', { etapa: CC, citaFecha: dK(-1) + 'T10:00' }); await a.updateLead(z.id, { asistencia: NO }); const z2 = (await a.aplicarMarcas({ [z.id]: { v: 'no', t: t1 } }))[0]; assert.deepStrictEqual([z2.etapa, regla(z2)], ['Por reagendar', 1]);
+  const s = (await a.aplicarMarcas({ [q.id]: { v: 'si', t: t2, b: 1 } }))[0]; assert.deepStrictEqual([s.asistencia, s.cierre], [SI, ''], 'corrigió «Compró» por «Asistió»');
+  console.log('asistencia y marcas del dealer OK');
+}

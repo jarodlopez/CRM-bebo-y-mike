@@ -27,6 +27,10 @@ const CSV = 'Fecha de creación,Nombre,Correo electrónico,Origen,Canal,Etapa,Pr
 const SHEET_OK = '{"ok":true,"result":{"nuevos":0,"actualizados":0,"omitidos":0,"diasEscritos":0,"filas":[]}}';
 const srv = spawn('node', [path.join(ROOT, 'serve.js')], { stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r) => srv.stdout.once('data', r));
+const hoja = {}, pedidos = []; // hoja.<acción> = (cuerpo) => resultado, para simular el Apps Script · pedidos = lo que se le mandó
+const responde = (r) => { const b = JSON.parse(r.request().postData() || '{}'); pedidos.push(b); let body = SHEET_OK;
+  if (hoja[b.action]) { try { body = JSON.stringify({ ok: true, result: hoja[b.action](b) }); } catch (e) { body = JSON.stringify({ ok: false, error: e.message }); } }
+  return r.fulfill({ body, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }); };
 let reportePdfHtmlT;
 const ok = (c, m) => { if (!c) throw new Error('FALLÓ: ' + m); console.log('OK:', m); };
 let browser;
@@ -38,7 +42,7 @@ try {
   for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-auth.js', FAKE_AUTH], ['firebase-firestore.js', FS]])
     await pg.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
   await pg.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-  await pg.route('**/script.google.com/**', (r) => r.fulfill({ body: SHEET_OK, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }));
+  await pg.route('**/script.google.com/**', responde);
   await pg.goto('http://127.0.0.1:3113/', { waitUntil: 'commit' });
   await pg.waitForSelector('#login:not(.hide)');
   await pg.fill('#lgEmail', 'jarod@gmail.com'); await pg.fill('#lgPass', 'mala'); await pg.click('#lgBtn');
@@ -510,6 +514,41 @@ try {
   await pg.waitForSelector('.ag-c.as[data-id="' + aid + '"]', { timeout: 8000 });
   ok(await pg.evaluate((id) => /^SI/.test(byId(id).asistencia), aid), 'Agenda: marcar Asistió guarda la asistencia');
   if (SH) { await shot('pc-agenda'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-agenda'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
+  // enlace del dealer: si el Apps Script no está actualizado, dice qué hacer; si lo está, da el enlace
+  hoja.claveCitas = () => { throw new Error('Acción no permitida'); };
+  await pg.click('[data-cit=ver]'); await pg.waitForFunction(() => /editar → nueva versión/.test(document.getElementById('citBox').textContent), null, { timeout: 8000 });
+  ok((await pg.locator('#citBox input').count()) === 0, 'Agenda: con el Apps Script sin actualizar, el enlace del dealer explica qué hacer'); await pg.click('[data-cit=ver]'); ok((await pg.locator('#citBox').count()) === 0, 'Agenda: el recuadro del enlace se cierra');
+  hoja.claveCitas = (b) => ({ clave: (b.nueva ? 'b' : 'a').repeat(64) }); await pg.click('[data-cit=ver]'); await pg.waitForSelector('#citBox [data-cit=copia]', { timeout: 8000 });
+  ok(/\/citas\.html\?k=a{64}$/.test(await pg.inputValue('#citBox input')), 'Agenda: enlace para el dealer');
+  if (SH) { await shot('pc-agenda-enlace'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-agenda-enlace'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
+  await pg.click('[data-cit=nueva]'); await pg.waitForFunction(() => /k=b{64}$/.test((document.querySelector('#citBox input') || {}).value || ''), null, { timeout: 8000 }); ok(true, 'Agenda: «Cambiar enlace» crea otro');
+  // la página del dealer
+  { const cit = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SH ? 2 : 1 }); cit.on('pageerror', (e) => errs.push('citas: ' + e));
+    await cit.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' })); await cit.route('**/script.google.com/**', responde);
+    const k = await pg.evaluate(() => [-3, -1, 0, 1].map((n) => agMas(today(), n))), C = (id, nombre, cita, estado, vehiculo, vendedor) => ({ id, nombre, cita, estado, vehiculo: vehiculo || '', vendedor: vendedor || '' });
+    const L = [C('c1', 'Prueba <b>U.', k[0] + 'T11:00', 'si', 'Mirage', 'Tricia'), C('c2', 'Luis E.', k[1] + 'T16:00', ''), C('c3', 'Carmen R.', k[2] + 'T00:30', '', 'Outlander Sport', 'Ricardo'), C('c4', 'Prueba D.', k[2] + 'T15:00', '', 'Eclipse Cross'), C('c5', 'Prueba T.', k[3], '', 'Outlander')];
+    hoja.citas = () => { throw new Error('Este enlace ya no funciona. Pide uno nuevo.'); };
+    await cit.goto('http://127.0.0.1:3113/citas.html?k=viejo', { waitUntil: 'commit' }); await cit.waitForSelector('#ciRef', { timeout: 8000 }); ok(/ya no funciona/.test(await cit.innerText('#citas')), 'página del dealer: un enlace cambiado lo dice');
+    hoja.citas = () => ({ hoy: k[2], citas: L }); pedidos.length = 0; await cit.goto('http://127.0.0.1:3113/citas.html?k=' + 'b'.repeat(64), { waitUntil: 'commit' }); await cit.waitForSelector('.ci-c', { timeout: 8000 });
+    ok((await cit.locator('.ci h2').allInnerTexts()).join('|') === 'Citas de hoy 2|Días anteriores, por marcar 1|Próximas 1|Ya marcadas 1' && /3 citas por marcar/.test(await cit.innerText('.ci-t')), 'página del dealer: citas de hoy, anteriores, próximas y ya marcadas');
+    ok(/Hoy · 12:30 am/.test(await cit.innerText('[data-id=c3]')) && /Outlander Sport · con Ricardo/.test(await cit.innerText('[data-id=c3]')) && /Ayer · 4:00 pm/.test(await cit.innerText('[data-id=c2]')) && /^Prueba T\.\s+Mañana\s/.test(await cit.innerText('[data-id=c5]')) && (await cit.locator('[data-id=c5] button').count()) === 0, 'página del dealer: día y hora de cada cita; las que vienen no se pueden marcar');
+    ok(/Prueba <b>U\./.test(await cit.innerText('[data-id=c1]')) && pedidos.length === 1 && pedidos[0].action === 'citas' && pedidos[0].clave === 'b'.repeat(64) && !pedidos[0].token, 'página del dealer: abrirla solo lee, con la clave y sin sesión');
+    if (SH) await cit.screenshot({ path: path.join(SH, 'dealer-citas.png'), fullPage: true });
+    ok(await cit.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.ci-b button')].every((b) => b.getBoundingClientRect().height >= 44)), 'página del dealer: cabe en el celular y los botones son grandes');
+    hoja.marcarCita = () => { throw new Error('No encuentro esa cita. Actualiza la página.'); }; await cit.click('[data-id=c3] [data-v=si]'); await cit.waitForSelector('[data-id=c3] .ci-x', { timeout: 8000 });
+    ok(/No encuentro esa cita/.test(await cit.innerText('[data-id=c3]')) && (await cit.locator('[data-id=c3] [data-v]').count()) === 3, 'página del dealer: si no se guarda lo dice y deja intentarlo otra vez');
+    hoja.marcarCita = (b) => { L.find((x) => x.id === b.id).estado = b.valor; return { estado: b.valor }; }; await cit.click('[data-id=c3] [data-v=compro]'); await cit.waitForSelector('[data-id=c3] .ci-e', { timeout: 8000 });
+    const p = pedidos[pedidos.length - 1]; ok(p.action === 'marcarCita' && p.id === 'c3' && p.valor === 'compro' && /Asistió y compró/.test(await cit.innerText('[data-id=c3]')) && /2 citas por marcar/.test(await cit.innerText('.ci-t')) && /Ya marcadas 2/.test(await cit.innerText('#citas')), 'página del dealer: marcar «Compró»');
+    await cit.click('[data-id=c3] [data-cambia]'); await cit.click('[data-id=c3] [data-v=no]'); await cit.waitForFunction(() => /No asistió/.test((document.querySelector('[data-id=c3] .ci-e') || {}).textContent || ''), null, { timeout: 8000 }); ok(true, 'página del dealer: «Cambiar» corrige lo marcado');
+    if (SH) await cit.screenshot({ path: path.join(SH, 'dealer-citas-2.png'), fullPage: true });
+    await cit.goto('http://127.0.0.1:3113/citas.html', { waitUntil: 'commit' }); await cit.waitForFunction(() => /Falta la clave/.test(document.getElementById('citas').textContent), null, { timeout: 8000 }); ok(true, 'página del dealer: sin clave no carga nada'); await cit.close(); await pg.bringToFront(); }
+  // lo que marcó el dealer llega solo al CRM
+  hoja.marcas = () => ({ marcas: { [aid]: { v: 'compro', t: new Date().toISOString() } } }); await pg.evaluate(() => marcasDealer());
+  await pg.waitForFunction((id) => /^SI/.test(byId(id).cierre) && /El dealer marcó la cita de .*: asistió y compró/.test(document.getElementById('toast').textContent), aid, { timeout: 8000 });
+  ok(await pg.evaluate((id) => /Dealer: Asistió y compró/.test(byId(id).historial) && JSON.parse(localStorage.getItem('sheetDirty') || '[]').includes(id) && nbaDe(byId(id)).t === 'Compró: pasarlo a Ganado' && alertasExtra().some((x) => x.k === 'comp' && x.L[0].id === id), aid), 'CRM: lo que marcó el dealer llega solo, queda en el historial y sugiere pasarlo a Ganado');
+  hoja.marcas = () => { throw new Error('Acción no permitida'); }; await pg.evaluate(() => marcasDealer()); await pg.waitForFunction(() => S.sinMarcas, null, { timeout: 8000 }); pedidos.length = 0; await pg.evaluate(() => marcasDealer()); await pg.waitForTimeout(200);
+  ok(!pedidos.some((x) => x.action === 'marcas'), 'CRM: con el Apps Script sin actualizar no insiste ni molesta'); await pg.evaluate(async (id) => { replaceLead(await api.updateLead(id, { cierre: '' })); renderAgenda(); }, aid);
+  await pg.click('[data-cit=ver]');
   await pg.click('[data-ag="7"]'); ok(await pg.locator('.ag-c[data-id="' + aid + '"]').count() === 0, 'Agenda: pasar a la semana siguiente');
   await pg.click('[data-ag=hoy]'); await pg.waitForSelector('.ag-c[data-id="' + aid + '"]');
   await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#rsBoard .rs-camp', { timeout: 8000 });

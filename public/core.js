@@ -190,8 +190,8 @@ const TIPOS = ['Llamada', 'WhatsApp', 'Email'];
 const FIELDS = ['fecha', 'nombre', 'correo', 'origen', 'formulario', 'canal', 'etapa', 'propietario', 'etiquetas',
   'telefono', 'telefono2', 'whatsapp', 'prioridad', 'ultimoContacto', 'proximo', 'historial',
   'vehiculo', 'citaFecha', 'proxAccion', 'reactivado', 'asistencia', 'cierre', 'ultIntento', 'ultResultado',
-  'cargado', 'ultRespuesta', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia', 'etapaDesde', 'colaHecha',
-  'pfCuando', 'pfPago', 'pfCredito', 'pfPronto', 'pfMensual', 'pfTrade']; // colaHecha = último día en que se completó en la cola sin registrar contacto · cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
+  'cargado', 'ultRespuesta', 'marcaT', 'asisAnt', 'reintegro', 'reactivacionFecha', 'reactivacionMotivo', 'secuencia', 'etapaDesde', 'colaHecha',
+  'pfCuando', 'pfPago', 'pfCredito', 'pfPronto', 'pfMensual', 'pfTrade']; // marcaT = hora de la última marca del dealer (enlace de citas) que ya se aplicó · asisAnt = asistencia de la cita anterior, que sigue escrita en la hoja · colaHecha = último día en que se completó en la cola sin registrar contacto · cargado = día en que entró al CRM (distinto de «fecha», la del formulario): el plazo de 7 días cuenta desde aquí
 const NUMS = ['intentos', 'llamadas', 'whatsapps', 'emails', 'intentosDia']; // contadores (intentosDia vale solo si ultIntento es hoy)
 const CONTADOR = { Llamada: 'llamadas', WhatsApp: 'whatsapps', Email: 'emails' };
 // campos que se pueden editar desde la interfaz
@@ -368,7 +368,7 @@ export function sheetLead(l) {
     telefono: l.whatsapp || l.telefono || l.telefono2 || '', correo: l.correo, fecha: l.fecha,
     proximo: l.proximo, ultimo: l.ultimoContacto, notas: str(l.historial).split('\n')[0].replace(/^\[[^\]]*\]\s*(?:[\w.-]+:\s*)?/, ''),
     asistencia: l.asistencia, cierre: l.cierre, vehiculo: l.vehiculo, citaFecha: l.citaFecha, proxAccion: l.proxAccion, reactivado: l.reactivado,
-    llamadas: l.llamadas, whatsapps: l.whatsapps, emails: l.emails, ultIntento: l.ultIntento, intentosDia: l.intentosDia, ultResultado: l.ultResultado
+    llamadas: l.llamadas, whatsapps: l.whatsapps, emails: l.emails, ultIntento: l.ultIntento, intentosDia: l.intentosDia, ultResultado: l.ultResultado, marcaT: l.marcaT
   };
 }
 
@@ -583,27 +583,51 @@ export function createApi({ fs, db, getEmail, onLive }) {
       return { reactivados: hechos.length, ids: hechos.map((a) => a.id) };
     },
 
-    async updateLead(id, patch) {
+    /** auto (opcional, lo usa el propio CRM) = { marcaT, nota }: el cambio no lo hizo quien trabaja el lead, así que no cuenta como gestión suya. */
+    async updateLead(id, patch, auto) {
       await ensureLeads();
       const before = getLead(id);
-      const p = pick(patch);
+      const p = pick(patch), corrige = 'asistencia' in p && /^no/.test(normName(before.asistencia)) && !/^(no|reagendar)/.test(normName(p.asistencia));
+      // cita nueva: el «No asistió» o «Reagendar» era de la anterior (si se queda, la cita nueva no sale en la cola ni en el recordatorio)
+      if (!('asistencia' in p) && p.citaFecha && p.citaFecha !== str(before.citaFecha) && diaDe(p.citaFecha) >= dayKey(new Date()) && /^(no|reagendar)/.test(normName(before.asistencia))) { p.asistencia = ''; p.asisAnt = str(before.asistencia); }
       // regla: la cita quedó en «No asistió» → tarea de llamada para reagendar mañana y, si estaba en Confirmación de cita, pasa a Por reagendar
       let tareas = null;
-      if (seqCfg.reglas.noAsistio && 'asistencia' in p && /^no/.test(normName(p.asistencia)) && !/^no/.test(normName(before.asistencia))) {
+      if (seqCfg.reglas.noAsistio && 'asistencia' in p && /^no/.test(normName(p.asistencia)) && (!/^no/.test(normName(before.asistencia)) || (auto && before.etapa === CONFIG.STAGE_CITA))) { // auto: el «No» ya pudo llegar de la hoja, sin pasar por esta regla
         if (!p.etapa && before.etapa === CONFIG.STAGE_CITA) p.etapa = 'Por reagendar';
         const nueva = { id: nuevoToken().substring(0, 10), tipo: 'Llamada', fecha: addDays(dayKey(new Date()), 1), hora: '', nota: 'No asistió a la cita: llamar para reagendar', hecha: false, por: 'sistema' };
         tareas = (before.tareas || []).concat([nueva]); while (tareas.length > 40) { const i = tareas.findIndex((x) => x.hecha); tareas.splice(i === -1 ? 0 : i, 1); }
       }
+      // se corrige un «No asistió»: se deshace lo que puso esa regla (la etapa y la tarea de reagendar)
+      let deshace = false;
+      if (corrige && !p.etapa && before.etapa === 'Por reagendar') {
+        const quedan = (before.tareas || []).filter((x) => x.hecha || x.por !== 'sistema' || !/^No asistió a la cita/.test(x.nota));
+        if (quedan.length < (before.tareas || []).length) { p.etapa = CONFIG.STAGE_CITA; tareas = quedan; deshace = true; }
+      }
+      if (auto) { p.marcaT = str(auto.marcaT); p.historial = prepend(before.historial, '[' + stampDMY(new Date()) + '] Dealer: ' + auto.nota); }
       // guardar la ficha manda siempre la etapa: solo cuenta como gestión si de verdad cambió
-      if (p.etapa && p.etapa !== str(before.etapa) && p.etapa !== CONFIG.STAGES[0] && !('ultimoContacto' in (patch || {}))) p.ultimoContacto = dayKey(new Date());
+      if (!auto && !deshace && p.etapa && p.etapa !== str(before.etapa) && p.etapa !== CONFIG.STAGES[0] && !('ultimoContacto' in (patch || {}))) p.ultimoContacto = dayKey(new Date());
       if (p.etapa && p.etapa !== str(before.etapa)) p.etapaDesde = dayKey(new Date()); // para medir cuánto lleva en la etapa
       const after = Object.assign({}, before, p, tareas ? { tareas } : {});
       const ops = [];
       if (Object.keys(p).length) ops.push(['update', doc(db, 'leads', before.id), tareas ? Object.assign({}, p, { tareas }) : p]);
-      changeOps(before, after, p).forEach((o) => ops.push(o));
+      changeOps(before, after, p, auto || deshace ? { masivo: true } : null).forEach((o) => ops.push(o)); // masivo = los reportes no lo cuentan como gestión ni como agendamiento
       await commit(ops);
       cache.set(after.id, after);
       return after;
+    },
+
+    /** Citas que marcó el dealer desde su enlace: { idLead: { v: 'si' | 'no' | 'compro', t, b } } (ver Code.gs). Cada marca se aplica una vez y solo si es de la cita que el lead tiene hoy. */
+    async aplicarMarcas(marcas) {
+      await ensureLeads();
+      const TXT = { si: 'Asistió a la cita', no: 'No asistió a la cita', compro: 'Asistió y compró' }, hechos = [];
+      for (const id of Object.keys(marcas || {})) {
+        const l = cache.get(id), m = marcas[id];
+        if (!l || !TXT[m.v] || str(m.t) <= l.marcaT || !diaDe(l.citaFecha) || dayKey(new Date(m.t)) < diaDe(l.citaFecha)) continue;
+        const p = { asistencia: m.v === 'no' ? 'NO 🚫' : 'SI ✅' };
+        if (m.v === 'compro') p.cierre = 'SI ✅'; else if (m.b) p.cierre = '';
+        hechos.push(await api.updateLead(id, p, { marcaT: m.t, nota: TXT[m.v] }));
+      }
+      return hechos;
     },
 
     /** Secuencias, plantillas de mensajes y reglas: un solo documento compartido por todo el equipo (una escritura). */
@@ -822,7 +846,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const cur = r.id ? cache.get(String(r.id)) : null;
         if (cur) {
           const p = {};
-          ['asistencia', 'cierre'].forEach((k) => { const v = str(r[k]).trim(); if (v && v !== cur[k]) p[k] = v; });
+          ['asistencia', 'cierre'].forEach((k) => { const v = str(r[k]).trim(); if (v && v !== cur[k] && !(k === 'asistencia' && !cur.asistencia && v === cur.asisAnt)) p[k] = v; }); // la hoja conserva la asistencia de la cita anterior hasta que se marca la nueva
           if (Object.keys(p).length) {
             ops.push(['update', doc(db, 'leads', cur.id), p]);
             cache.set(cur.id, Object.assign({}, cur, p)); actualizados++;
