@@ -49,10 +49,21 @@ try {
   await pg.waitForSelector('.hm-hi', { timeout: 8000 }); await pg.waitForSelector('.hm-board', { timeout: 8000 });
   ok((await pg.locator('#homeBody .cq-kpi').count()) === 4 && /requieren atención/i.test(await pg.innerText('#homeBody')), 'Inicio: 4 indicadores y tablero de atención');
   { const hb = await pg.innerText('#homeBody'); ok(/\d+ leads? por contactar hoy/.test(await pg.innerText('.hm-hi h2')) && !/Buen[oa]s (días|tardes|noches)|Tu foco|Día \d/.test(hb) && /Nunca contactado/.test(hb), 'Inicio: dice cuántos leads hay por contactar, sin relleno'); }
-  await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#ctl .prog', { timeout: 8000 });
+  // Resumen: lo esencial a la vista y el resto plegado, con su dato principal; se recuerda lo que se abre
+  await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#rsBoard .rs-k', { timeout: 8000 }); await pg.waitForFunction(() => /llamadas hoy/.test(document.querySelector('[data-pl=metas] .pl-s').textContent), null, { timeout: 8000 });
+  ok((await pg.locator('#dashBody .pl').count()) === 5 && (await pg.locator('#dashBody .pl[open]').count()) === 0 && await pg.isHidden('#ctl') && await pg.isHidden('.rs-camp') && await pg.isVisible('.rs-vel'), 'Resumen: cinco secciones plegadas y arriba solo lo esencial');
+  ok(/^0 de 30 llamadas hoy · 0 de 150 puntos$/.test(await pg.innerText('[data-pl=metas] .pl-s')) && /leads? en el periodo|No entraron leads/.test(await pg.innerText('[data-pl=camp] .pl-s')) && /^2 leads · 0 con cita · 0 ventas$/.test(await pg.innerText('[data-pl=embudo] .pl-s')), 'Resumen: cada sección plegada dice su dato principal');
+  for (const k of ['camp', 'contacto', 'detalle', 'metas', 'embudo']) await pg.click('[data-pl=' + k + ']>summary');
+  await pg.evaluate(() => render()); await pg.waitForSelector('#ctl .prog', { timeout: 8000 }); await pg.waitForSelector('#rsBoard .pl');
+  ok((await pg.locator('#dashBody .pl[open]').count()) === 5, 'Resumen: las secciones que abres siguen abiertas al volver');
+  ok(await pg.evaluate(() => [...document.querySelectorAll('.pl>summary .ic')].every((x) => x.getBoundingClientRect().width < 20)), 'Resumen: la flecha de cada sección es pequeña');
   ok(/0\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')), 'KPI de llamadas: 0 / 30 al día');
   await pg.waitForSelector('#rsBoard .rs-k', { timeout: 8000 }); await pg.waitForTimeout(1300);
-  ok((await pg.locator('#rsBoard .rs-k').count()) === 6 && (await pg.locator('#rsBoard .rs-c').count()) === 7 && /Gestiones por día/i.test(await pg.innerText('#rsBoard')), 'Resumen: tablero con 6 indicadores y 7 de gráficas');
+  ok((await pg.locator('#rsBoard .rs-k').count()) === 6 && (await pg.locator('#rsBoard .rs-c').count()) === 9 && /Gestiones por día/i.test(await pg.innerText('#rsBoard')), 'Resumen: tablero con 6 indicadores y 9 tarjetas');
+  ok(await pg.evaluate(() => { const g = S.leads, L = (h) => ({ historial: h, fecha: '12/01/2026 9:00am', etapa: 'Contactado' }), hoy = today(), d = (n) => { const x = agMas(hoy, n).split('-'); return x[2] + '/' + x[1] + '/' + x[0]; };
+    S.leads = [].concat(Array.from({ length: 22 }, (x, i) => L('[' + d(-20) + ' 12:1' + i % 10 + '] a@b: ' + (i < 11 ? 'WhatsApp: Respondió' : 'WhatsApp: Sin respuesta'))), Array.from({ length: 25 }, (x, i) => L('[' + d(-20) + ' 09:10] a@b: Llamada: ' + (i < 5 ? 'Contestó' : 'No contestó'))), Array.from({ length: 20 }, (x, i) => Object.assign(L('[' + d(-19) + ' 12:30] a@b: Llamada: ' + (i < 10 ? 'Contestó' : 'No contestó')), {}))); S.leads.forEach((l) => { l.fecha = d(-20).replace(/^(..)\/(..)/, '$2/$1') + ' 9:00am'; });
+    const t = document.createElement('div'); t.innerHTML = contactoHtml(); const s = contactoSub(); S.leads = g; S._hl = null; const f = [...t.querySelectorAll('.rs-pc tbody tr')].map((r) => r.innerText || r.textContent);
+    return /WhatsApp.*22.*50%.*11 de 22/.test(f[0]) && /Llamada.*45.*33%.*15 de 45/.test(f[1]) && t.querySelectorAll('.hr-b.m').length === 1 && /11 am a 2 pm.*50%.*10 de 20/.test(t.querySelector('.hr-b.m').textContent) && /Contestan más al mediodía/.test(t.textContent) && s === 'Responden 50% con WhatsApp primero y 33% con llamada · contestan más al mediodía'; }), 'Resumen: compara WhatsApp o llamada primero y a qué hora contestan');
   ok(/Velocidad de respuesta/i.test(await pg.innerText('#rsBoard .rs-vel')), 'Resumen: tarjeta de velocidad de respuesta');
   ok(await pg.locator('#rsBoard .rs-camp').count() === 1, 'Resumen: reporte de campañas');
   ok(await pg.evaluate(() => [...document.querySelectorAll('#rsBoard em[data-n]')].every((e) => e.textContent === e.dataset.n + (e.dataset.s || ''))), 'Resumen: los números animados terminan en su valor real');
@@ -81,7 +92,13 @@ try {
   ok(/Resumen/.test(await pg.innerText('#vTitle')) && await pg.isHidden('#sheet'), 'móvil: elegir una opción de «Más» cambia de vista y cierra la hoja');
   await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
   ok(await pg.isHidden('#listFilters select') && await pg.isVisible('#fTog'), 'móvil: filtros plegados detrás de «Filtros»');
+  ok(await pg.evaluate(() => { const c = [...document.querySelectorAll('#lvBar .lv-c')].map((x) => Math.round(x.getBoundingClientRect().top)); return c.length > 4 && c.every((t) => t === c[0]) && document.documentElement.scrollWidth <= innerWidth; }), 'móvil: las vistas van en una sola fila que se desliza');
   await pg.click('#fTog'); ok(await pg.isVisible('#listFilters select'), 'móvil: «Filtros» los despliega');
+  await pg.setViewportSize({ width: 1400, height: 900 }); await pg.click('#fTog');
+  ok(await pg.isHidden('#listFilters select') && await pg.isVisible('#listFilters input[type=search]') && await pg.evaluate(() => { const y = (s) => Math.round(document.querySelector(s).getBoundingClientRect().top + document.querySelector(s).getBoundingClientRect().height / 2), a = [y('#vmode'), y('#listFilters input[type=search]'), y('#fTog')]; return Math.max(...a) - Math.min(...a) <= 3; }), 'Leads en computadora: búsqueda y «Filtros» en una sola línea');
+  await pg.click('#fTog'); await pg.selectOption('#listFilters [data-f=tipo]', 'nuevo'); await pg.fill('#listFilters [data-f=from]', '2026-12-01'); await pg.dispatchEvent('#listFilters [data-f=from]', 'input');
+  ok((await pg.innerText('#fTog')).trim() === 'Filtros (2)' && await pg.isVisible('#listFilters select'), 'Leads: el botón dice cuántos filtros hay puestos'); await pg.click('#lvBar .fa [data-clear]');
+  ok((await pg.innerText('#fTog')).trim() === 'Filtros', 'Leads: al quitar los filtros la cuenta se borra'); await pg.click('#fTog'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(150);
   const mf = await pg.evaluate(async () => { const m = await (await fetch('manifest.webmanifest')).json(); return { n: m.display, i: m.icons.length, ok: (await Promise.all(m.icons.map((x) => fetch(x.src).then((r) => r.ok)))).every(Boolean) }; });
   ok(mf.n === 'standalone' && mf.i === 3 && mf.ok, 'PWA: manifiesto instalable con íconos');
   ok((await pg.evaluate(() => fetch('sw.js').then((r) => r.ok))), 'PWA: service worker disponible');
@@ -477,6 +494,12 @@ try {
   await pg.click('nav [data-v=home]'); await pg.waitForSelector('#homeBody .al, #homeBody .al-ok', { timeout: 8000 });
   await pg.evaluate(() => { localStorage.removeItem('bkp_last'); }); await pg.click('nav [data-v=list]'); await pg.click('nav [data-v=home]');
   await pg.waitForSelector('.al-i[data-al=bk]', { timeout: 8000 }); ok(true, 'Inicio: alerta de respaldo pendiente');
+  { await pg.evaluate(() => { const h = (n) => agMas(today(), n); S.leads.push({ id: 'al1', nombre: 'Prueba Alerta', etapa: 'Contactado', ultimoContacto: h(-6), ultRespuesta: h(-6), cargado: h(-9), fecha: '12/01/2026 9:00am', _t: Date.now() - 9 * 864e5, propietario: 'Mike', historial: '', intentos: 1 }); renderHome(); }); await pg.waitForSelector('.al-f [data-alv=st]');
+    const una = await pg.evaluate(() => { const b = [...document.querySelectorAll('.al-f .al-i')], h = document.querySelector('.al').getBoundingClientRect().height; return { n: b.length, alto: Math.round(h), orden: b.map((x) => 'rab'.indexOf(x.className.replace(/al-i|on/g, '').trim())) }; });
+    ok(una.n >= 3 && una.alto < 110 && una.orden.join() === una.orden.slice().sort().join(), 'Inicio: las alertas van en una sola franja, lo urgente primero ' + JSON.stringify(una));
+    await pg.click('.al-f [data-alv=st]'); ok(/más de 3 días sin tocar/.test(await pg.innerText('.al-l .al-h')) && /Prueba Alerta/.test(await pg.innerText('.al-l')), 'Inicio: tocar una alerta abre su lista debajo');
+    await pg.evaluate(() => renderHome()); await pg.waitForTimeout(300); ok(await pg.isVisible('.al-l'), 'Inicio: la lista sigue abierta cuando la pantalla se actualiza');
+    await pg.click('.al-l [data-alv=st]'); ok((await pg.locator('.al-l').count()) === 0, 'Inicio: la lista se cierra'); await pg.evaluate(() => { S.leads = S.leads.filter((l) => l.id !== 'al1'); renderHome(); }); await pg.waitForTimeout(300); }
   if (SH) { await shot('pc-alertas'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-alertas'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
   const [dl2] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-albk]')]);
   ok(/Respaldo leads/.test(dl2.suggestedFilename()) && await pg.locator('.al-i[data-al=bk]').count() === 0, 'Inicio: descargar el respaldo desde la alerta la quita');

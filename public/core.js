@@ -168,6 +168,20 @@ export function otraHora(l, horas) {
   const quedan = FRANJAS.filter((x) => !ya[x.k] && (x.k !== 'noc' || (f.noc && f.noc.n))).sort((a, b) => v(b) - v(a)); // después de las 5 solo si ya se llama a esa hora
   return quedan.length ? { k: quedan[0].k, t: quedan[0].t, ya: FRANJAS.filter((x) => ya[x.k]).map((x) => x.t).join(' y ') } : '';
 }
+/** ¿Qué funciona mejor como primer contacto? Leads creados desde `desde`, según el canal del primer intento. Cuentan los que ya tuvieron 3 días para responder; los demás van en `enPlazo`. */
+export function primerContacto(leads, desde, hoy) {
+  const g = () => ({ n: 0, resp: 0, cita: 0, ll: 0 }), r = { WhatsApp: g(), Llamada: g(), enPlazo: 0 };
+  (leads || []).forEach((l) => {
+    const c = fechaToKey(l.fecha) || diaDe(l.cargado); if (!c || c < desde) return;
+    const A = intentosDe(l).filter((a) => a.day), p = A.filter((a) => a.canal !== 'Email').pop(); if (!p) return;
+    const fin = addDays(p.day, 3); if (fin >= hoy) { r.enPlazo++; return; }
+    const x = r[p.canal], en3 = A.filter((a) => a.day <= fin);
+    x.n++; x.ll += en3.filter((a) => a.canal === 'Llamada').length;
+    if (en3.some((a) => a.ok)) x.resp++;
+    if (str(l.citaFecha).trim() || [CONFIG.STAGE_CITA, 'En proceso de documentos', 'Ganado'].indexOf(l.etapa) !== -1) x.cita++;
+  });
+  return r;
+}
 const PROPUESTAS = ['Por agendar', 'Por reagendar', 'Confirmación de cita']; // pasar a estos estatus = "llamada propuesta" del FDL
 const TOUCH_FDL = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 }; // acciones que cuentan como "gestión" del día
 const EFECTIVO = /^(Responde llamada|Pidió que lo llamen|Respondió|Contestó|Pidió agendar)/i; // resultados que cuentan como "contactado"

@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, intentosDe, llamadasSinResp, horasLlamada, otraHora } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, intentosDe, llamadasSinResp, horasLlamada, otraHora, primerContacto } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -743,5 +743,12 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.strictEqual(otraHora(pr('16:00', '12:30', '9:00'), H), '', 'después de las 5 no se sugiere si nunca se llama a esa hora'); assert.strictEqual(otraHora(pr('16:00', '12:30', '9:00'), horasLlamada(muchas('18:00', 1, 0))).k, 'noc');
   const h1 = await mk('H Otra hora', { cargado: dK(-2) }, [[-2, 'Llamada', 'No contestó', '09:10'], [-2, 'WhatsApp', 'Sin respuesta', '09:12']]);
   await a.getBootstrap(); { const i = (await a.getCola()).items.find((x) => x.id === h1); assert.deepStrictEqual([i.sugerencia, i.hora && i.hora.ya], ['Llamar', 'en la mañana']); }
-  console.log('tope de llamadas, WhatsApp primero y mejor hora OK');
+  // 4) WhatsApp o llamada como primer contacto: solo leads que ya tuvieron 3 días para responder
+  { const L4 = (fecha, h, mas) => Object.assign({ fecha, etapa: 'Contactado', historial: h.map((x) => '[' + x[0] + '/12/2026 10:00] yo@x.com: ' + x[1] + ': ' + x[2]).reverse().join('\n') }, mas), d = '12/01/2026 9:00am';
+    const r = primerContacto([
+      L4(d, [['01', 'WhatsApp', 'Respondió']], { citaFecha: '2026-12-09T10:00' }), L4(d, [['01', 'WhatsApp', 'Sin respuesta'], ['02', 'Llamada', 'No contestó'], ['06', 'Llamada', 'Contestó']]),
+      L4(d, [['01', 'Email', 'Respondió'], ['01', 'Llamada', 'No contestó'], ['02', 'Llamada', 'Buzón de voz'], ['03', 'WhatsApp', 'Respondió']], { etapa: 'Ganado' }),
+      L4(d, [['12', 'Llamada', 'Contestó']]), L4(d, []), L4('10/01/2026 9:00am', [['01', 'WhatsApp', 'Respondió']])], '2026-11-15', '2026-12-14');
+    assert.deepStrictEqual(r, { WhatsApp: { n: 2, resp: 1, cita: 1, ll: 1 }, Llamada: { n: 1, resp: 1, cita: 1, ll: 2 }, enPlazo: 1 }); }
+  console.log('tope de llamadas, WhatsApp primero, mejor hora y primer contacto OK');
 }

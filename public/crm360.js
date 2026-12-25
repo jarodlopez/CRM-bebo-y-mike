@@ -209,15 +209,15 @@ function alertasExtra() {
   var t = today(), A = [], act = S.leads.filter(function (l) { return ABIERTAS.indexOf(l.etapa) !== -1; });
   var tareaPend = function (l) { return (l.tareas || []).some(function (x) { return tareaViva(l, x, t) && x.fecha >= t; }); };
   var hot = act.filter(function (l) { var u = diasK(l.ultimoContacto); return leadScore(l).v >= 60 && (u == null || u >= 2) && !(citaViva(l) >= t); });
-  if (hot.length) A.push({ k: 'hot', c: 'r', i: 'bolt', t: hot.length + (hot.length === 1 ? ' lead caliente lleva' : ' leads calientes llevan') + ' más de un día sin contacto', s: 'Son los que más probabilidad tienen de comprar. Llámalos primero.', L: hot.sort(function (a, b) { return leadScore(b).v - leadScore(a).v; }) });
+  if (hot.length) A.push({ k: 'hot', c: 'r', i: 'bolt', n: 'Calientes sin contacto', t: hot.length + (hot.length === 1 ? ' lead caliente lleva' : ' leads calientes llevan') + ' más de un día sin contacto', s: 'Son los que más probabilidad tienen de comprar. Llámalos primero.', L: hot.sort(function (a, b) { return leadScore(b).v - leadScore(a).v; }) });
   var resp = act.filter(function (l) {
     if (['Contactado', 'Por agendar', 'Por reagendar'].indexOf(l.etapa) === -1 || !l.ultRespuesta) return false;
     if (String(l.citaFecha || '').substring(0, 10) >= t || (l.proximo && l.proximo >= t) || tareaPend(l)) return false;
     var u = diasK(l.ultimoContacto); return u != null && u >= 2;
   });
-  if (resp.length) A.push({ k: 'resp', c: 'a', i: 'wa', t: resp.length + (resp.length === 1 ? ' lead respondió y quedó' : ' leads respondieron y quedaron') + ' sin siguiente paso', s: 'Ya hablaron contigo, pero no tienen cita, seguimiento ni tarea.', L: resp });
+  if (resp.length) A.push({ k: 'resp', c: 'a', i: 'wa', n: 'Respondieron, sin siguiente paso', t: resp.length + (resp.length === 1 ? ' lead respondió y quedó' : ' leads respondieron y quedaron') + ' sin siguiente paso', s: 'Ya hablaron contigo, pero no tienen cita, seguimiento ni tarea.', L: resp });
   var atas = act.filter(function (l) { return ['Contactado', 'Por agendar', 'Por reagendar', 'Confirmación de cita', 'En proceso de documentos'].indexOf(l.etapa) !== -1 && enEtapa(l).tarde; });
-  if (atas.length) A.push({ k: 'atas', c: 'a', i: 'clock', t: atas.length + (atas.length === 1 ? ' lead atascado' : ' leads atascados') + ' en su etapa', s: 'Pasaron el tiempo normal de su etapa (por ejemplo, más de 5 días en Documentos o una cita que pasó sin marcar asistencia).', L: atas });
+  if (atas.length) A.push({ k: 'atas', c: 'a', i: 'refresh', n: 'Atascados en su etapa', t: atas.length + (atas.length === 1 ? ' lead atascado' : ' leads atascados') + ' en su etapa', s: 'Pasaron el tiempo normal de su etapa (por ejemplo, más de 5 días en Documentos o una cita que pasó sin marcar asistencia).', L: atas });
   return A;
 }
 
@@ -312,7 +312,7 @@ function vistasHtml() {
   return alertaSinTocar() + '<div class="lv"><span class="lv-t">Vistas</span>' +
     VISTAS.map(function (v) { var n = S.leads.filter(function (l) { return smartOk(l, v[0]); }).length; return '<button type="button" class="lv-c' + (S.fl.smart === v[0] && flKey(S.fl) === flKey({ smart: v[0] }) ? ' on' : '') + '" data-lv="' + v[0] + '">' + esc(v[1]) + ' <em>' + n + '</em></button>'; }).join('') +
     mias.map(function (v, k) { return '<span class="lv-c mia' + (flKey(v.f) === cur ? ' on' : '') + '"><button type="button" data-lvm="' + k + '">' + esc(v.n) + '</button><button type="button" class="lv-x" data-lvx="' + k + '" title="Borrar vista">×</button></span>'; }).join('') +
-    '<button type="button" class="lv-c add" data-lvs="1"' + (flKey(S.fl) === '{}' ? ' disabled title="Pon algún filtro primero"' : '') + '>+ Guardar vista</button></div>' + filtrosActivos();
+    '</div>' + filtrosActivos();
 }
 /* aviso visible cuando la lista o el pipeline no muestran todos los leads */
 function filtrosActivos() {
@@ -326,7 +326,7 @@ function filtrosActivos() {
   if (f.due) b.push(f.due === 'hoy' ? 'Seguimiento vence hoy' : 'Sin seguimiento');
   if (!b.length) return '';
   var n = filtered(S.lmode === 'pipe').length;
-  return '<div class="fa">' + svg('alert') + '<span>Mostrando <b>' + n + '</b> de ' + S.leads.length + ' leads · filtros: ' + esc(b.join(' · ')) + '</span><button type="button" class="btn s" data-clear>Quitar filtros</button></div>';
+  return '<div class="fa">' + svg('alert') + '<span>Mostrando <b>' + n + '</b> de ' + S.leads.length + ' leads · filtros: ' + esc(b.join(' · ')) + '</span><button type="button" class="btn s" data-lvs="1">Guardar vista</button><button type="button" class="btn s" data-clear>Quitar filtros</button></div>';
 }
 function aplicarVista(f) { S.fl = Object.assign({ q: '', etapa: '', canal: '', owner: '', origen: '', ad: '', due: '', tipo: '', from: '', to: '', smart: '' }, f); S.page = 0; if (f.smart === 'react' || f.smart === 'hot') S.sort = { k: 'score', d: -1 }; else if (S.sort && S.sort.k === 'score') S.sort = { k: 'fecha', d: -1 }; buildFilters(); render(); }
 document.addEventListener('click', function (e) {
@@ -338,7 +338,14 @@ document.addEventListener('click', function (e) {
   if (d.lvx) { var x = mias[+d.lvx]; if (x && confirm('¿Borrar la vista «' + x.n + '»?')) { mias.splice(+d.lvx, 1); lsSet('lviews', JSON.stringify(mias)); renderVistas(); } return; }
   if (d.lvs) { var nom = (prompt('Nombre de la vista (por ejemplo: Calientes de Mike)') || '').trim(); if (!nom) return; var f = {}; Object.keys(S.fl).forEach(function (k) { if (S.fl[k]) f[k] = S.fl[k]; }); mias.push({ n: nom.substring(0, 40), f: f }); lsSet('lviews', JSON.stringify(mias.slice(-12))); renderVistas(); toast('Vista guardada'); }
 });
-function renderVistas() { var el = document.getElementById('lvBar'); if (el) el.innerHTML = vistasHtml(); }
+function renderVistas() { var el = document.getElementById('lvBar'); if (el) el.innerHTML = vistasHtml(); filtrosBtn(); }
+/* los filtros van plegados detrás de «Filtros»: el botón dice cuántos hay puestos y se recuerda si lo dejas abierto */
+function filtrosBtn(cambia) {
+  var f = S.fl || {}, b = document.getElementById('fTog'), c = document.getElementById('listFilters'), ab = lsGet('fl_open') === '1';
+  if (cambia) { ab = !ab; lsSet('fl_open', ab ? '1' : ''); }
+  var n = ['etapa', 'owner', 'canal', 'origen', 'ad', 'tipo', 'due'].filter(function (k) { return f[k]; }).length + (f.from || f.to ? 1 : 0);
+  b.innerHTML = svg('chev') + 'Filtros' + (n ? ' (' + n + ')' : ''); b.classList.toggle('on', ab); b.setAttribute('aria-expanded', ab ? 'true' : 'false'); c.classList.toggle('fopen', ab);
+}
 
 /* ===================================================================
    Cuando el lead responde: nota de lo que dijo, en el momento (ficha, cola y panel del celular)

@@ -122,10 +122,10 @@
   </section>
 
   <section id="v-list" class="hide">
-    <div class="vmode" id="vmode"><button type="button" data-lm="tabla"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Tabla</button><button type="button" data-lm="pipe"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg>Pipeline de trabajo</button></div>
-    <button type="button" class="btn s fl-tog" id="fTog">Filtros</button>
+    <div class="ls-bar"><div class="vmode" id="vmode"><button type="button" data-lm="tabla"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Tabla</button><button type="button" data-lm="pipe"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg>Pipeline de trabajo</button></div>
+    <button type="button" class="btn fl-tog" id="fTog" aria-expanded="false" aria-controls="listFilters">Filtros</button>
+    <div class="filters" id="listFilters"></div><i class="ls-br"></i></div>
     <div id="lvBar"></div>
-    <div class="filters" id="listFilters"></div>
     <div class="bulk" id="bulk">
       <b id="bulkN">0</b> seleccionados
       <select id="bulkOwner"><option value="">Asignar a…</option></select>
@@ -319,11 +319,17 @@ function bars(rows,total){var max=rows.length?rows[0][1]:1;return rows.map(funct
 function renderDash(){renderDash0();paintCtl();loadCtl();loadBoard()}
 function renderDash0(){
   var L=S.leads.filter(inRange);
-  $('dashBody').innerHTML='<div id="rsBoard" class="rs pb"><div class="user">Cargando tablero…</div></div><div class="ctl-sec">Metas y avance</div><div id="ctl"></div>'+
-  '<div class="ctl-sec">Embudo y previsión</div><div class="grid two fnx">'+
-   (typeof embudoHtml==='function'?embudoHtml(L)+previsionHtml()+etapasHtml()+perdidasHtml(L):'<div class="card"><h3>Embudo por etapa</h3>'+bars(S.stages.map(function(s){return [s,L.filter(function(l){return l.etapa===s}).length]}))+'</div>')+
-  '</div>';
+  var n=tasas(L);
+  $('dashBody').innerHTML='<div id="rsBoard" class="rs pb"><div class="user">Cargando tablero…</div></div>'+
+    pliegue('metas','Metas y avance','','<div id="ctl"></div>')+
+    pliegue('embudo','Embudo y previsión',n.tot+(n.tot===1?' lead':' leads')+' · '+n.ag+' con cita · '+n.gan+(n.gan===1?' venta':' ventas'),'<div class="grid two fnx">'+embudoHtml(L)+previsionHtml()+etapasHtml()+perdidasHtml(L)+'</div>');
 }
+/* Resumen: lo esencial va arriba y lo demás plegado, con su dato principal a la vista. En cada dispositivo se recuerda lo que dejas abierto. */
+function plLista(){return (lsGet('rs_open')||'').split(',').filter(Boolean)}
+function plPon(k,ab){var a=plLista().filter(function(x){return x!==k});if(ab)a.push(k);lsSet('rs_open',a.join(','))}
+function pliegue(k,t,sub,h){return '<details class="pl" data-pl="'+k+'"'+(plLista().indexOf(k)!==-1?' open':'')+'><summary><b>'+t+'</b><span class="pl-s">'+sub+'</span>'+svg('chev')+'</summary><div class="pl-b">'+h+'</div></details>'}
+function plSub(k,t){var e=document.querySelector('[data-pl="'+k+'"] .pl-s');if(e)e.textContent=t}
+document.addEventListener('click',function(e){var s=e.target.closest&&e.target.closest('.pl>summary');if(s)plPon(s.parentNode.dataset.pl,!s.parentNode.open)});
 
 /* ---------- Resumen: tablero de gestión (mismo estilo que el reporte semanal) ---------- */
 var RS_ICO={g:'phone',l:'users',t:'trend',c:'flag',v:'trophy',p:'ban'};
@@ -338,6 +344,7 @@ function loadBoard(){
     var b=$('rsBoard');
     b.onclick=function(e){if(e.target.closest('[data-gshare]')){e.target.disabled=true;guardaGasto(gastosSolo());return}var c=e.target.closest('[data-camp]');if(!c)return;S.campBy=c.dataset.camp;repintaCamp()};
     b.onchange=function(e){var i=e.target.closest('.camp-g');if(!i)return;var o={};o[i.dataset.ad]=Math.max(0,+i.value||0);i.disabled=true;guardaGasto(o)};
+    var ve=S.plVe&&document.querySelector('[data-pl="'+S.plVe+'"]');S.plVe='';if(ve)ve.scrollIntoView({block:'start'});
   }).catch(function(e){if($('rsBoard'))$('rsBoard').innerHTML='<div class="user">No se pudo cargar el tablero: '+esc(e&&e.message||e)+'</div>'});
 }
 function repintaCamp(){var o=document.querySelector('#rsBoard .rs-camp');if(o&&S.rsData){var t=document.createElement('div');t.innerHTML=campHtml(S.rsData);o.replaceWith(t.firstChild)}}
@@ -352,13 +359,36 @@ function resumenHtml(d,who){
     rsK('','c',d.agend,'','Citas agendadas',d.citas.total+(d.citas.total===1?' cita':' citas')+' en el periodo')+
     rsK(d.ventas?'ok':'','v',d.ventas,'','Ventas concretadas',d.nTrab?d.ventas+' de '+d.nTrab+' leads trabajados':'en el periodo')+
     rsK('','p',d.perdSem,'','Perdidos del periodo',d.perdTotal+' perdidos en total')+'</div>'+
-  velHtml(d.velocidad)+campHtml(d)+
   '<div class="rs-g"><div class="rs-c t1 s8"><h4>Gestiones por día</h4>'+pbColumnas(d)+'</div>'+
     '<div class="rs-c t2 s4"><h4>Resultado de los leads trabajados</h4>'+pbDona(d)+'<div class="rs-m"><b>Nuevos del mes vs reactivación</b></div><div class="pb-st"><i style="width:'+Math.round(d.nNuevoMes/nm*100)+'%;background:#2d3e50"></i><i style="width:'+Math.round(d.nReact/nm*100)+'%;background:#9aa9b9"></i></div></div></div>'+
+  velHtml(d.velocidad)+
+  pliegue('camp','Campañas: de lead a venta',campSub(d),campHtml(d))+
+  pliegue('contacto','Cómo contactar mejor',contactoSub(),contactoHtml())+
+  pliegue('detalle','Detalle de los leads',d.activos+' activos · '+d.sinGestion+' sin gestión · '+d.citas.total+(d.citas.total===1?' cita':' citas')+' en el periodo',
   '<div class="rs-g"><div class="rs-c t3 s4"><h4>Leads trabajados por fecha de ingreso</h4>'+pbBarras(d.fechas.slice(0,10),function(x){return x.fecha},function(x){return x.n},'#a6192e')+'</div>'+
     '<div class="rs-c t4 s4"><h4>Leads por etapa hoy</h4>'+pbBarras(d.etapas,function(x){return x.e},function(x){return x.n})+'</div>'+
     '<div class="rs-c t5 s4"><h4>Citas y base de leads</h4><div class="pb-3"><div><b><em data-k="as" data-n="'+d.citas.asist+'">0</em></b><span>Asistieron</span></div><div><b><em data-k="na" data-n="'+d.citas.noAs+'">0</em></b><span>No asistieron</span></div><div><b><em data-k="pd" data-n="'+d.citas.porDef+'">0</em></b><span>Por definir</span></div></div>'+
-    '<div class="pb-3" style="margin-top:16px"><div><b><em data-k="ns" data-n="'+d.nuevosSem+'">0</em></b><span>Leads nuevos</span></div><div><b><em data-k="sg" data-n="'+d.sinGestion+'">0</em></b><span>Activos sin gestión (de '+d.activos+')</span></div><div><b><em data-k="pt" data-n="'+d.perdTotal+'">0</em></b><span>Perdidos totales (de '+d.totalLeads+')</span></div></div></div></div>';
+    '<div class="pb-3" style="margin-top:16px"><div><b><em data-k="ns" data-n="'+d.nuevosSem+'">0</em></b><span>Leads nuevos</span></div><div><b><em data-k="sg" data-n="'+d.sinGestion+'">0</em></b><span>Activos sin gestión (de '+d.activos+')</span></div><div><b><em data-k="pt" data-n="'+d.perdTotal+'">0</em></b><span>Perdidos totales (de '+d.totalLeads+')</span></div></div></div></div>');
+}
+function campSub(d){var n=0,c=0,r=campFilas(d,'ad');r.forEach(function(x){n+=x.leads;c+=x.citas});return n?n+(n===1?' lead':' leads')+' en el periodo · '+c+(c===1?' cita':' citas'):'No entraron leads en este periodo'}
+/* ---------- cómo contactar mejor: sale de los intentos anotados en cada lead (sin lecturas) ---------- */
+var CONT_MIN=20; // con menos leads que estos en una fila, la diferencia puede ser casualidad
+function contactoDatos(){return {p:primerContacto(S.leads,agMas(today(),-60),today()),h:horasTodas()}}
+function franja(k){return FRANJAS.filter(function(x){return x.k===k})[0]}
+function contactoSub(){var c=contactoDatos(),w=c.p.WhatsApp,l=c.p.Llamada;
+  var a=w.n>=CONT_MIN&&l.n>=CONT_MIN?'Responden '+pct(w.resp,w.n)+' con WhatsApp primero y '+pct(l.resp,l.n)+' con llamada':'',b=c.h.mejor?'ontestan más '+franja(c.h.mejor).t:'';
+  return a&&b?a+' · c'+b:a||(b?'C'+b:'WhatsApp o llamada primero, y a qué hora contestan')}
+function contactoHtml(){
+  var c=contactoDatos(),p=c.p,h=c.h,faltan=Math.min(p.WhatsApp.n,p.Llamada.n)<CONT_MIN,on=S.seq&&S.seq.reglas.waPrimero!==false;
+  var fila=function(k,t){var x=p[k];return '<tr><td><b>'+t+'</b></td><td>'+x.n+'</td><td><b>'+pct(x.resp,x.n)+'</b> <span class="pc">'+x.resp+' de '+x.n+'</span></td><td>'+pct(x.cita,x.n)+'</td><td>'+(x.n?(x.ll/x.n).toFixed(1):'—')+'</td></tr>'};
+  var mx=0;FRANJAS.forEach(function(f){var q=h.f[f.k];if(q.n)mx=Math.max(mx,q.ok/q.n)});
+  return '<div class="rs-g"><div class="rs-c rs-pc s7"><h4>Primer contacto: WhatsApp o llamada <small>leads de los últimos 60 días</small></h4><div class="camp-w"><table class="camp"><thead><tr><th>Primero fue</th><th>Leads</th><th>Respondieron en 3 días</th><th>Con cita</th><th>Llamadas por lead</th></tr></thead><tbody>'+
+      fila('WhatsApp','WhatsApp')+fila('Llamada','Llamada')+'</tbody></table></div><div class="dim camp-n">'+
+      (faltan?'Todavía no alcanza para decidir: hacen falta al menos '+CONT_MIN+' leads en cada fila. ':'')+(p.enPlazo?p.enPlazo+(p.enPlazo===1?' lead más está':' leads más están')+' en sus primeros 3 días y no se '+(p.enPlazo===1?'cuenta':'cuentan')+' todavía. ':'')+
+      '«WhatsApp primero para los nuevos» está '+(on?'encendido':'apagado')+'. <button type="button" class="lnk" data-go="seq">Cambiar</button></div></div>'+
+    '<div class="rs-c rs-hr s5"><h4>A qué hora contestan las llamadas <small>todas las que tienen resultado</small></h4>'+
+      FRANJAS.map(function(f){var q=h.f[f.k];return '<div class="hr-b'+(h.mejor===f.k?' m':'')+'"><span>'+f.r+'</span><div><i style="width:'+(q.n&&mx?Math.round(q.ok/q.n/mx*100):0)+'%"></i></div><b>'+pct(q.ok,q.n)+'</b><small>'+(q.n?q.ok+' de '+q.n:'sin llamadas')+'</small></div>'}).join('')+
+      '<div class="dim camp-n">'+(h.mejor?'Contestan más '+franja(h.mejor).t+'. Cuando una llamada queda sin respuesta, la cola sugiere esa hora si todavía no se ha probado.':FRANJAS.filter(function(f){return h.f[f.k].n>=20}).length>1?'No hay una diferencia clara entre los horarios.':'Todavía no alcanza para comparar: hacen falta al menos 20 llamadas en dos horarios.')+'</div></div></div>';
 }
 function durTxt(m){if(m==null)return '—';if(m<60)return m+' min';if(m<1440)return Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':'');var dd=Math.round(m/1440);return dd+(dd===1?' día':' días')}
 function velHtml(v){
@@ -397,7 +427,7 @@ function guardaGasto(o){
 function pct(a,b){return b?Math.round(a/b*100)+'%':'—'}
 function campHtml(d){
   var by=S.campBy||'ad',rows=campFilas(d,by),G=campGastos(),nSolo=Object.keys(gastosSolo()).length,T={leads:0,cont:0,citas:0,ventas:0,perd:0};
-  var h='<div class="rs-c t3 rs-camp"><h4>'+svg('trend')+' Campañas: de lead a venta <small>leads que entraron en el periodo</small>'+
+  var h='<div class="rs-c t3 rs-camp"><h4><small>Leads que entraron en el periodo</small>'+
     '<span class="pills sm"><button type="button" class="pill'+(by==='ad'?' on':'')+'" data-camp="ad">Por anuncio</button><button type="button" class="pill'+(by==='canal'?' on':'')+'" data-camp="canal">Por canal</button></span></h4>';
   if(!rows.length)return h+'<div class="cq-empty">No entraron leads en este periodo</div></div>';
   h+='<div class="camp-w"><table class="camp"><thead><tr><th>'+(by==='ad'?'Anuncio':'Canal')+'</th><th>Leads</th><th>Contactados</th><th>Citas</th><th>% cita</th><th>Ventas</th><th>Perdidos</th>'+(by==='ad'?'<th>Gasto ($)</th><th>Costo por lead</th><th>Costo por cita</th>':'')+'</tr></thead><tbody>';
@@ -1073,6 +1103,7 @@ function paintCtl(){
        '</div></details>'+
      '<div style="margin-top:12px"><button class="btn p s" data-go="cola">Abrir cola de trabajo</button></div></div>';
   el.innerHTML=h;
+  plSub('metas',hoy.llamadas+' de '+ml+' llamadas hoy · '+pts+' de '+metaPts+' puntos');
 }
 document.addEventListener('toggle',function(e){if(e.target.classList&&e.target.classList.contains('metas-d'))S.metasOpen=e.target.open},true);
 document.addEventListener('change',function(e){
@@ -1080,7 +1111,7 @@ document.addEventListener('change',function(e){
 });
 document.addEventListener('click',function(e){
   if(e.target.closest&&e.target.closest('[data-metall]')){e.stopPropagation();var v=prompt('¿Cuántas llamadas al día es la meta del equipo?',getMeta('llam'));if(+v>0)setMeta('llam',v);return}
-  var b=e.target.closest&&e.target.closest('[data-go]');if(b&&b.dataset.go&&!b.closest('#sheet')){S.view=b.dataset.go;render()}});
+  var b=e.target.closest&&e.target.closest('[data-go]');if(b&&b.dataset.go&&!b.closest('#sheet')){if(b.dataset.ve){plPon(b.dataset.ve,true);S.plVe=b.dataset.ve}S.view=b.dataset.go;render()}});
 
 // ---------- cola del día ----------
 var SV={
@@ -1117,32 +1148,33 @@ function tkCard(){
 function alertas(venc){
   var t=today(),m=agMas(t,1),A=[];
   var cm=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===m&&l.etapa!=='Perdido'&&l.etapa!=='Ganado'&&String(l.ultimoContacto||'').substring(0,10)!==t});
-  if(cm.length)A.push({k:'cm',c:'a',i:'cal',t:cm.length+(cm.length===1?' cita de mañana sin confirmar':' citas de mañana sin confirmar'),s:'Nadie los ha contactado hoy. Confírmalas antes de que acabe el día.',L:cm});
-  if(venc.length)A.push({k:'ve',c:'r',i:'flag',t:venc.length+(venc.length===1?' seguimiento vencido':' seguimientos vencidos'),s:'La fecha de próximo seguimiento ya pasó.',L:venc.map(function(i){return byId(i.id)||i})});
+  if(cm.length)A.push({k:'cm',c:'a',i:'cal',n:'Citas de mañana sin confirmar',t:cm.length+(cm.length===1?' cita de mañana sin confirmar':' citas de mañana sin confirmar'),s:'Nadie los ha contactado hoy. Confírmalas antes de que acabe el día.',L:cm});
+  if(venc.length)A.push({k:'ve',c:'r',i:'flag',n:'Seguimientos vencidos',t:venc.length+(venc.length===1?' seguimiento vencido':' seguimientos vencidos'),s:'La fecha de próximo seguimiento ya pasó.',L:venc.map(function(i){return byId(i.id)||i})});
   // la misma cuenta que se ve en Leads («Sin tocar +3 días») y la misma regla de la cola
   var st=typeof sinTocar==='function'?S.leads.filter(sinTocar):[],nun=st.filter(function(l){return !String(l.ultimoContacto||'').trim()}).length;
-  if(st.length)A.push({k:'st',c:'a',i:'clock',t:st.length+(st.length===1?' lead lleva':' leads llevan')+' más de 3 días sin tocar',s:(nun?nun+(nun===1?' nunca se ha contactado. ':' nunca se han contactado. '):'')+'Sin gestión reciente y sin un seguimiento programado.',L:st.sort(function(a,b){return leadScore(b).v-leadScore(a).v})});
+  if(st.length)A.push({k:'st',c:'a',i:'clock',n:'Más de 3 días sin tocar',t:st.length+(st.length===1?' lead lleva':' leads llevan')+' más de 3 días sin tocar',s:(nun?nun+(nun===1?' nunca se ha contactado. ':' nunca se han contactado. '):'')+'Sin gestión reciente y sin un seguimiento programado.',L:st.sort(function(a,b){return leadScore(b).v-leadScore(a).v})});
   if(typeof alertasExtra==='function')A=A.concat(alertasExtra());
   var bk=lsGet('bkp_last');
-  if(!bk||bk<ymd(new Date(Date.now()-7*864e5)))A.push({k:'bk',c:'b',i:'copy',t:bk?'Hace más de una semana que no descargas un respaldo':'Aún no has descargado un respaldo de los leads',s:'Un CSV con todos los leads, por si acaso. Toma un segundo.',bk:1});
-  S.alertas=A;
+  if(!bk||bk<ymd(new Date(Date.now()-7*864e5)))A.push({k:'bk',c:'b',i:'copy',n:'Descargar respaldo',t:bk?'Hace más de una semana que no descargas un respaldo':'Aún no has descargado un respaldo de los leads',s:'Un CSV con todos los leads, por si acaso. Toma un segundo.',bk:1});
+  S.alertas=A.sort(function(a,b){return 'rab'.indexOf(a.c)-'rab'.indexOf(b.c)}); // lo urgente primero
+  return alPinta();
+}
+/* una sola franja: cada alerta es un botón con su cantidad y la lista se abre debajo (sigue abierta mientras trabajas esos leads) */
+function alPinta(){
+  var A=S.alertas||[],ab=A.filter(function(a){return a.k===S.alAb&&a.L})[0];
   if(!A.length)return '<div class="al-ok">'+svg('check')+'<span>Todo al día: no hay alertas.</span></div>';
-  return '<div class="al">'+A.map(function(a){return '<div class="al-i '+a.c+'" data-al="'+a.k+'"><span class="al-ic">'+svg(a.i)+'</span><div><b>'+esc(a.t)+'</b><small>'+esc(a.s)+'</small></div>'+
-    (a.bk?'<button type="button" class="btn s" data-albk="1">Descargar ahora</button>':'<button type="button" class="btn s" data-alv="'+a.k+'">Ver '+a.L.length+'</button>')+'</div>'}).join('')+'</div>';
+  return '<div class="al"><div class="al-f">'+A.map(function(a){return '<button type="button" class="al-i '+a.c+(a===ab?' on':'')+'" data-al="'+a.k+'" title="'+esc(a.t+'. '+a.s)+'" '+(a.bk?'data-albk="1"':'data-alv="'+a.k+'" aria-expanded="'+(a===ab)+'"')+'>'+svg(a.i)+(a.L?'<b>'+a.L.length+'</b>':'')+'<span>'+esc(a.n)+'</span></button>'}).join('')+'</div>'+
+    (ab?'<div class="al-l"><div class="al-h"><div><b>'+esc(ab.t)+'</b><small>'+esc(ab.s)+'</small></div><button type="button" class="lnk" data-alv="'+ab.k+'">Cerrar</button></div>'+
+      ab.L.slice(0,12).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><span class="hm-dot'+(ab.c==='r'?' r':'')+'"></span><div><span>'+esc(l.nombre||'(sin nombre)')+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa||'')+
+        (ab.k==='cm'?' · cita '+esc(horaCita(l.citaFecha)):ab.k==='ve'?' · seguimiento '+esc(fSeg(l.proximo)):l.ultimoContacto?' · último contacto '+esc(fSeg(l.ultimoContacto).toLowerCase()):' · nunca contactado')+'</small></div></div>'}).join('')+
+      (ab.L.length>12?'<div class="dim" style="padding:6px 10px">y '+(ab.L.length-12)+' más</div>':'')+'</div>':'')+'</div>';
 }
 document.addEventListener('click',function(e){
   if(!e.target.closest)return;
   if(e.target.closest('[data-albk]')){$('bkpBtn').click();return}
   var v=e.target.closest('[data-alv]');if(!v)return;
-  var it=v.closest('.al-i'),open=it.nextElementSibling&&it.nextElementSibling.classList.contains('al-l');
-  document.querySelectorAll('.al-l').forEach(function(x){x.remove()});
-  if(open)return;
-  var a=(S.alertas||[]).filter(function(x){return x.k===v.dataset.alv})[0];if(!a)return;
-  var d=document.createElement('div');d.className='al-l';
-  d.innerHTML=a.L.slice(0,12).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><span class="hm-dot'+(a.c==='r'?' r':'')+'"></span><div><span>'+esc(l.nombre||'(sin nombre)')+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa||'')+
-    (a.k==='cm'?' · cita '+esc(horaCita(l.citaFecha)):a.k==='ve'?' · seguimiento '+esc(fSeg(l.proximo)):l.ultimoContacto?' · último contacto '+esc(fSeg(l.ultimoContacto).toLowerCase()):' · nunca contactado')+'</small></div></div>'}).join('')+
-    (a.L.length>12?'<div class="dim" style="padding:6px 10px">y '+(a.L.length-12)+' más</div>':'');
-  it.parentNode.insertBefore(d,it.nextSibling);
+  var k=v.dataset.alv;S.alAb=S.alAb===k?'':k;v.closest('.al').outerHTML=alPinta();
+  var b=document.querySelector('.al-f [data-alv="'+k+'"]');if(b){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest',inline:'nearest'})}
 });
 /* ---------- Secuencias: pasos de seguimiento, mensajes y reglas (un documento compartido por el equipo) ---------- */
 var SQ_PL=['wa_primero','wa_tpl','wa_tpl3','wa_cierre','wa_recordatorio','wa_noasistio'];
@@ -1294,7 +1326,7 @@ function renderHome(){
     var venc=pend.filter(function(i){return i.vencido}),hoyL=pend.filter(function(i){return !i.vencido}),exi=c.items.filter(function(i){return i.grupo==='exito'});
     var t=today(),citas=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===t&&l.etapa!=='Perdido'}).sort(function(a,b){return String(a.citaFecha).localeCompare(String(b.citaFecha))});
     var ml=getMeta('llam'),ll=(ctl&&ctl.hoy&&ctl.hoy.llamadas)||0;
-    function kp(ico,n,tx,sub,go,cls){return '<div class="cq-kpi '+(cls||'')+'" data-go="'+go+'" style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+tx+'</span><small class="hm-s">'+sub+'</small></div></div>'}
+    function kp(ico,n,tx,sub,go,cls,ve){return '<div class="cq-kpi '+(cls||'')+'" data-go="'+go+'"'+(ve?' data-ve="'+ve+'"':'')+' style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+tx+'</span><small class="hm-s">'+sub+'</small></div></div>'}
     function card(i){var at=i.vencido&&i.proximo?Math.max(0,diasDesde(i.proximo)):i.atraso||0,n=i.intentos||0;
       return '<div class="hm-c" data-open="'+esc(i.id)+'"><b class="hm-nm">'+esc(i.nombre||'(sin nombre)')+'</b>'+
       '<span class="mo '+((typeof MOTIVO_CLS!=='undefined'&&MOTIVO_CLS[i.motivo])||'')+'">'+esc(i.grupo==='exito'?i.etapa:i.motivoTxt||(i.tipo==='reactivacion'?'Reactivación':i.cita?'Cita mañana':i.etapa))+'</span>'+
@@ -1305,7 +1337,7 @@ function renderHome(){
     el.innerHTML='<div class="hm-hi"><small>'+fechaLarga()+'</small><h2>'+(pend.length?pend.length+(pend.length===1?' lead':' leads')+' por contactar hoy':'Sin leads pendientes hoy')+(citas.length?' · '+citas.length+(citas.length===1?' cita':' citas'):'')+'</h2></div>'+
       alertas(venc)+
       '<div class="cq-kpis">'+kp('alert',venc.length,'Vencidos','Seguimientos que ya pasaron','cola','cp')+kp('clock',hoyL.length,'Por contactar hoy','En la cola del día','cola','sx')+
-        kp('flag',citas.length,'Citas de hoy','Para confirmar y recibir','agenda','')+kp('phone',ll+' / '+ml,'Llamadas hoy','Meta del día · <button type="button" class="lnk" data-metall="1">cambiar</button>','dash','ex')+'</div>'+
+        kp('flag',citas.length,'Citas de hoy','Para confirmar y recibir','agenda','')+kp('phone',ll+' / '+ml,'Llamadas hoy','Meta del día · <button type="button" class="lnk" data-metall="1">cambiar</button>','dash','ex','metas')+'</div>'+
       '<div class="hm-grid"><div class="card"><div class="hm-top"><h3>Leads que requieren atención</h3><button class="btn s" data-go="cola">Abrir la cola</button></div>'+
         '<div class="hm-board">'+col('Vencidos','rj',venc)+col('Por contactar hoy','am',hoyL)+col('Con éxito hoy','vd',exi)+'</div></div>'+
       '<div class="hm-side"><div class="card"><h3>Hoy</h3>'+(citas.length?citas.slice(0,8).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><b>'+horaCita(l.citaFecha)+'</b><div><span>'+esc(l.nombre)+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa)+'</small></div></div>'}).join(''):'<div class="user">No hay citas programadas para hoy.</div>')+'</div>'+
@@ -2042,7 +2074,7 @@ $('impFile').onchange=function(e){
   r.readAsText(f,'utf-8');
 };
 
-$('fTog').onclick=function(){$('listFilters').classList.toggle('fopen')};
+$('fTog').onclick=function(){filtrosBtn(true)};
 if('serviceWorker' in navigator&&!navigator.webdriver&&location.protocol!=='file:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 /* hoja inferior del móvil: reúne lo que no cabe en la barra de pestañas */
 function sheetOpen(open){

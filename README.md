@@ -45,6 +45,9 @@ El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en
   - **WhatsApp primero (prueba):** a los leads nuevos del mes se les escribe antes de llamarlos, y se llama el mismo día solo si no responden. El resultado se compara en Resumen → «Cómo contactar mejor».
   - **Mejor hora:** si una llamada no tuvo respuesta, la cola sugiere otra franja del día; cuando hay suficientes llamadas, la que mejor contesta.
   - Las dos primeras se apagan en Secuencias y mensajes → Reglas automáticas.
+- **Avisos de Inicio:** una sola franja, lo urgente primero; al tocar uno se abre su lista debajo.
+- **Leads:** la búsqueda siempre está a la vista y los demás filtros detrás de «Filtros (n)». «Guardar vista» aparece cuando hay un filtro puesto.
+- **Resumen:** arriba lo esencial (indicadores, gestiones por día, resultado y velocidad). Campañas, Cómo contactar mejor, Detalle, Metas y Embudo van plegados con su dato principal; en cada dispositivo se recuerda lo que dejas abierto.
 - **Se agendó / No agendó:** un clic en el lead. Completa vehículo de interés y fecha de la cita para que salgan en el cierre.
 - **Pegar formulario** (nuevo lead): pega el formulario de Meta y detecta nombre, teléfono, correo, vehículo y notas.
 - **Reporte:** cierre de gestión (agendamientos del día, seguimientos pendientes, resultados) e inicio de gestión.
