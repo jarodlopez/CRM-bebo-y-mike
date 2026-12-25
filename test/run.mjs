@@ -211,27 +211,27 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
 // --- carga masiva pegada desde Excel (tabulaciones) y eliminación de leads
 {
   const T = 'Fecha de creación\tNombre\tCorreo electrónico\tOrigen\tFormulario\tCanal\tEtapa\tPropietario\tEtiquetas\tTeléfono\n' +
-    '12/14/2026 7:54am\tCarlos Gonzalez Pegado\tcgp@gmail.com\tPagada\tFormulario Octubre IBP opt\tCorreo electrónico\tRegistrado\tUnassigned\t\t17874754444\n' +
-    '10/10/2026 4:47pm\tLydia Santiago\t\tPagada\t\tMessenger\tRegistrado\tUnassigned\tIntake,ad_id.52656507662877,messenger_ads\t\n' +
-    '10/01/2026 5:07am\tJose Mendez\tjose.luismendez65@gmail.com\tPagada\t[META_FORM]-[L1]-[RECRUITMENT]-[V1]\tCorreo electrónico\tRegistrado \tUnassigned\t\t17876380718\n';
+    '12/14/2026 7:54am\tCarlos Prueba Pegado\tcpp@example.com\tPagada\tFormulario Octubre IBP opt\tCorreo electrónico\tRegistrado\tUnassigned\t\t17875550144\n' +
+    '10/10/2026 4:47pm\tLidia Prueba\t\tPagada\t\tMessenger\tRegistrado\tUnassigned\tIntake,ad_id.11112222333344,messenger_ads\t\n' +
+    '10/01/2026 5:07am\tJose Ejemplo\tjose.ejemplo@example.com\tPagada\t[META_FORM]-[L1]-[RECRUITMENT]-[V1]\tCorreo electrónico\tRegistrado \tUnassigned\t\t17875550118\n';
   const antes2 = (await api.getBootstrap()).leads.length;
   let r = await api.importCsv(T);
   assert.deepStrictEqual([r.importados, r.actualizados, r.omitidos, r.ids.length], [3, 0, 0, 3]);
   const L = (await api.getBootstrap()).leads;
   assert.strictEqual(L.length, antes2 + 3);
-  const c = L.find((x) => x.nombre === 'Carlos Gonzalez Pegado'), ly = L.find((x) => x.nombre === 'Lydia Santiago'), jm = L.find((x) => x.nombre === 'Jose Mendez');
-  assert.deepStrictEqual([c.fecha, c.correo, c.origen, c.formulario, c.canal, c.etapa, c.telefono], ['12/14/2026 7:54am', 'cgp@gmail.com', 'Pagada', 'Formulario Octubre IBP opt', 'Correo electrónico', 'Nuevo', '17874754444']);
-  assert.deepStrictEqual([ly.canal, ly.etiquetas, ly.fecha], ['Messenger', 'Intake,ad_id.52656507662877,messenger_ads', '10/10/2026 4:47pm']);
+  const c = L.find((x) => x.nombre === 'Carlos Prueba Pegado'), ly = L.find((x) => x.nombre === 'Lidia Prueba'), jm = L.find((x) => x.nombre === 'Jose Ejemplo');
+  assert.deepStrictEqual([c.fecha, c.correo, c.origen, c.formulario, c.canal, c.etapa, c.telefono], ['12/14/2026 7:54am', 'cpp@example.com', 'Pagada', 'Formulario Octubre IBP opt', 'Correo electrónico', 'Nuevo', '17875550144']);
+  assert.deepStrictEqual([ly.canal, ly.etiquetas, ly.fecha], ['Messenger', 'Intake,ad_id.11112222333344,messenger_ads', '10/10/2026 4:47pm']);
   assert.strictEqual(jm.etapa, 'Nuevo'); // «Registrado » con espacio al final
   assert.deepStrictEqual([c.cargado, ly.cargado], [dayKey(new Date()), dayKey(new Date())]); // día de carga, aparte de la fecha del formulario (c.fecha)
   // volver a pegar lo mismo no duplica nada
   r = await api.importCsv(T); assert.deepStrictEqual([r.importados, r.actualizados], [0, 0]);
   // un lead que ya existe (mismo teléfono) recibe la fecha real y lo que le falta
-  await api.createLead({ nombre: 'Liza G', telefono: '+1 787-990-6485', fecha: '' });
-  r = await api.importCsv('Fecha de creación\tNombre\tCorreo electrónico\tOrigen\tFormulario\tCanal\tEtapa\tPropietario\tEtiquetas\tTeléfono\n12/13/2026 5:32am\tLiza Gerardino\tlizagerardino@gmail.com\tPagada\tFormulario Octubre IBP opt\tCorreo electrónico\tRegistrado\tUnassigned\t\t17879906485\n');
+  await api.createLead({ nombre: 'Lisa E', telefono: '+1 787-555-0185', fecha: '' });
+  r = await api.importCsv('Fecha de creación\tNombre\tCorreo electrónico\tOrigen\tFormulario\tCanal\tEtapa\tPropietario\tEtiquetas\tTeléfono\n12/13/2026 5:32am\tLisa Ejemplo\tlisa.ejemplo@example.com\tPagada\tFormulario Octubre IBP opt\tCorreo electrónico\tRegistrado\tUnassigned\t\t17875550185\n');
   assert.deepStrictEqual([r.importados, r.actualizados], [0, 1]);
-  const lg = (await api.getBootstrap()).leads.find((x) => x.nombre === 'Liza G');
-  assert.deepStrictEqual([lg.fecha, lg.correo, lg.origen], ['12/13/2026 5:32am', 'lizagerardino@gmail.com', 'Pagada']);
+  const lg = (await api.getBootstrap()).leads.find((x) => x.nombre === 'Lisa E');
+  assert.deepStrictEqual([lg.fecha, lg.correo, lg.origen], ['12/13/2026 5:32am', 'lisa.ejemplo@example.com', 'Pagada']);
   // eliminar
   const del = await api.deleteLeads([c.id, ly.id, 'no-existe']);
   assert.deepStrictEqual([del.eliminados, del.ids.length], [2, 2]);
