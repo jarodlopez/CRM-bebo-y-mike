@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CRM Leads · Bebo y Mike</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<meta name="theme-color" content="#2d3e50">
+<meta name="theme-color" content="#121214">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bebo y Mike"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Lexend+Deca:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tema.css">
 </head>
 <body>
 <div class="login" id="login">
   <form id="loginForm">
-    <h2>Bebo &amp; Mike</h2>
+    <img class="lg-m" src="logo-bm.png" alt="Bebo y Mike Auto" width="92" height="80">
+    <h2>CRM de leads</h2>
     <div class="user">Inicia sesión para continuar</div>
     <label for="lgEmail">Correo</label>
     <input id="lgEmail" type="email" autocomplete="username" required>
@@ -32,52 +33,60 @@
 <div class="sheet hide" id="sheet"></div>
 <div class="app">
 <aside class="side">
-  <div class="brand"><b>Bebo &amp; Mike</b><small>CRM Leads</small></div>
-  <nav>
-    <div class="grp">
-      <button data-v="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Inicio</span></button>
-      <button data-v="dash" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Resumen</span></button>
-      <button data-v="list"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
-      <button data-v="cola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span></button>
-      <button data-v="agenda" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg><span>Agenda de citas</span></button>
-      <button data-v="seq" class="mx nx"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3M7 18h4a3 3 0 0 0 3-3v0a3 3 0 0 1 3-3"/></svg><span>Secuencias</span></button>
-      <button data-v="react" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span></button>
+  <div class="brand"><span><img src="logo-bm.png" alt="" width="42" height="36"></span><div><b>Bebo &amp; Mike</b><small>CRM de leads</small></div></div>
+  <nav aria-label="Menú">
+    <div class="grp"><div class="gt">Trabajo</div>
+      <button data-v="home" class="on" title="Inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/></svg><span>Inicio</span></button>
+      <button data-v="list" title="Leads"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg><span>Leads</span></button>
+      <button data-v="cola" title="Cola del día"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></svg><span>Cola del día</span><em class="nb" data-nb="cola"></em></button>
+      <button data-v="agenda" class="mx" title="Agenda de citas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg><span>Agenda de citas</span></button>
+      <button data-v="react" class="mx" title="Reactivación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg><span>Reactivación</span><em class="nb" data-nb="react"></em></button>
     </div>
-    <div class="grp">
-      <button data-v="cli" class="mx nx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
-      <button data-v="rep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
-      <button data-v="inv" class="mx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte Invicta</span></button>
+    <div class="grp"><div class="gt">Reportes</div>
+      <button data-v="dash" class="mx" title="Resumen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Resumen</span></button>
+      <button data-v="rep" title="Reporte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Reporte</span></button>
+      <button data-v="inv" class="mx" title="Reporte Invicta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Reporte Invicta</span></button>
+    </div>
+    <div class="grp"><div class="gt">Herramientas</div>
       <button data-v="guia" class="mx" title="Guion de llamada, preguntas, objeciones, WhatsApp e inventario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M9 7h7"/></svg><span>Guía</span></button>
+      <button data-v="seq" class="mx nx" title="Secuencias"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3M7 18h4a3 3 0 0 0 3-3v0a3 3 0 0 1 3-3"/></svg><span>Secuencias</span></button>
+      <button data-v="cli" class="mx nx" title="Vista clienta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
     </div>
   </nav>
+  <button type="button" class="bk-link" id="bkBtn" title="Leads que manda la hoja de Google, para cargarlos al CRM"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg><span>Respaldo de la hoja</span><em class="nb" data-nb="bandeja"></em></button>
   <button type="button" class="tab-more" id="tabMore"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Más</span></button>
   <div class="sfoot">
-    <button type="button" class="bk-link" id="bkBtn" title="Leads que manda la hoja de Google, para cargarlos al CRM"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg><span>Respaldo de la hoja</span></button>
-    <span class="user" id="user"></span>
-    <button class="btn s" id="logoutBtn">Salir</button>
+    <div class="sd hide" id="sDia"></div>
     <div class="pw">Powered by <img src="kodialabs-logo-oscuro.png" alt="kodialabs"></div>
   </div>
 </aside>
 <div class="content">
 <header class="top">
-  <h1 id="vTitle">Resumen</h1>
+  <div class="tt" id="tTitle" aria-hidden="true"></div>
+  <div class="gs" id="gs">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+    <input type="search" id="gsQ" placeholder="Buscar un lead" title="Nombre, teléfono o correo (atajo: /)" aria-label="Buscar un lead por nombre, teléfono o correo" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="gsP">
+    <div class="gs-p hide" id="gsP" role="listbox"></div>
+  </div>
   <div class="sp"></div>
-  <button class="btn" id="reload">Recargar</button>
-  <div class="mm"><button class="btn" id="mmBtn" aria-haspopup="true">Más &#9662;</button><div class="mm-pop hide" id="mmPop">
+  <button type="button" class="btn" id="reload" title="Vuelve a leer los leads"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg><span>Recargar</span></button>
+  <div class="mm"><button type="button" class="btn" id="mmBtn" aria-haspopup="true" aria-expanded="false" title="Hoja de Invicta, importar, mensajes y respaldo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Más</span></button><div class="mm-pop hide" id="mmPop">
     <button class="btn" id="sheetBtn" title="Envía a la hoja de Invicta todos los leads y el Reporte FDL">Hoja: conectar</button>
     <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
     <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hide">
     <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
     <button class="btn" id="metaBtn" onclick="metaAbrir()" title="Los leads de los formularios de Meta entran solos al CRM">Leads de Meta: conectar</button>
-    <button class="btn" data-mgo="seq" title="Pasos de seguimiento, mensajes de WhatsApp, guiones de llamada y reglas automáticas">Secuencias y mensajes</button>
+    <hr class="mm-l"><button class="btn" data-mgo="seq" title="Pasos de seguimiento, mensajes de WhatsApp, guiones de llamada y reglas automáticas">Secuencias y mensajes</button>
     <button class="btn" data-mgo="cli" title="Lo que ve la dueña del dealer y su enlace público">Vista clienta</button>
     <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
     <a class="btn hide" id="bkpAuto" target="_blank" rel="noopener" title="Copia diaria de todos los leads en un archivo privado de tu Google Drive">Ver respaldo automático</a>
   </div></div>
-  <button class="btn p" id="newBtn">+ Nuevo lead</button>
+  <div class="mm"><button type="button" class="ib" id="belBtn" aria-haspopup="true" aria-expanded="false" aria-label="Alertas" title="Alertas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i id="belN"></i></button><div class="mm-pop bl hide" id="belPop"></div></div>
+  <div class="mm"><button type="button" class="me" id="meBtn" aria-haspopup="true" aria-expanded="false" title="Tu cuenta"><span class="av" id="meAv"></span><span><b id="meN"></b><small>Asesor</small></span></button><div class="mm-pop hide" id="mePop"><div class="mp-h"><b>Sesión iniciada</b><span class="user" id="user"></span></div><button type="button" class="btn" id="logoutBtn">Cerrar sesión</button></div></div>
 </header>
 
 <main>
+  <div class="vh"><div><h1 id="vTitle">Inicio</h1><p id="vSub"></p></div><div class="sp"></div><button type="button" class="btn p" id="newBtn">+ Nuevo lead</button></div>
   <div id="loading" class="load">Cargando leads…</div>
 
   <section id="v-home" class="hide"><div id="homeBody"></div></section>
@@ -101,9 +110,9 @@
       <button class="btn" id="repWa">Enviar por WhatsApp</button>
       <button class="btn" id="repPdf">Descargar PDF</button>
     </div>
-    <textarea id="repTxt" rows="26" placeholder="Pulsa «Generar» para crear el reporte…" style="width:100%;max-width:760px;padding:12px;border:1px solid var(--line);border-radius:10px;font-family:ui-monospace,Menlo,monospace;font-size:13px"></textarea>
+    <textarea id="repTxt" rows="26" placeholder="Pulsa «Generar» para crear el reporte…"></textarea>
     <div id="repDash" class="hide"></div>
-    <div class="user" id="repHint" style="margin-top:6px;max-width:760px">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
+    <div class="user" id="repHint">Puedes editar el texto antes de copiarlo o enviarlo. «Enviar por WhatsApp» abre WhatsApp con el mensaje listo; solo falta pulsar enviar. El cierre se arma con lo registrado ese día (intentos, citas, estatus y seguimientos); el inicio es el mensaje fijo del plan del día.</div>
   </section>
 
   <section id="v-agenda" class="hide"><div id="agBody"></div></section>
@@ -129,7 +138,7 @@
     <div class="filters" id="listFilters"></div><i class="ls-br"></i></div>
     <div id="lvBar"></div>
     <div class="bulk" id="bulk">
-      <b id="bulkN">0</b> seleccionados
+      <span class="bk-n"><b id="bulkN">0</b> seleccionados</span>
       <select id="bulkOwner"><option value="">Asignar a…</option></select>
       <select id="bulkStage"><option value="">Mover a etapa…</option></select>
       <select id="bulkAct"><option value="">Registrar gestión…</option></select>
@@ -218,16 +227,17 @@ function load(todo){ // todo = botón «Recargar»: vuelve a leer también la bi
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
-    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();metaTrae();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
+    buildFilters();marcaCarga();render();perfil();if(S.view!=='home')alCalcula(vencMem());campana();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();metaTrae();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=function(){load(true)}});
 }
-function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
-function badgeReact(){var n=S.leads.filter(function(l){return l.etapa==='Reactivación'}).length,sp=document.querySelector('nav [data-v=react] span');if(sp)sp.textContent='Reactivación'+(n?' ('+n+')':'')}
+function marcaCarga(){var d=new Date(LOADED),h=((d.getHours()%12)||12)+':'+('0'+d.getMinutes()).slice(-2)+(d.getHours()<12?' am':' pm'),b=$('reload');b.querySelector('span').textContent=S.leads.length+' leads · '+h;b.setAttribute('aria-label','Recargar: '+S.leads.length+' leads, leídos a las '+h)}
+/* números pequeños del menú */
+function menuNum(k,n,t){document.querySelectorAll('[data-nb="'+k+'"]').forEach(function(e){e.textContent=n>0?n:'';e.title=n>0?t:''})}
+function badgeReact(){menuNum('react',S.leads.filter(function(l){return l.etapa===REACT}).length,'Leads en Reactivación')}
 function badgeBandeja(){
   if(!window.bandejaLoad)return;
   window.bandejaLoad(S.leads.map(function(l){return l.id})).then(function(b){
-    var n=b.filter(function(x){return !x.cargado}).length,btn=document.querySelector('#bkBtn span');
-    if(btn)btn.textContent='Respaldo de la hoja'+(n?' ('+n+' nuevos)':'');
+    menuNum('bandeja',b.filter(function(x){return !x.cargado}).length,'Sin cargar al CRM');
   }).catch(function(){});
 }
 // al volver a la pestaña tras un rato, trae de nuevo los datos para no ver información vieja
@@ -251,7 +261,7 @@ setInterval(marcasDealer,300000);
 
 // ---------- filtros ----------
 function filtersHtml(id,withStage){
-  var o='<input type="search" placeholder="Buscar nombre, correo, teléfono…" data-f="q" value="'+esc(S.fl.q)+'">';
+  var o='<input type="search" placeholder="Filtrar por nombre, correo, teléfono o nota…" data-f="q" value="'+esc(S.fl.q)+'">';
   if(withStage) o+=sel('etapa','Etapa',S.stages);
   o+=sel('owner','Propietario',['Sin asignar'].concat(S.owners.filter(function(x){return x!=='Sin asignar'})));
   o+=sel('canal','Canal',uniq('canal'));
@@ -264,7 +274,7 @@ function filtersHtml(id,withStage){
   return o;
 }
 function dateHtml(dash){
-  return '<span class="user">'+(dash?'Periodo:':'Creado:')+'</span><input type="date" data-f="from" title="Desde" value="'+esc(S.fl.from)+'"><span class="user">a</span><input type="date" data-f="to" title="Hasta" value="'+esc(S.fl.to)+'">'+
+  return '<span class="user fd-l">'+(dash?'Periodo:':'Creado:')+'</span><input type="date" data-f="from" title="Desde" value="'+esc(S.fl.from)+'"><span class="user">a</span><input type="date" data-f="to" title="Hasta" value="'+esc(S.fl.to)+'">'+
     '<button class="btn s" data-preset="today">Hoy</button><button class="btn s" data-preset="7">7 días</button><button class="btn s" data-preset="30">30 días</button>'+(dash?'<button class="btn s" data-preset="week">Esta semana</button><button class="btn s" data-preset="month">Este mes</button>':'');
 }
 function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
@@ -301,9 +311,9 @@ document.addEventListener('click',function(e){if(e.target.dataset&&e.target.data
 // «nuevo» = registrado este mes; antes de este mes se trabaja como Reactivación (igual que en la hoja y en la cola)
 function esNuevoMes(l){var d=new Date(),m=new Date(d.getFullYear(),d.getMonth(),1).getTime();return !l._t||l._t>=m}
 function filtered(ignoreStage){
-  var f=S.fl,q=f.q.toLowerCase(),t=today();
+  var f=S.fl,q=quitaAc(f.q),qd=/^[\d\s()+.-]+$/.test(q)&&digits(q).length>=4?digits(q):'',t=today();
   return S.leads.filter(function(l){
-    if(q&&(l.nombre+' '+l.correo+' '+l.telefono+' '+l.telefono2+' '+l.whatsapp+' '+l.historial).toLowerCase().indexOf(q)<0)return false;
+    if(q&&quitaAc(l.nombre+' '+l.correo+' '+l.telefono+' '+l.telefono2+' '+l.whatsapp+' '+l.historial).indexOf(q)<0&&!(qd&&[l.telefono,l.telefono2,l.whatsapp].some(function(x){return digits(x).indexOf(qd)>=0})))return false;
     if(!ignoreStage&&f.etapa&&l.etapa!==f.etapa)return false;
     if(!inRange(l))return false;
     if(f.canal&&l.canal!==f.canal)return false;
@@ -322,9 +332,8 @@ function filtered(ignoreStage){
 function render(){
   if(S.view==='pipe'){S.view='list';S.lmode='pipe'}
   ['home','guia','bandeja','dash','list','cola','agenda','seq','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
-  document.querySelectorAll('nav button').forEach(function(b){var on=b.dataset.v===S.view;b.classList.toggle('on',on);if(on)$('vTitle').textContent=b.textContent.trim()});
-  $('bkBtn').classList.toggle('on',S.view==='bandeja');if(S.view==='bandeja')$('vTitle').textContent='Respaldo de la hoja';
-  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')renderCola();else if(S.view==='agenda')renderAgenda();else if(S.view==='seq')renderSeq();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
+  titulo();if(render.v!==S.view){render.v=S.view;window.scrollTo(0,0)} // otra vista empieza arriba; la misma se queda donde estaba
+  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')return renderCola();else if(S.view==='agenda')renderAgenda();else if(S.view==='seq')renderSeq();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
 }
 $('bkBtn').addEventListener('click',function(){S.view='bandeja';render()});
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
@@ -336,7 +345,7 @@ function renderDash(){renderDash0();paintCtl();loadCtl();loadBoard()}
 function renderDash0(){
   var L=S.leads.filter(inRange);
   var n=tasas(L);
-  $('dashBody').innerHTML='<div id="rsBoard" class="rs pb"><div class="user">Cargando tablero…</div></div>'+
+  $('dashBody').innerHTML='<div id="rsBoard" class="rs"><div class="user">Cargando tablero…</div></div>'+
     pliegue('metas','Metas y avance','','<div id="ctl"></div>')+
     pliegue('embudo','Embudo y previsión',n.tot+(n.tot===1?' lead':' leads')+' · '+n.ag+' con cita · '+n.gan+(n.gan===1?' venta':' ventas'),'<div class="grid two fnx">'+embudoHtml(L)+previsionHtml()+etapasHtml()+perdidasHtml(L)+'</div>');
 }
@@ -350,12 +359,11 @@ document.addEventListener('click',function(e){var s=e.target.closest&&e.target.c
 /* ---------- Resumen: tablero de gestión (mismo estilo que el reporte semanal) ---------- */
 var RS_ICO={g:'phone',l:'users',t:'trend',c:'flag',v:'trophy',p:'ban'};
 function loadBoard(){
-  pbEstilo();
   var tok=S.rsTok=(S.rsTok||0)+1,f=S.fl,hoy=today(),desde=f.from||(f.to?f.to:''),hasta=f.to||(f.from?hoy:'');
   var who=lsGet('rep_who')||'all';
-  run('getSemanal',desde||hoy,{asesor:($('repName')&&$('repName').value)||'',usuario:who,hasta:desde?hasta:''}).then(function(d){
+  run('getSemanal',desde||hoy,{asesor:($('repName')&&$('repName').value)||'',usuario:who,hasta:desde?hasta:'',prev:true}).then(function(d){
     if(tok!==S.rsTok||!$('rsBoard'))return;
-    S.rsData=d;$('rsBoard').innerHTML=resumenHtml(d,who);animaNums($('rsBoard'));
+    S.rsData=d;$('rsBoard').innerHTML=resumenHtml(d,who);animaNums($('rsBoard'));diasPinta(d);
     var s=$('rsWho');if(s)s.onchange=function(){lsSet('rep_who',this.value);loadBoard()};
     var b=$('rsBoard');
     b.onclick=function(e){if(e.target.closest('[data-gshare]')){e.target.disabled=true;guardaGasto(gastosSolo());return}var c=e.target.closest('[data-camp]');if(!c)return;S.campBy=c.dataset.camp;repintaCamp()};
@@ -364,27 +372,35 @@ function loadBoard(){
   }).catch(function(e){if($('rsBoard'))$('rsBoard').innerHTML='<div class="user">No se pudo cargar el tablero: '+esc(e&&e.message||e)+'</div>'});
 }
 function repintaCamp(){var o=document.querySelector('#rsBoard .rs-camp');if(o&&S.rsData){var t=document.createElement('div');t.innerHTML=campHtml(S.rsData);o.replaceWith(t.firstChild)}}
-function rsK(cls,key,n,suf,label,sub){return '<div class="rs-k'+(cls?' '+cls:'')+'"><span class="rs-l">'+svg(RS_ICO[key])+label+'</span><b><em data-k="'+key+'" data-n="'+n+'" data-s="'+(suf||'')+'">0'+(suf||'')+'</em></b><span class="rs-s">'+sub+'</span></div>'}
 function resumenHtml(d,who){
-  var nm=d.nNuevoMes+d.nReact||1;
-  return '<div class="rs-bar"><div><b>'+(d.personal?'Periodo':'Semana')+' del '+esc(fCorta(d.lunes)+' al '+fCorta(d.hasta))+'</b><span>'+esc(d.cliente)+'</span></div><label>Actividad de <select id="rsWho"><option value="me"'+(who==='me'?' selected':'')+'>solo yo</option><option value="all"'+(who==='all'?' selected':'')+'>todo el equipo</option></select></label>'+
-  '<button class="btn s" id="rsPdf">Descargar PDF</button></div>'+
-  '<div class="rs-kg">'+rsK('','g',d.nGest,'','Gestiones',d.tot.Llamada+' llamadas · '+d.tot.WhatsApp+' WhatsApp · '+d.tot.Email+' emails')+
-    rsK('','l',d.nTrab,'','Leads trabajados',d.nNuevoMes+' nuevos · '+d.nReact+' reactivación')+
-    rsK('','t',d.pctResp,'%','Tasa de respuesta',d.nResp+' respondieron · '+d.nSinResp+' sin respuesta')+
-    rsK('','c',d.agend,'','Citas agendadas',d.citas.total+(d.citas.total===1?' cita':' citas')+' en el periodo')+
-    rsK(d.ventas?'ok':'','v',d.ventas,'','Ventas concretadas',d.nTrab?d.ventas+' de '+d.nTrab+' leads trabajados':'en el periodo')+
-    rsK('','p',d.perdSem,'','Perdidos del periodo',d.perdTotal+' perdidos en total')+'</div>'+
-  '<div class="rs-g"><div class="rs-c t1 s8"><h4>Gestiones por día</h4>'+pbColumnas(d)+'</div>'+
-    '<div class="rs-c t2 s4"><h4>Resultado de los leads trabajados</h4>'+pbDona(d)+'<div class="rs-m"><b>Nuevos del mes vs reactivación</b></div><div class="pb-st"><i style="width:'+Math.round(d.nNuevoMes/nm*100)+'%;background:#2d3e50"></i><i style="width:'+Math.round(d.nReact/nm*100)+'%;background:#9aa9b9"></i></div></div></div>'+
+  var p=d.prev,de=p?' ('+fCorta(p.desde)+' al '+fCorta(p.hasta)+')':'',pl=function(n,a,b){return n+' '+(n===1?a:b)};
+  var K=function(key,n,suf,label,sub,ant,o){o=o||{};return kcard(RS_ICO[key],label,'<em data-k="'+key+'" data-n="'+n+'" data-s="'+(suf||'')+'">0'+(suf||'')+'</em>',sub,'',{cls:'rs-k',dk:o.dk,ch:o.ch&&d.dias.length>=5?Graf.chispa(d.dias.map(o.ch)):'',dl:p?Graf.cambio(n,ant,{pts:!!suf,mal:o.mal,de:de}):''})};
+  return '<div class="rs-bar"><div><b>'+(d.lunes===d.hasta?fCorta(d.lunes):'Del '+esc(fCorta(d.lunes)+' al '+fCorta(d.hasta)))+'</b><span>'+(p?'Comparado con '+esc(p.desde===p.hasta?'el '+fCorta(p.desde):'el '+fCorta(p.desde)+' al '+fCorta(p.hasta))+(p.parcial?', hasta esta misma hora':''):esc(d.cliente))+'</span></div><label>Actividad de <select id="rsWho"><option value="me"'+(who==='me'?' selected':'')+'>solo yo</option><option value="all"'+(who==='all'?' selected':'')+'>todo el equipo</option></select></label>'+
+  '<button class="btn" id="rsPdf">Descargar PDF</button></div>'+
+  '<div class="rs-kg">'+K('g',d.nGest,'','Gestiones',pl(d.tot.Llamada,'llamada','llamadas')+' · '+d.tot.WhatsApp+' WhatsApp · '+pl(d.tot.Email,'email','emails'),p&&p.nGest,{dk:1})+
+    K('l',d.nTrab,'','Leads trabajados',d.nNuevoMes+' nuevos · '+d.nReact+' reactivación',p&&p.nTrab,{ch:function(x){return x.leads}})+
+    K('t',d.pctResp,'%','Tasa de respuesta',d.nResp+' respondieron · '+d.nSinResp+' sin respuesta',p&&p.pctResp,{ch:function(x){return x.resp}})+
+    K('c',d.agend,'','Citas agendadas',pl(d.citas.total,'cita','citas')+' en el periodo',p&&p.agend)+
+    K('v',d.ventas,'','Ventas concretadas',d.nTrab?d.ventas+' de '+d.nTrab+' leads trabajados':'en el periodo',p&&p.ventas)+
+    K('p',d.perdSem,'','Perdidos del periodo',d.perdTotal+' perdidos en total',p&&p.perdSem,{mal:1})+'</div>'+
+  '<div class="rs-g"><div class="rs-c t1 s8"><div class="gh"><div><h4>Gestiones por día</h4></div>'+(p?'<div class="gl"><span><i style="background:'+Graf.ROJO+'"></i>Este periodo</span><span><i style="background:'+Graf.ANTES+'"></i>Periodo anterior</span></div>':'')+'</div><div id="gDias"></div></div>'+
+    '<div class="rs-c t2 s4"><h4>Resultado de los leads trabajados</h4>'+Graf.dona([{t:'Respondieron',n:d.nResp,c:Graf.TINTA},{t:'Sin respuesta',n:d.nSinResp,c:Graf.ANTES},{t:'Perdidos',n:d.nPerdTrab,c:Graf.ROJO}],d.pctResp+'%','respondieron','Resultado de los leads trabajados')+
+      '<div class="rs-m"><span>Nuevos del mes <b>'+d.nNuevoMes+'</b></span><span>Reactivación <b>'+d.nReact+'</b></span></div><div class="rs-2">'+[[d.nNuevoMes,Graf.TINTA],[d.nReact,Graf.ANTES]].map(function(x){return x[0]?'<i style="flex:'+x[0]+';background:'+x[1]+'"></i>':''}).join('')+'</div></div></div>'+
   velHtml(d.velocidad)+
   pliegue('camp','Campañas: de lead a venta',campSub(d),campHtml(d))+
   pliegue('contacto','Cómo contactar mejor',contactoSub(),contactoHtml())+
   pliegue('detalle','Detalle de los leads',d.activos+' activos · '+d.sinGestion+' sin gestión · '+d.citas.total+(d.citas.total===1?' cita':' citas')+' en el periodo',
-  '<div class="rs-g"><div class="rs-c t3 s4"><h4>Leads trabajados por fecha de ingreso</h4>'+pbBarras(d.fechas.slice(0,10),function(x){return x.fecha},function(x){return x.n},'#a6192e')+'</div>'+
+  '<div class="rs-g"><div class="rs-c t3 s4"><h4>Leads trabajados por fecha de ingreso</h4>'+pbBarras(d.fechas.slice(0,10),function(x){return x.fecha},function(x){return x.n})+'</div>'+
     '<div class="rs-c t4 s4"><h4>Leads por etapa hoy</h4>'+pbBarras(d.etapas,function(x){return x.e},function(x){return x.n})+'</div>'+
-    '<div class="rs-c t5 s4"><h4>Citas y base de leads</h4><div class="pb-3"><div><b><em data-k="as" data-n="'+d.citas.asist+'">0</em></b><span>Asistieron</span></div><div><b><em data-k="na" data-n="'+d.citas.noAs+'">0</em></b><span>No asistieron</span></div><div><b><em data-k="pd" data-n="'+d.citas.porDef+'">0</em></b><span>Por definir</span></div></div>'+
-    '<div class="pb-3" style="margin-top:16px"><div><b><em data-k="ns" data-n="'+d.nuevosSem+'">0</em></b><span>Leads nuevos</span></div><div><b><em data-k="sg" data-n="'+d.sinGestion+'">0</em></b><span>Activos sin gestión (de '+d.activos+')</span></div><div><b><em data-k="pt" data-n="'+d.perdTotal+'">0</em></b><span>Perdidos totales (de '+d.totalLeads+')</span></div></div></div></div>');
+    '<div class="rs-c t5 s4"><h4>Citas y base de leads</h4><div class="rs-vn t3"><div><b><em data-k="as" data-n="'+d.citas.asist+'">0</em></b><span>Asistieron</span></div><div><b><em data-k="na" data-n="'+d.citas.noAs+'">0</em></b><span>No asistieron</span></div><div><b><em data-k="pd" data-n="'+d.citas.porDef+'">0</em></b><span>Por definir</span></div>'+
+    '<div><b><em data-k="ns" data-n="'+d.nuevosSem+'">0</em></b><span>Leads nuevos</span></div><div><b><em data-k="sg" data-n="'+d.sinGestion+'">0</em></b><span>Activos sin gestión (de '+d.activos+')</span></div><div><b><em data-k="pt" data-n="'+d.perdTotal+'">0</em></b><span>Perdidos en total (de '+d.totalLeads+')</span></div></div></div></div>');
+}
+/* pocos días: barras lado a lado con el periodo anterior; muchos: curva */
+function diasPinta(d){
+  var el=$('gDias');if(!el)return;
+  var D=d.dias,p=d.prev,g=function(x){return x.Llamada+x.WhatsApp+x.Email},lar=D.length>10,hoy=today(),fi=function(t,n){return '<div><span>'+t+'</span><span>'+n+'</span></div>'};
+  Graf.pinta(el,{tipo:lar?'area':'barras',alto:innerWidth>1180?344:250,titulo:'Gestiones por día',anchoX:lar?48:40,x:D.map(function(x){return x.k===hoy?'Hoy':lar?fCorta(x.k):x.dn}),v:D.map(g),antes:p?p.dias.map(g):null,
+    globo:function(i){var x=D[i],n=g(x);return '<small>'+(x.k===hoy?'Hoy, hasta ahora':diaTx(x.k))+'</small><b>'+n+(n===1?' gestión':' gestiones')+'</b>'+(n?fi('Llamadas',x.Llamada)+fi('WhatsApp',x.WhatsApp)+fi('Emails',x.Email)+fi('Leads trabajados',x.leads):'')+(p?fi(diaTx(p.dias[i].k),g(p.dias[i])).replace('<div','<div class="an"'):'')}});
 }
 function campSub(d){var n=0,c=0,r=campFilas(d,'ad');r.forEach(function(x){n+=x.leads;c+=x.citas});return n?n+(n===1?' lead':' leads')+' en el periodo · '+c+(c===1?' cita':' citas'):'No entraron leads en este periodo'}
 /* ---------- cómo contactar mejor: sale de los intentos anotados en cada lead (sin lecturas) ---------- */
@@ -410,7 +426,7 @@ function durTxt(m){if(m==null)return '—';if(m<60)return m+' min';if(m<1440)ret
 function velHtml(v){
   if(!v)return '';
   var c=v.mediana==null?'':v.mediana<=15?'ok':v.mediana<=60?'md':'bad';
-  return '<div class="rs-c t2 rs-vel"><h4>'+svg('bolt')+' Velocidad de respuesta <small>leads que entraron en el periodo</small></h4><div class="pb-3">'+
+  return '<div class="rs-c t2 rs-vel"><h4>'+svg('bolt')+' Velocidad de respuesta <small>leads que entraron en el periodo</small></h4><div class="rs-vn k3">'+
     '<div class="'+c+'"><b>'+durTxt(v.mediana)+'</b><span>Mediana hasta el primer contacto</span></div>'+
     '<div><b><em data-k="p15" data-s="%" data-n="'+v.pct15+'">0</em></b><span>Contactados en 15 min o menos (de '+v.n+')</span></div>'+
     '<div'+(v.sinTocar?' class="bad"':'')+'><b><em data-k="stq" data-n="'+v.sinTocar+'">0</em></b><span>Entraron y siguen sin contacto</span></div></div></div>';
@@ -530,7 +546,7 @@ function renderList(){
   var pages=Math.max(1,Math.ceil(rows.length/S.perPage));if(S.page>=pages)S.page=pages-1;
   var slice=rows.slice(S.page*S.perPage,(S.page+1)*S.perPage),t=today();
   $('tbl').innerHTML='<thead><tr><th><input type="checkbox" id="selAll"></th>'+COLS.map(function(c){return '<th data-sort="'+c[0]+'">'+c[1]+(S.sort.k===c[0]?(S.sort.d>0?' ▲':' ▼'):'')+'</th>'}).join('')+'</tr></thead><tbody>'+
-   slice.map(function(l){return '<tr class="row c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+'" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l,true):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b>'+(typeof stChip==='function'?stChip(l):'')+'</td><td>'+esc(fCorta(l.fecha))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+(typeof ultGestCell==='function'?ultGestCell(l):'')+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(fSeg(l.proximo))+'</td>'+Llamar.celda(l)+'</tr>'}).join('')+'</tbody>';
+   slice.map(function(l){return '<tr class="row c'+(ST_N[l.etapa]!=null?ST_N[l.etapa]:0)+'" data-id="'+l.id+'"><td><input type="checkbox" class="cb" '+(S.sel[l.id]?'checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l,true):'')+'</td><td><b title="'+esc(l.nombre||'')+'">'+esc(l.nombre||'(sin nombre)')+'</b>'+(typeof stChip==='function'?stChip(l):'')+'</td><td>'+esc(fCorta(l.fecha))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+(typeof ultGestCell==='function'?ultGestCell(l):'')+'</td><td><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></td><td>'+esc(owner(l))+'</td><td>'+esc(l.canal)+'</td><td>'+esc(phone(l))+'</td><td>'+esc(l.vehiculo)+'</td><td>'+esc(l.asistencia)+'</td><td>'+esc(l.cierre)+'</td><td style="'+(l.proximo&&l.proximo<=t?'color:var(--bad);font-weight:600':'')+'">'+esc(fSeg(l.proximo))+'</td>'+Llamar.celda(l)+'</tr>'}).join('')+'</tbody>';
   $('pager').innerHTML='<span>'+rows.length+' leads</span><button class="btn s" id="pp"'+(S.page===0?' disabled':'')+'>←</button><span>Pág. '+(S.page+1)+' / '+pages+'</span><button class="btn s" id="pn"'+(S.page>=pages-1?' disabled':'')+'>→</button>';
   updBulk();
 }
@@ -632,7 +648,7 @@ $('beOk').onclick=function(){
 
 // ---------- detalle ----------
 function byId(id){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===id)return S.leads[i]}
-function replaceLead(n){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===n.id){n._t=S.leads[i]._t||parseDate(n.fecha);if(n.intentos===undefined)n.intentos=S.leads[i].intentos||0;S.leads[i]=n;return n}}
+function replaceLead(n){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===n.id){n._t=S.leads[i]._t||parseDate(n.fecha);if(n.intentos===undefined)n.intentos=S.leads[i].intentos||0;S.leads[i]=n;clearTimeout(S.diaT);S.diaT=setTimeout(pintaDia,60);return n}}
 function opts(arr,v,blank){return (blank?'<option value=""></option>':'')+arr.map(function(x){return '<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>'+esc(x==='Unassigned'?'Sin asignar':noEmo(x))+'</option>'}).join('')}
 function noEmo(s){return String(s==null?'':s).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu,'').trim()}
 function optsV(arr,v,blank){arr=(arr||[]).slice();if(v&&arr.indexOf(v)===-1)arr.push(v);return opts(arr,v,blank)}
@@ -1088,7 +1104,7 @@ function paintCtl(){
      '<div class="user">'+(hoy.llamadas>=ml?'Meta de llamadas cumplida':'Faltan <b>'+(ml-hoy.llamadas)+'</b> llamadas')+(hoy.agend?' · con '+hoy.agend+' agendamiento'+(hoy.agend===1?'':'s')+' (cada uno equivale a '+Math.round(pa/pi)+' llamadas) llevas '+(hoy.llamadas+Math.round(hoy.agend*pa/pi))+' de '+ml:'')+'</div></div></div>'+
      '<div class="user" style="margin-bottom:6px"><b>'+hoy.intentos+'</b> / '+mi+' intentos de contacto ('+pctOf(hoy.intentos,mi)+'%) · Llamadas '+hoy.llamadas+' · WhatsApp '+hoy.whatsapp+' · Emails '+hoy.emails+'</div>'+
      '<div class="prog"><i style="width:'+Math.min(100,pctOf(hoy.intentos,mi))+'%"></i></div>'+
-     '<div class="grid kpis" style="margin-top:12px">'+
+     '<div class="grid kpis k6" style="margin-top:12px">'+
        kpi(hoy.leads,'Leads gestionados')+
        kpi(hoy.contactados+' ('+pctOf(hoy.contactados,hoy.leads)+'%)','Contactados')+
        kpi(hoy.leads?(hoy.intentos/hoy.leads).toFixed(1):'0','Intentos por lead')+
@@ -1105,7 +1121,7 @@ function paintCtl(){
        kpi(c.transcurridos+'/'+c.habiles,'Días hábiles transcurridos')+
      '</div>'+
      '<div class="ctl-sec">Leads por atender</div>'+
-     '<div class="grid kpis">'+
+     '<div class="grid kpis k3">'+
        kpi(nunca.length,'Nuevos sin contactar ('+nuncaMes+' de este mes)')+
        kpi(pocos,'Con menos de 3 intentos')+
        kpi(venc,'Seguimientos vencidos')+
@@ -1127,7 +1143,7 @@ document.addEventListener('change',function(e){
 });
 document.addEventListener('click',function(e){
   if(e.target.closest&&e.target.closest('[data-metall]')){e.stopPropagation();var v=prompt('¿Cuántas llamadas al día es la meta del equipo?',getMeta('llam'));if(+v>0)setMeta('llam',v);return}
-  var b=e.target.closest&&e.target.closest('[data-go]');if(b&&b.dataset.go&&!b.closest('#sheet')){if(b.dataset.ve){plPon(b.dataset.ve,true);S.plVe=b.dataset.ve}S.view=b.dataset.go;render()}});
+  var b=e.target.closest&&e.target.closest('[data-go]');if(b&&b.dataset.go&&!b.closest('#sheet')){if(b.dataset.ve){plPon(b.dataset.ve,true);S.plVe=b.dataset.ve}if(b.dataset.fl){S.lmode='tabla';S.view='list';aplicarVista(JSON.parse(b.dataset.fl));return}S.view=b.dataset.go;render()}});
 
 // ---------- cola del día ----------
 var SV={
@@ -1149,19 +1165,67 @@ var SV={
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
   flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   car:'<path d="M5 16V11l2-5h10l2 5v5M3 16h18M7.5 16v2M16.5 16v2"/><circle cx="8" cy="12.5" r=".6"/><circle cx="16" cy="12.5" r=".6"/>',
+  salir:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/>',
   chev:'<path d="m9 6 6 6-6 6"/>'};
 function svg(n,c){return '<svg class="ic'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+SV[n]+'</svg>'}
 function iniciales(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase()}
 /* ---------- Inicio: lo que requiere atención hoy ---------- */
 function fechaLarga(){var d=new Date(),D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];return D[d.getDay()].charAt(0).toUpperCase()+D[d.getDay()].slice(1)+', '+d.getDate()+' de '+M[d.getMonth()]}
 function horaCita(v){var m=/[T ](\d{2}):(\d{2})/.exec(String(v||''));return m?((+m[1]%12)||12)+':'+m[2]+(+m[1]>=12?' pm':' am'):'Sin hora'}
-function tkCard(){
+function tareasHoy(){
   var t=today(),arr=[];S.leads.forEach(function(l){(l.tareas||[]).forEach(function(x){if(x.fecha<=t&&tareaViva(l,x,t))arr.push({l:l,x:x})})});
-  arr.sort(function(a,b){return (a.x.fecha+a.x.hora)<(b.x.fecha+b.x.hora)?-1:1});
-  return '<div class="card" style="margin-top:14px"><h3>Tareas'+(arr.length?' ('+arr.length+')':'')+'</h3>'+(arr.length?arr.slice(0,8).map(function(a){return '<div class="hm-ag" data-open="'+esc(a.l.id)+'"><span class="hm-dot'+(a.x.fecha<t?' r':'')+'"></span><div><span>'+esc(a.l.nombre)+'</span><small>'+esc(a.x.tipo)+' · '+tkFecha(a.x.fecha)+(a.x.nota?' · '+esc(a.x.nota):'')+'</small></div></div>'}).join(''):'<div class="user">No tienes tareas para hoy.</div>')+'</div>';
+  return arr.sort(function(a,b){return (a.x.fecha+a.x.hora)<(b.x.fecha+b.x.hora)?-1:1});
 }
+function agendaHtml(citas,prox){
+  var t=today(),T=tareasHoy(),fila=function(l,h,s){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><b>'+h+'</b><div><span>'+esc(l.nombre)+'</span><small>'+esc(s)+'</small></div></div>'},mas=function(n){return n>0?'<div class="dim">y '+n+' más en la agenda</div>':''},c=6,q=Math.max(0,3-citas.length-T.length);
+  return '<div class="card st hm-a"><div class="hm-top"><h3>Agenda</h3><button type="button" class="va" data-go="agenda">Ver agenda</button></div>'+
+    '<h4 class="hm-h4">Citas de hoy'+(citas.length?' · '+citas.length:'')+'</h4>'+(citas.length?citas.slice(0,c).map(function(l){return fila(l,horaCita(l.citaFecha),owner(l)+' · '+l.etapa)}).join('')+mas(citas.length-c):'<div class="user">Hoy no hay citas.</div>')+
+    (prox.length&&q?'<h4 class="hm-h4">Próximas citas</h4>'+prox.slice(0,q).map(function(l){return fila(l,esc(fSeg(String(l.citaFecha).substring(0,10))),horaCita(l.citaFecha)+' · '+owner(l))}).join('')+mas(prox.length-q):'')+
+    '<h4 class="hm-h4">Tareas'+(T.length?' · '+T.length:'')+'</h4>'+(T.length?T.slice(0,c).map(function(a){return '<div class="hm-ag" data-open="'+esc(a.l.id)+'"><span class="hm-dot'+(a.x.fecha<t?' r':'')+'"></span><div><span>'+esc(a.l.nombre)+'</span><small>'+esc(a.x.tipo)+' · '+tkFecha(a.x.fecha)+(a.x.nota?' · '+esc(a.x.nota):'')+'</small></div></div>'}).join('')+(T.length>c?'<div class="dim">y '+(T.length-c)+' más</div>':''):'<div class="user">No tienes tareas para hoy.</div>')+'</div>';
+}
+/* gestiones, respuestas y leads nuevos por día, últimos 14 días y los 14 anteriores: salen del historial de cada lead (sin lecturas) */
+var ACT_N=14,DN3=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+function diaTx(k){var p=k.split('-');return DN3[new Date(+p[0],+p[1]-1,+p[2]).getDay()]+' '+fCorta(k)}
+function actividad(){
+  var t=today(),A={d:[],g:[],r:[],n:[],ll:[],wa:[],em:[],c:{g:0,r:0,n:0,n7:0}},ix={},N=ACT_N,i,ah=new Date(),h=ah.getHours()+ah.getMinutes()/60; // c = el mismo día de hace dos semanas, después de esta hora: no entra en la comparación
+  for(i=2*N-1;i>=0;i--){var k=agMas(t,-i);ix[k]=A.d.length;A.d.push(k);['g','r','n','ll','wa','em'].forEach(function(x){A[x].push(0)})}
+  S.leads.forEach(function(l){
+    var ya={};
+    intentosDe(l).forEach(function(a){var j=ix[a.day];if(j==null)return;var tarde=j===N-1&&a.h!=null&&a.h>h;
+      A.g[j]++;A[a.canal==='Llamada'?'ll':a.canal==='WhatsApp'?'wa':'em'][j]++;if(tarde)A.c.g++;
+      if(a.ok&&!ya[j]){ya[j]=1;A.r[j]++;if(tarde)A.c.r++}});
+    if(l._t){var f=new Date(l._t),q=ix[ymd(f)];if(q!=null){A.n[q]++;if(f.getHours()+f.getMinutes()/60>h){if(q===N-1)A.c.n++;else if(q===2*N-8)A.c.n7++}}}
+  });
+  return A;
+}
+function actPinta(){
+  var el=$('gAct');if(!el||!S.act)return;
+  var A=S.act,k=S.actK||'g',N=ACT_N,v=A[k].slice(N),p=A[k].slice(0,N),su=function(a){return a.reduce(function(x,y){return x+y},0)},T=su(v),W={g:['gestión','gestiones'],r:['respuesta','respuestas'],n:['lead nuevo','leads nuevos']}[k],w=function(n){return n+' '+W[n===1?0:1]};
+  document.querySelectorAll('#actSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.act===k);b.setAttribute('aria-pressed',b.dataset.act===k)});
+  $('actP').innerHTML=w(T)+' en 14 días '+Graf.cambio(T,su(p)-A.c[k],{de:' en los 14 días anteriores'});
+  var fi=function(t,n){return '<div><span>'+t+'</span><span>'+n+'</span></div>'};
+  Graf.pinta(el,{tipo:'area',alto:236,lleno:true,anchoX:62,titulo:'Actividad por día',x:A.d.slice(N).map(function(d,i){return i===N-1?'Hoy':fCorta(d)}),v:v,antes:p,globo:function(i){var j=i+N;
+    return '<small>'+(i===N-1?'Hoy, hasta ahora':diaTx(A.d[j]))+'</small><b>'+w(v[i])+'</b>'+(k==='g'&&v[i]?fi('Llamadas',A.ll[j])+fi('WhatsApp',A.wa[j])+fi('Emails',A.em[j]):'')+fi(diaTx(A.d[i]),p[i]).replace('<div','<div class="an"')}});
+}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#actSeg [data-act]');if(b){S.actK=b.dataset.act;actPinta()}});
+/* leads en gestión por momento del proceso, de principio a fin */
+function etapasDona(){
+  var G=[['Nuevos',['Nuevo']],['En contacto',['Intentando contacto','Contactado']],['Por agendar',['Por agendar','Por reagendar']],['Con cita',['Confirmación de cita']],['En documentos',['En proceso de documentos']]],T=0;
+  var it=G.map(function(g,i){var n=S.leads.filter(function(l){return g[1].indexOf(l.etapa)!==-1}).length;T+=n;return {t:g[0],n:n,c:Graf.ETAPAS[i]}});
+  return Graf.dona(it,T,'leads en gestión','Leads en gestión por etapa');
+}
+function recientesHtml(){
+  var L=S.leads.slice().sort(function(a,b){return b._t-a._t}).slice(0,5);
+  return L.map(function(l){var m=l._t?Math.round((Date.now()-l._t)/60000):-1,q=m>=0&&m<1440?'Hace '+durTxt(Math.max(1,m<60?m:Math.floor(m/60)*60)):fSeg(l._t?ymd(new Date(l._t)):'');
+    return '<div class="rc" data-open="'+esc(l.id)+'"><span class="av">'+esc(iniciales(l.nombre))+'</span><div><b>'+esc(l.nombre||'(sin nombre)')+'</b><small>'+esc([q,l.canal||l.origen].filter(Boolean).join(' · '))+'</small></div><span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span></div>'}).join('')||'<div class="user">Todavía no hay leads.</div>';
+}
+/* tarjeta de número. o: dk (la destacada), pr (avance en %), dl (cambio), ch (línea), ve (bloque del Resumen que abre), fl (filtros con los que abre Leads), cls */
+function kcard(ico,lbl,n,pie,go,o){o=o||{};
+  return '<div class="kc'+(o.dk?' dk':'')+(o.cls?' '+o.cls:'')+'"'+(go?' data-go="'+go+'" role="link" tabindex="0"':'')+(o.ve?' data-ve="'+o.ve+'"':'')+(o.fl?' data-fl="'+esc(JSON.stringify(o.fl))+'"':'')+'><div class="kc-h"><span class="kc-i">'+svg(ico)+'</span><span class="kc-l">'+lbl+'</span>'+(o.dl||'')+'</div><b class="kc-n">'+n+'</b>'+(o.ch||'')+(o.pr!=null?'<div class="prog"><i style="width:'+Math.min(100,o.pr)+'%"></i></div>':'')+'<div class="kc-f">'+pie+'</div></div>'}
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.matches&&e.target.matches('.kc[data-go]'))e.target.click()});
 /* ---------- alertas dentro de la app (sin notificaciones push): salen de lo que ya está en memoria ---------- */
-function alertas(venc){
+function alertas(venc){alCalcula(venc);campana();return alPinta()}
+function alCalcula(venc){
   var t=today(),m=agMas(t,1),A=[];
   var cm=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===m&&l.etapa!=='Perdido'&&l.etapa!=='Ganado'&&String(l.ultimoContacto||'').substring(0,10)!==t});
   if(cm.length)A.push({k:'cm',c:'a',i:'cal',n:'Citas de mañana sin confirmar',t:cm.length+(cm.length===1?' cita de mañana sin confirmar':' citas de mañana sin confirmar'),s:'Nadie los ha contactado hoy. Confírmalas antes de que acabe el día.',L:cm});
@@ -1174,9 +1238,21 @@ function alertas(venc){
   var bk=[lsGet('bkp_last'),lsGet('bkp_auto')].filter(Boolean).sort().pop(); // el que descargaste o el automático
   if(!bk||bk<ymd(new Date(Date.now()-7*864e5)))A.push({k:'bk',c:'b',i:'copy',n:'Descargar respaldo',t:bk?'Hace más de una semana que no descargas un respaldo':'Aún no has descargado un respaldo de los leads',s:'Un CSV con todos los leads, por si acaso. Toma un segundo.',bk:1});
   S.alertas=A.sort(function(a,b){return 'rab'.indexOf(a.c)-'rab'.indexOf(b.c)}); // lo urgente primero
-  return alPinta();
 }
 /* una sola franja: cada alerta es un botón con su cantidad y la lista se abre debajo (sigue abierta mientras trabajas esos leads) */
+function alRepinta(){var al=document.querySelector('#homeBody .al');if(al){al.outerHTML=alPinta();alCabe()}}
+/* en la computadora la franja va en una sola línea: lo que no cabe se abre con «+N más» (en el celular se desliza) */
+function alCabe(){
+  var f=document.querySelector('#homeBody .al-f');if(!f)return;
+  var L=[].slice.call(f.querySelectorAll('.al-i')),m=f.querySelector('.al-m'),n=0;
+  if(m)m.remove();L.forEach(function(b){b.hidden=false});
+  if(S.alTodo||innerWidth<=760||!L.length||L[L.length-1].offsetTop===L[0].offsetTop)return;
+  m=document.createElement('button');m.type='button';m.className='al-m';f.appendChild(m);
+  do{n++;L[L.length-n].hidden=true;m.textContent='+'+n+' más'}while(n<L.length-1&&m.offsetTop!==L[0].offsetTop);
+  if(L.some(function(b){return b.hidden&&b.classList.contains('on')})){S.alTodo=true;alCabe()}
+}
+window.addEventListener('resize',function(){clearTimeout(alCabe.t);alCabe.t=setTimeout(alCabe,120)});
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.al-m')){S.alTodo=true;alCabe()}});
 function alPinta(){
   var A=S.alertas||[],ab=A.filter(function(a){return a.k===S.alAb&&a.L})[0];
   if(!A.length)return '<div class="al-ok">'+svg('check')+'<span>Todo al día: no hay alertas.</span></div>';
@@ -1191,7 +1267,7 @@ document.addEventListener('click',function(e){
   if(e.target.closest('[data-albk]')){$('bkpBtn').click();return}
   if(e.target.closest('[data-almt]')){metaAbrir();return}
   var v=e.target.closest('[data-alv]');if(!v)return;
-  var k=v.dataset.alv;S.alAb=S.alAb===k?'':k;v.closest('.al').outerHTML=alPinta();
+  var k=v.dataset.alv;S.alAb=S.alAb===k?'':k;alRepinta();
   var b=document.querySelector('.al-f [data-alv="'+k+'"]');if(b){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest',inline:'nearest'})}
 });
 /* ---------- Secuencias: pasos de seguimiento, mensajes y reglas (un documento compartido por el equipo) ---------- */
@@ -1356,28 +1432,33 @@ function renderHome(){
   var el=$('homeBody');if(!el)return;
   if(!el.innerHTML)el.innerHTML='<div class="user">Cargando…</div>';
   Promise.all([run('getCola'),run('getControl','','me')]).then(function(r){
-    var c=r[0],ctl=r[1];S.colaItems=c.items;S.ctl=ctl;
-    var pend=c.items.filter(function(i){return i.grupo==='pendiente'});
-    var venc=pend.filter(function(i){return i.vencido}),hoyL=pend.filter(function(i){return !i.vencido}),exi=c.items.filter(function(i){return i.grupo==='exito'});
-    var t=today(),citas=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===t&&l.etapa!=='Perdido'}).sort(function(a,b){return String(a.citaFecha).localeCompare(String(b.citaFecha))});
+    var c=r[0],ctl=r[1];S.colaItems=c.items;S.ctl=ctl;pintaDia(c.items);
+    var g=function(x){return c.items.filter(function(i){return i.grupo===x})},pend=g('pendiente'),exi=g('exito'),hechos=exi.length+g('completo').length,tot=pend.length+g('sinexito').length+hechos;
+    var venc=pend.filter(function(i){return i.vencido}),hoyL=pend.filter(function(i){return !i.vencido});
+    var t=today(),conCita=function(a,b){return S.leads.filter(function(l){var k=String(l.citaFecha||'').substring(0,10);return k>=a&&k<=b&&l.etapa!=='Perdido'}).sort(function(a,b){return String(a.citaFecha).localeCompare(String(b.citaFecha))})},citas=conCita(t,t),prox=conCita(agMas(t,1),agMas(t,7)),su=function(a){return a.reduce(function(x,y){return x+y},0)};
     var ml=getMeta('llam'),ll=(ctl&&ctl.hoy&&ctl.hoy.llamadas)||0;
-    function kp(ico,n,tx,sub,go,cls,ve){return '<div class="cq-kpi '+(cls||'')+'" data-go="'+go+'"'+(ve?' data-ve="'+ve+'"':'')+' style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+tx+'</span><small class="hm-s">'+sub+'</small></div></div>'}
     function card(i){var at=i.tarde||0,n=i.intentos||0;
       return '<div class="hm-c" data-open="'+esc(i.id)+'"><b class="hm-nm">'+esc(i.nombre||'(sin nombre)')+'</b>'+
       '<span class="mo '+((typeof MOTIVO_CLS!=='undefined'&&MOTIVO_CLS[i.motivo])||'')+'">'+esc(i.grupo==='exito'?i.etapa:i.motivoTxt||(i.tipo==='reactivacion'?'Reactivación':i.cita?'Cita mañana':i.etapa))+'</span>'+
       '<small'+(at>0&&i.grupo!=='exito'?' class="due"':'')+'>'+(at>0&&i.grupo!=='exito'?'Atrasado '+at+(at===1?' día':' días')+' · ':'')+(n?n+(n===1?' intento':' intentos'):i.ultimo?'Último contacto '+fSeg(i.ultimo).toLowerCase():'Nunca contactado')+'</small>'+
       '<div class="hm-t">'+(i.grupo==='exito'?'Contacto logrado hoy':esc(String(i.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||i.paso))+'</div></div>'}
     function col(tit,cls,arr){return '<div class="hm-col '+cls+'"><div class="hm-ch"><b>'+tit+'</b><span>'+arr.length+'</span></div>'+
-      (arr.length?arr.slice(0,6).map(card).join('')+(arr.length>6?'<button class="btn s" data-go="cola">y '+(arr.length-6)+' más en la cola</button>':''):'<div class="user">Nada por aquí</div>')+'</div>'}
-    el.innerHTML='<div class="hm-hi"><small>'+fechaLarga()+'</small><h2>'+(pend.length?pend.length+(pend.length===1?' lead':' leads')+' por contactar hoy':'Sin leads pendientes hoy')+(citas.length?' · '+citas.length+(citas.length===1?' cita':' citas'):'')+'</h2></div>'+
-      alertas(venc)+
-      '<div class="cq-kpis">'+kp('alert',venc.length,'Vencidos','Se les pasó la fecha','cola','cp')+kp('clock',hoyL.length,'Por contactar hoy','En la cola del día','cola','sx')+
-        kp('flag',citas.length,'Citas de hoy','Para confirmar y recibir','agenda','')+kp('phone',ll+' / '+ml,'Llamadas hoy','Meta del día · <button type="button" class="lnk" data-metall="1">cambiar</button>','dash','ex','metas')+'</div>'+
-      '<div class="hm-grid"><div class="card"><div class="hm-top"><h3>Leads que requieren atención</h3><button class="btn s" data-go="cola">Abrir la cola</button></div>'+
+      (arr.length?arr.slice(0,5).map(card).join('')+(arr.length>5?'<button class="btn s" data-go="cola">y '+(arr.length-5)+' más en la cola</button>':''):'<div class="user">Nada por aquí</div>')+'</div>'}
+    S.act=actividad();
+    var n7=S.act.n.slice(-7),nv=su(n7),na=su(S.act.n.slice(-14,-7))-S.act.c.n7;
+    el.innerHTML=alertas(venc)+
+      '<div class="kg">'+kcard('users','Por contactar hoy',pend.length,tot?hechos+' de '+tot+' ya hechos':'No hay leads pendientes hoy','cola',{dk:1,pr:tot?Math.round(hechos/tot*100):0})+
+        kcard('phone','Llamadas hoy',ll+'<small>/ '+ml+'</small>','Meta del día · <button type="button" class="lnk" data-metall="1">cambiar</button>','dash',{pr:Math.round(ll/ml*100),ve:'metas'})+
+        kcard('cal','Citas de hoy',citas.length,prox.length?prox.length+(prox.length===1?' cita más':' citas más')+' en los próximos 7 días':'Sin citas en los próximos 7 días','agenda')+
+        kcard('trend','Leads nuevos',nv,'En los últimos 7 días','list',{fl:{from:agMas(t,-6),to:t},ch:Graf.chispa(n7),dl:Graf.cambio(nv,na,{de:' en los 7 días anteriores'})})+'</div>'+
+      '<div class="hm-g"><div class="card st hm-x"><div class="gh"><div><h3>Actividad</h3><p id="actP"></p></div><div class="gl"><span><i style="background:'+Graf.ROJO+'"></i>Últimos 14 días</span><span><i style="background:'+Graf.ANTES+'"></i>14 días anteriores</span></div>'+
+        '<div class="seg" id="actSeg"><button type="button" data-act="g">Gestiones</button><button type="button" data-act="r">Respuestas</button><button type="button" data-act="n">Leads nuevos</button></div></div><div id="gAct"></div></div>'+agendaHtml(citas,prox)+'</div>'+
+      '<div class="hm-g"><div class="card hm-w"><div class="hm-top"><h3>Leads que requieren atención</h3><button type="button" class="va" data-go="cola">Abrir la cola</button></div>'+
         '<div class="hm-board">'+col('Vencidos','rj',venc)+col('Por contactar hoy','am',hoyL)+col('Con éxito hoy','vd',exi)+'</div></div>'+
-      '<div class="hm-side"><div class="card"><h3>Hoy</h3>'+(citas.length?citas.slice(0,8).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><b>'+horaCita(l.citaFecha)+'</b><div><span>'+esc(l.nombre)+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa)+'</small></div></div>'}).join(''):'<div class="user">No hay citas programadas para hoy.</div>')+'</div>'+
-        tkCard()+
-        '</div></div>';
+      '<div class="hm-side"><div class="card"><div class="hm-top"><h3>Leads por etapa</h3><button type="button" class="va" data-go="list">Ver leads</button></div>'+etapasDona()+'</div>'+
+        '<div class="card"><div class="hm-top"><h3>Últimos leads</h3><button type="button" class="va" data-go="list">Ver todos</button></div>'+recientesHtml()+'</div></div></div>';
+    alCabe();
+    actPinta();
   }).catch(function(e){el.innerHTML='<div class="user">No se pudo cargar el inicio: '+esc(e&&e.message||e)+'</div>'});
 }
 document.addEventListener('click',function(e){var o=e.target.closest&&e.target.closest('#homeBody [data-open]');if(o)openLead(o.dataset.open)});
@@ -1398,14 +1479,14 @@ function qrRow(i,gc){
         var pasoTx=sug&&/^(Día \d+|Recordatorio|Tarea)/.test(i.paso||'')?String(i.paso).replace(/^Día \d+: /,''):'';
         if(pasoTx&&pasoTx.toLowerCase()===sug.toLowerCase())pasoTx='';
         return '<div class="qr '+gc+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
-          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div>'+(typeof scoreHtml==='function'&&byId(i.id)?scoreHtml(byId(i.id),true)+' ':'')+'<b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+(i.cita?' <span class="chip cm">'+svg('cal')+'Cita mañana</span>':'')+(typeof motivoChip==='function'?motivoChip(i):'')+(i.frio&&i.motivo!=='rescate'?' <span class="chip fr" title="Lleva más de 3 días sin contacto">3+ días sin contacto</span>':'')+esperaChip(i)+
+          '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div><div class="cq-nm"><b>'+esc(i.nombre)+'</b>'+(typeof scoreHtml==='function'&&byId(i.id)?scoreHtml(byId(i.id),true):'')+'</div><div class="cq-ch">'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+(i.cita?' <span class="chip cm">'+svg('cal')+'Cita mañana</span>':'')+(typeof motivoChip==='function'?motivoChip(i):'')+(i.frio&&i.motivo!=='rescate'?' <span class="chip fr" title="Lleva más de 3 días sin contacto">3+ días sin contacto</span>':'')+esperaChip(i)+'</div>'+
             (i.vence?'<small class="due">'+svg('flag')+' '+i.vence.tipo+': '+esc(fSeg(i.vence.fecha))+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
           '<div class="cq-c">'+esc(fCorta(i.fecha,0,1))+((fPartes(i.fecha)||{}).h?'<small>'+esc(fPartes(i.fecha).h)+'</small>':'')+'</div>'+
           '<div class="cq-e"><span class="chip '+stageCls(i.etapa)+'">'+esc(i.etapa)+'</span></div>'+
           '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
           '<div class="cq-t">'+qaCell(i)+'</div>'+
           '<div class="cq-u">'+ultCell(i)+'</div>'+
-          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(pasoTx?'<small>'+esc(pasoTx)+'</small>':'')+(i.hora?'<small class="cq-x">'+svg('clock')+esc(horaTxt(i.hora).replace(/^p/,'P'))+'</small>':'')+(i.extra?'<small class="cq-x">'+svg('mail')+esc(i.extra)+'</small>':'')+(i.tarde>0?'<small class="due">Atrasado '+i.tarde+(i.tarde===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
+          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(pasoTx?'<small>'+esc(pasoTx)+'</small>':'')+(i.hora?'<small class="cq-x">'+svg('clock')+esc(horaTxt(i.hora).replace(/^p/,'P'))+'</small>':'')+(i.extra?'<small class="cq-x" title="'+esc(i.extra)+'">'+svg('mail')+'También por email</small>':'')+(i.tarde>0?'<small class="due">Atrasado '+i.tarde+(i.tarde===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
           '<div class="cq-go">'+svg('chev')+'</div></div>';
 }
 /* ---------- cola personalizada: se arma filtrando los leads que ya están en memoria (sin lecturas) ---------- */
@@ -1520,7 +1601,7 @@ function renderCola(){
   return run('getCola').then(function(c){
     var m=S.maxInt;
     var G=[['pendiente','Por contactar hoy','clock','',c.cuenta.pendiente,['pendiente']],['sinexito','Contactados hoy, falta un paso','refresh','',c.cuenta.sinexito,['sinexito'],'Falta un paso'],['exito','Con éxito hoy','check','ex',c.cuenta.exito,['exito']],['completo','Listos por hoy','check','ex',c.cuenta.completo,['completo']],['aldia','Sin tarea hoy','clock','',c.cuenta.aldia,['aldia']]];
-    S.colaItems=c.items;S.colaTipos=c.tipos||{};
+    S.colaItems=c.items;S.colaTipos=c.tipos||{};pintaDia(c.items);
     var tf=S.colaTipo||'',its0=c.items;
     $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button>'+(c.items.some(function(i){return i.cita})?'<button type="button" class="pill'+(tf==='cita'?' on':'')+'" data-ct="cita">Citas de mañana ('+(S.colaTipos.cita||0)+' por recordar)</button>':'')+'<button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Nunca contactados ('+c.items.filter(function(i){return !i.ultimo&&colaTipoOk(i,tf)}).length+')</button></div>';
     var h=cqBanner(c)+ccList()+'<div class="cq-kpis">';
@@ -2000,14 +2081,23 @@ function reportePdfHtml(texto,titulo,detalle){
 
 /* PDF del reporte semanal: se descarga directo (sin diálogo de impresión). Las librerías se cargan solo al usarlo. */
 function cargaScript(src){return new Promise(function(ok,no){if(document.querySelector('script[data-lib="'+src+'"]'))return ok();var s=document.createElement('script');s.src=src;s.dataset.lib=src;s.onload=ok;s.onerror=function(){no(new Error(src))};document.head.appendChild(s)})}
+/* los títulos del PDF semanal llevan la letra de siempre; la pantalla ya no la usa, así que se carga solo al crearlo */
+function letraPdf(){
+  var l=$('pdfLetra');if(!l){l=document.createElement('link');l.id='pdfLetra';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@600&display=swap'}
+  return new Promise(function(ok){
+    var lista=function(){l.dataset.ok='1';document.fonts.load('600 19px "Lexend Deca"','Aí').then(ok,ok)};
+    if(l.dataset.ok)return lista();l.onload=lista;l.onerror=ok;setTimeout(ok,4000); // sin internet sale con la letra que haya
+    if(!l.isConnected)document.head.appendChild(l);
+  });
+}
 function pdfSemanal(titulo){
   var b=$('repPdf'),txt=b.textContent;b.disabled=true;b.textContent='Creando PDF…';
   var host=null;
   function fin(){b.disabled=false;b.textContent=txt;if(host&&host.parentNode)host.parentNode.removeChild(host)}
-  Promise.all([cargaScript('vendor/html2canvas.min.js'),cargaScript('vendor/jspdf.umd.min.js')]).then(function(){
+  Promise.all([cargaScript('vendor/html2canvas.min.js'),cargaScript('vendor/jspdf.umd.min.js'),letraPdf()]).then(function(){
     pbEstilo();
     host=document.createElement('div');host.style.cssText='position:fixed;left:-12000px;top:0;width:1120px;background:#fff';
-    host.innerHTML='<style>'+PB_CSS+'.pb{padding:0;background:#fff}.pb-k,.s4,.s5,.s7,.s8{}.pb-k{grid-column:span 3!important}.s4{grid-column:span 4!important}.s8{grid-column:span 8!important}.s12{grid-column:span 12!important}.pb-h{flex-wrap:nowrap!important}</style>'+semanalHtml(S.sem,'logo-bm.png');
+    host.innerHTML='<style>'+PB_CSS+'.pb{padding:0;background:#fff}.pb h2,.pb h4{font-family:"Lexend Deca","Inter Tight","Helvetica Neue",Arial,sans-serif}.pb-k,.s4,.s5,.s7,.s8{}.pb-k{grid-column:span 3!important}.s4{grid-column:span 4!important}.s8{grid-column:span 8!important}.s12{grid-column:span 12!important}.pb-h{flex-wrap:nowrap!important}</style>'+semanalHtml(S.sem,'logo-bm.png');
     document.body.appendChild(host);
     var imgs=[].slice.call(host.querySelectorAll('img')).filter(function(i){return !i.complete});
     return Promise.all(imgs.map(function(i){return new Promise(function(r){i.onload=i.onerror=r})})).then(function(){
@@ -2054,13 +2144,13 @@ $('repPdf').onclick=descargarPdf;
 
 function invHtml(d){
   var L=['L','M','M','J','V'],nm=['nuevos','seg','prop','agend'],lab=['Nuevos contactos','Seguimientos','Llamadas propuestas','Llamadas agendadas'];
-  var h='<table class="inv"><tr><th class="lb">'+esc(d.label)+'</th>';
+  var h='<div class="tw"><table class="inv"><tr><th class="lb">'+esc(d.label)+'</th>';
   d.weeks.forEach(function(w,i){w.forEach(function(c,j){h+='<th'+(j===0&&i>0?' class="wk"':'')+'>'+L[j]+'</th>'})});
   h+='<th class="wk">TOTAL</th></tr>';
   nm.forEach(function(k,r){h+='<tr><td class="lb">'+lab[r]+'</td>';
     d.weeks.forEach(function(w,i){w.forEach(function(c,j){h+='<td'+(j===0&&i>0?' class="wk"':'')+'>'+(c?c[k]:'')+'</td>'})});
     h+='<td class="wk"><b>'+d.totales[k]+'</b></td></tr>'});
-  h+='</table><div class="user" style="margin-bottom:6px">Prospectos agendados: <b>'+d.resumen.prospectos+'</b> · Asistencia: <b>'+d.resumen.pctAsistencia+'</b> · Cierres: <b>'+d.resumen.cierres+'</b></div>';
+  h+='</table></div><div class="user" style="margin:14px 0 8px">Prospectos agendados: <b>'+d.resumen.prospectos+'</b> · Asistencia: <b>'+d.resumen.pctAsistencia+'</b> · Cierres: <b>'+d.resumen.cierres+'</b></div>';
   h+='<div class="tw"><table class="inv"><tr><th>Prospecto</th><th>Canal</th><th>Fuente</th><th>Agendamiento</th><th>Asistencia</th><th>Cierre - Pago</th><th>Vendedor</th><th>Notas</th></tr>';
   d.filas.forEach(function(r){h+='<tr><td class="lb">'+esc(r.prospecto)+'</td><td>'+esc(r.canal)+'</td><td>'+esc(r.fuente)+'</td><td>'+esc(noEmo(r.agendamiento))+'</td><td>'+esc(noEmo(r.asistencia))+'</td><td>'+esc(noEmo(r.cierre))+'</td><td>'+esc(r.vendedor)+'</td><td>'+esc(r.notas)+'</td></tr>'});
   return h+'</table></div>';
@@ -2117,7 +2207,7 @@ function sheetOpen(open){
   if(open===undefined)open=s.classList.contains('hide');
   if(open){
     var o='';document.querySelectorAll('nav button.mx').forEach(function(b){o+='<button type="button" data-go="'+b.dataset.v+'">'+b.innerHTML+'</button>'});
-    o+='<button type="button" data-go="bk">'+$('bkBtn').innerHTML+'</button><button type="button" data-go="out" class="out">Cerrar sesión</button>';
+    o+='<button type="button" data-go="bk">'+$('bkBtn').innerHTML+'</button><button type="button" data-go="out" class="out">'+svg('salir')+'Cerrar sesión</button>';
     s.innerHTML='<div class="sh-in">'+o+'</div>';
   }
   s.classList.toggle('hide',!open);$('tabMore').classList.toggle('on',open);
@@ -2128,9 +2218,7 @@ $('sheet').addEventListener('click',function(e){
   if(b){var g=b.dataset.go;sheetOpen(false);if(g==='bk')$('bkBtn').click();else if(g==='out')$('logoutBtn').click();else{var t=document.querySelector('nav button[data-v="'+g+'"]');if(t)t.click()}return}
   if(e.target===$('sheet'))sheetOpen(false);
 });
-$('mmPop').addEventListener('click',function(e){var b=e.target.closest('[data-mgo]');if(!b)return;var t=document.querySelector('nav button[data-v="'+b.dataset.mgo+'"]');if(t)t.click();$('mmPop').classList.add('hide')});
-$('mmBtn').onclick=function(e){e.stopPropagation();$('mmPop').classList.toggle('hide')};
-document.addEventListener('click',function(){$('mmPop').classList.add('hide')});
+$('mmPop').addEventListener('click',function(e){var b=e.target.closest('[data-mgo]');if(!b)return;var t=document.querySelector('nav button[data-v="'+b.dataset.mgo+'"]');if(t)t.click()});
 function bkpCsv(leads){
   function q(v){v=v==null?'':String(v);return /[",\n\r;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
   return '\ufeff'+respaldoFilas(leads).map(function(r){return r.map(q).join(',')}).join('\r\n');
@@ -2149,7 +2237,7 @@ function respaldoPinta(){
 /* ya hay respaldo: se quita el aviso del Inicio */
 function bkpListo(){
   S.alertas=(S.alertas||[]).filter(function(a){return a.k!=='bk'});
-  var al=document.querySelector('.al-i[data-al="bk"]');if(al)al.closest('.al').outerHTML=alPinta();
+  if(document.querySelector('.al-i[data-al="bk"]'))alRepinta();campana();
 }
 $('bkpBtn').onclick=function(){
   if(!S.leads.length){toast('No hay leads cargados');return}
@@ -2168,6 +2256,8 @@ $('pasteOk').onclick=function(){
 };
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(pedirMotivo.cancela){pedirMotivo.cancela();return}if(!$('beModal').classList.contains('hide')||!$('pasteModal').classList.contains('hide')){$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');return}$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');$('dClose').click()}});
 </script>
+<script src="graficas.js"></script>
+<script src="marco.js"></script>
 <script src="llamar.js"></script>
 <script src="crm360.js"></script>
 <script src="puente.js"></script>

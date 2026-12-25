@@ -281,7 +281,7 @@ function etapasHtml() {
     var tarde = ls.filter(function (l) { return enEtapa(l).tarde; }).length;
     return '<tr><td><span class="chip ' + stageCls(e) + '">' + esc(e) + '</span></td><td>' + ls.length + '</td><td>' + prom + (prom === 1 ? ' día' : ' días') + '</td><td>' + (LIM_ETAPA[e] != null ? (e === 'Confirmación de cita' ? 'cita pasada' : LIM_ETAPA[e] + ' d') : '—') + '</td><td>' + (tarde ? '<b class="bad">' + tarde + '</b>' : '0') + '</td></tr>';
   }).join('');
-  return '<div class="card"><h3>Tiempo en cada etapa</h3><table class="pv-t"><thead><tr><th>Etapa</th><th>Leads</th><th>Promedio</th><th>Límite</th><th>Atascados</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+  return '<div class="card"><h3>Tiempo en cada etapa</h3><div class="camp-w"><table class="pv-t"><thead><tr><th>Etapa</th><th>Leads</th><th>Promedio</th><th>Límite</th><th>Atascados</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<div class="user">Se mide desde que el lead entró a la etapa. En leads de antes de esta versión se usa el último contacto como aproximación.</div></div>';
 }
 function perdidasHtml(L) {
@@ -395,7 +395,7 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest('.nr button');
   if (b && b.dataset.nrok) { var bx = b.closest('.nr'), ta = bx.querySelector('textarea'); if (ta.value.trim()) notaGuardar(bx); else ta.focus(); return; }
   if (b && b.dataset.nrno) { var q = b.closest('.qres'); notaFin(b.closest('.nr').dataset.nr, 'Sin nota'); if (q) render(); return; }
-  if (e.target.closest('#dClose,#cqExit,#llPanel button,nav button,.qb,[data-qres],[data-att],[data-ch],[data-copy],[data-res],[data-nba]')) notaSoltar(); // los demás pasan por openLead o renderCola
+  if (e.target.closest('#dClose,#cqExit,#llPanel button,nav button,.mm-pop button,#gsP button,#sDia button,#sheet button,#bkBtn,.kc,.qb,[data-qres],[data-att],[data-ch],[data-copy],[data-res],[data-nba]')) notaSoltar(); // los demás pasan por openLead o renderCola
 }, true);
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') notaSoltar(); }, true);
 

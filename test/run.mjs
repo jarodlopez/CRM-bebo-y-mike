@@ -595,6 +595,29 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   console.log('perfil, ajustes y excepciones de Reactivación OK');
 }
 
+// --- Resumen: comparación con el periodo anterior, a la misma hora, y lecturas compartidas
+{
+  const fs = await import('./fake_fs.js?prev'), a = createApi({ fs, db: {}, getEmail: () => email }); await a.getBootstrap();
+  const dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); }; let q = 0;
+  const x1 = (await a.createLead({ nombre: 'Prueba Uno' })).id, x2 = (await a.createLead({ nombre: 'Prueba Dos' })).id;
+  const log = (n, hora, id, action, detail) => { fs.store.data.log['p' + ++q] = { ts: new Date(dK(n) + 'T' + hora).getTime(), day: dK(n), user: email, id, lead: 'x', action, detail }; };
+  log(0, '00:00:00', x1, 'Llamada', 'Contestó'); log(-2, '15:00:00', x2, 'Llamada', 'Buzón de voz');                                  // periodo actual: 2
+  log(-7, '00:00:00', x1, 'WhatsApp', 'Respondió'); log(-7, '23:59:59', x2, 'Llamada', 'Contestó');                                   // hace una semana: una antes de esta hora y otra después
+  log(-10, '22:30:00', x1, 'Llamada', 'Buzón de voz'); log(-10, '23:00:00', x1, 'Llamada', 'Buzón de voz'); log(-14, '10:00:00', x1, 'Llamada', 'Contestó'); // la última queda fuera
+  await a.getBootstrap(); const S = (d, h, o) => a.getSemanal(dK(d), Object.assign({ hasta: dK(h), usuario: 'all', prev: true }, o));
+  let r0 = fs.store.reads; const s = await S(-6, 0), p = s.prev;
+  assert.strictEqual(fs.store.reads - r0, 3, 'este periodo (días pasados y hoy) y el anterior: tres lecturas');
+  assert.deepStrictEqual([s.nGest, p.desde, p.hasta, p.parcial, p.nGest, p.nTrab, p.pctResp], [2, dK(-13), dK(-7), true, 3, 1, 100], 'el día a medias se compara hasta esta misma hora ' + JSON.stringify(p));
+  assert.deepStrictEqual([p.dias.length, p.dias[3].k, p.dias[3].Llamada, p.dias[6].Llamada + p.dias[6].WhatsApp], [7, dK(-10), 2, 2], 'por día sí van completos');
+  assert.deepStrictEqual([s.dias[6].k, s.dias[6].Llamada, s.dias[6].resp, s.dias[4].leads], [dK(0), 1, 1, 1]);
+  // lo ya leído se vuelve a usar: otro usuario, un tramo más corto o la misma pantalla no leen de nuevo
+  r0 = fs.store.reads; await S(-6, 0, { usuario: '' }); await S(-3, 0, { prev: false }); assert.strictEqual(fs.store.reads - r0, 0, 'un periodo contenido en otro ya leído no lee');
+  await a.updateLead(x2, { vehiculo: 'Outlander' }); r0 = fs.store.reads; await S(-6, 0); assert.strictEqual(fs.store.reads - r0, 1, 'tras un cambio solo se relee el día de hoy');
+  const c = (await S(-6, -1)).prev; assert.deepStrictEqual([c.desde, c.hasta, c.parcial, c.nGest], [dK(-12), dK(-7), false, 4], 'un periodo ya cerrado se compara completo');
+  assert.strictEqual((await S(-40, 0)).prev, null, 'más de 31 días: sin comparación'); assert.strictEqual((await S(-6, 0, { prev: undefined })).prev, null, 'el reporte que se envía no compara');
+  console.log('comparación con el periodo anterior OK');
+}
+
 // --- la cola no pide de más: citas por delante, contactados ayer y completados
 {
   const fs = await import('./fake_fs.js?cola'), a = createApi({ fs, db: {}, getEmail: () => email }); await a.getBootstrap();

@@ -34,7 +34,7 @@ window.renderBandeja=function(){
     el.dataset.ready='1';
     el.innerHTML='<div class="kb-top"><input id="bjQ" placeholder="Buscar (nombre, teléfono, agendamiento, pestaña)">'+
       '<button class="btn" id="bjAll">Seleccionar todos</button><button class="btn" id="bjNone">Quitar selección</button>'+
-      '<button class="btn p" id="bjGo">Cargar seleccionados (<span id="bjN">0</span>)</button><button class="btn" id="bjRe">Actualizar</button></div><div id="bjBody"></div>';
+      '<button class="btn p" id="bjGo"><span>Cargar seleccionados (<span id="bjN">0</span>)</span></button><button class="btn" id="bjRe">Actualizar</button></div><div id="bjBody"></div>';
     document.getElementById('bjQ').addEventListener('input',function(e){q=e.target.value.trim();draw()});
     document.getElementById('bjAll').onclick=function(){vis().forEach(function(r){if(!r.cargado)sel[r.id]=1});draw()};
     document.getElementById('bjNone').onclick=function(){sel={};draw()};

@@ -4,6 +4,9 @@ Sitio estático en Vercel + login con Firebase (correo y contraseña) + datos en
 No hay servidor propio ni cuenta de servicio: solo una función de Vercel que lee el inventario público del dealer.
 
 - `public/index.html` interfaz (Resumen, Pipeline, Leads, Cola del día, Reporte, Reporte Invicta)
+- `public/tema.css` toda la visual: colores, tarjetas, barra lateral, celular. Los reportes en PDF llevan su propio estilo dentro de `index.html` y no dependen de este archivo
+- `public/marco.js` título de cada vista, buscador, campana de alertas, menú de la cuenta y tarjeta «Cola de hoy» (todo sale de lo que ya está en memoria)
+- `public/graficas.js` gráficas en SVG, sin librerías: curva, barras, dona, línea pequeña y etiqueta de cambio
 - `public/core.js` lógica: datos, métricas, cola y reportes de WhatsApp
 - `public/app.js` conexión con Firebase y login
 - `firestore.rules` reglas: solo los correos de la lista pueden leer y escribir
@@ -12,7 +15,7 @@ No hay servidor propio ni cuenta de servicio: solo una función de Vercel que le
 - `api/inventario.mjs` función de Vercel (se publica sola): lee https://www.beboymike.com/inventario y devuelve las unidades. Una lectura al día: se guarda hasta las 4:00 am de Puerto Rico
 - `public/inventario.js` copia del inventario en el navegador (hasta las 4:00 am), Guía → Inventario y lista de «Vehículo de interés»
 - `public/llamar.js` llamada con un toque, solo en el celular (enlace `tel:` que abre la app de Phone.com; sin API ni tokens): normaliza el número, pregunta el resultado al volver y pasa al siguiente lead
-- `test/` pruebas (`node test/run.mjs`, `node test/llamar.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)
+- `test/` pruebas (`node test/run.mjs`, `node test/marco.mjs`, `node test/llamar.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)
 
 ## Puesta en marcha (una sola vez)
 1. Firebase → Build → **Firestore Database** → Crear base de datos (modo producción, región cercana).

@@ -50,9 +50,9 @@ try {
   await pg.fill('#lgPass', 'clave123'); await pg.click('#lgBtn');
   await pg.waitForSelector('#loading.hide', { state: 'attached', timeout: 8000 });
   await pg.setInputFiles('#impFile', [{ name: 'leads.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }]);
-  await pg.waitForSelector('.hm-hi', { timeout: 8000 }); await pg.waitForSelector('.hm-board', { timeout: 8000 });
-  ok((await pg.locator('#homeBody .cq-kpi').count()) === 4 && /requieren atención/i.test(await pg.innerText('#homeBody')), 'Inicio: 4 indicadores y tablero de atención');
-  { const hb = await pg.innerText('#homeBody'); ok(/\d+ leads? por contactar hoy/.test(await pg.innerText('.hm-hi h2')) && !/Buen[oa]s (días|tardes|noches)|Tu foco|Día \d/.test(hb) && /Nunca contactado/.test(hb), 'Inicio: dice cuántos leads hay por contactar, sin relleno'); }
+  await pg.waitForSelector('#homeBody .kc', { timeout: 8000 }); await pg.waitForSelector('.hm-board', { timeout: 8000 });
+  ok((await pg.locator('#homeBody .kc-l').allInnerTexts()).join('|') === 'Por contactar hoy|Llamadas hoy|Citas de hoy|Leads nuevos' && (await pg.locator('#homeBody .kc.dk').count()) === 1 && /requieren atención/i.test(await pg.innerText('#homeBody')), 'Inicio: 4 tarjetas de números, una destacada, y tablero de atención');
+  { const hb = await pg.innerText('#homeBody'); ok((await pg.innerText('#homeBody .kc.dk .kc-n')) === '2' && /0 de 2 ya hechos/.test(hb) && !/Buen[oa]s (días|tardes|noches)|Tu foco|Día \d/.test(hb) && /Nunca contactado/.test(hb), 'Inicio: dice cuántos leads hay por contactar, sin relleno'); }
   // Resumen: lo esencial a la vista y el resto plegado, con su dato principal; se recuerda lo que se abre
   await pg.click('nav [data-v=dash]'); await pg.waitForSelector('#rsBoard .rs-k', { timeout: 8000 }); await pg.waitForFunction(() => /llamadas hoy/.test(document.querySelector('[data-pl=metas] .pl-s').textContent), null, { timeout: 8000 });
   ok((await pg.locator('#dashBody .pl').count()) === 5 && (await pg.locator('#dashBody .pl[open]').count()) === 0 && await pg.isHidden('#ctl') && await pg.isHidden('.rs-camp') && await pg.isVisible('.rs-vel'), 'Resumen: cinco secciones plegadas y arriba solo lo esencial');
@@ -72,9 +72,9 @@ try {
   ok(await pg.locator('#rsBoard .rs-camp').count() === 1, 'Resumen: reporte de campañas');
   ok(await pg.evaluate(() => [...document.querySelectorAll('#rsBoard em[data-n]')].every((e) => e.textContent === e.dataset.n + (e.dataset.s || ''))), 'Resumen: los números animados terminan en su valor real');
   ok(await pg.evaluate(() => [...document.querySelectorAll('#rsBoard .rs-k,#rsBoard .rs-c')].every((e) => getComputedStyle(e).backgroundImage === 'none')) && !/Tablero de gestión|Run rate|Buen cierre|Ritmo actual/i.test(await pg.innerText('#v-dash')), 'Resumen: tarjetas sobrias y en palabras sencillas');
-  await pg.click('#dashFilters [data-preset=month]'); await pg.waitForFunction("/Periodo/.test(document.querySelector('#rsBoard .rs-bar b').textContent)"); await pg.waitForTimeout(1200);
+  await pg.click('#dashFilters [data-preset=month]'); await pg.waitForFunction("/^Del 1 |^1 /.test(document.querySelector('#rsBoard .rs-bar b').textContent)"); await pg.waitForTimeout(1200);
   { const n = new Date(), mes = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][n.getMonth()];
-    ok((await pg.innerText('#rsBoard .rs-bar b')).includes('Periodo del 1 ' + mes + ' al ' + n.getDate() + ' ' + mes), 'Resumen: el filtro «Este mes» cambia el tablero'); }
+    ok((await pg.innerText('#rsBoard .rs-bar b')) === (n.getDate() === 1 ? '1 ' + mes : 'Del 1 ' + mes + ' al ' + n.getDate() + ' ' + mes) && /^Comparado con el /.test(await pg.innerText('#rsBoard .rs-bar span')), 'Resumen: el filtro «Este mes» cambia el tablero y dice con qué se compara'); }
   if (process.env.SHOTS) { const sp = (n) => pg.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); await sp('pc-resumen'); await pg.setViewportSize({ width: 390, height: 900 }); await pg.waitForTimeout(1300); await sp('movil-resumen'); await pg.setViewportSize({ width: 1400, height: 900 }); }
   await pg.click('#dashFilters [data-clear]'); await pg.waitForTimeout(400);
   ok(/0\s*\/ 150 puntos del día/.test(await pg.innerText('#ctl')), 'KPI de puntos: 0 / 150 (30 llamadas × 5)');
@@ -93,7 +93,7 @@ try {
   await pg.click('#tabMore'); await pg.waitForSelector('#sheet:not(.hide) .sh-in');
   ok(/Resumen/.test(await pg.innerText('#sheet')) && /Vista clienta/.test(await pg.innerText('#sheet')) && /Cerrar sesión/.test(await pg.innerText('#sheet')), 'móvil: la hoja «Más» reúne Resumen, Vista clienta, Guía y Cerrar sesión');
   await pg.click('#sheet [data-go=dash]'); await pg.waitForTimeout(300);
-  ok(/Resumen/.test(await pg.innerText('#vTitle')) && await pg.isHidden('#sheet'), 'móvil: elegir una opción de «Más» cambia de vista y cierra la hoja');
+  ok(/Resumen/.test(await pg.innerText('#tTitle')) && await pg.isHidden('#sheet'), 'móvil: elegir una opción de «Más» cambia de vista y cierra la hoja');
   await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
   ok(await pg.isHidden('#listFilters select') && await pg.isVisible('#fTog'), 'móvil: filtros plegados detrás de «Filtros»');
   ok(await pg.evaluate(() => { const c = [...document.querySelectorAll('#lvBar .lv-c')].map((x) => Math.round(x.getBoundingClientRect().top)); return c.length > 4 && c.every((t) => t === c[0]) && document.documentElement.scrollWidth <= innerWidth; }), 'móvil: las vistas van en una sola fila que se desliza');
@@ -764,6 +764,6 @@ try {
 
   if (SH) { await pub.waitForTimeout(300); await pub.screenshot({ path: path.join(SH, 'publica.png') }); }
   await pub.close(); await pg.bringToFront();
-  await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)');
+  await pg.click('#meBtn'); await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)'); ok(await pg.isVisible('#lgEmail'), 'cuenta: «Cerrar sesión» vuelve a la entrada');
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
 } finally { if (browser) await browser.close(); srv.kill(); }

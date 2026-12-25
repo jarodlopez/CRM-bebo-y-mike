@@ -1388,7 +1388,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
   alCambiar = () => { colaGen++; colaCache = { gen: colaGen, t: 0 }; semCache = new Map(); };
   const semFn = api.getSemanal;
   api.getSemanal = async (dateStr, opts) => {
-    const k = [dateStr || '', (opts && opts.hasta) || '', (opts && opts.usuario) || '', (opts && opts.asesor) || '', dayKey(new Date())].join('|'), c = semCache.get(k), g = colaGen;
+    const k = [dateStr || '', (opts && opts.hasta) || '', (opts && opts.usuario) || '', (opts && opts.asesor) || '', opts && opts.prev ? 1 : '', dayKey(new Date())].join('|'), c = semCache.get(k), g = colaGen;
     if (c && Date.now() - c.t < 120000) return c.v;
     const v = await semFn(dateStr, opts);
     if (g === colaGen) semCache.set(k, { t: Date.now(), v });
@@ -1485,15 +1485,22 @@ export function createApi({ fs, db, getEmail, onLive }) {
   async function logsTodos(from, to) {
     const hoy = dayKey(new Date());
     if (Date.now() - pasadosTs > 6 * 36e5) { pasados.clear(); pasadosTs = Date.now(); }
-    let docs;
-    if (from >= hoy) docs = await leerLogs(from, to);
-    else {
-      const ayer = addDays(hoy, -1), corte = to < ayer ? to : ayer, k = from + '|' + corte;
-      if (!pasados.has(k)) { if (pasados.size > 30) pasados.clear(); pasados.set(k, leerLogs(from, corte).catch((e) => { pasados.delete(k); throw e; })); }
-      docs = await pasados.get(k);
-      if (to >= hoy) docs = docs.concat(await leerLogs(hoy, to));
+    let docs = [];
+    if (from < hoy) {
+      const ayer = addDays(hoy, -1), corte = to < ayer ? to : ayer;
+      let k = Array.from(pasados.keys()).find((x) => { const p = x.split('|'); return p[0] <= from && p[1] >= corte; }); // ya se leyó un periodo que contiene a este
+      if (!k) { k = from + '|' + corte; if (pasados.size > 30) pasados.clear(); pasados.set(k, leerLogs(from, corte).catch((e) => { pasados.delete(k); throw e; })); }
+      docs = (await pasados.get(k)).filter((x) => x.day >= from && x.day <= corte);
     }
+    if (to >= hoy) docs = docs.concat(await leerVivo(from > hoy ? from : hoy, to));
     return sinMasivos(docs.slice().sort((a, b) => a.ts - b.ts));
+  }
+  /** Lo de hoy se relee cada vez; si dos partes de la misma pantalla lo piden a la vez, comparten la lectura. Cualquier cambio la descarta. */
+  let vivo = null;
+  function leerVivo(from, to) {
+    const k = [from, to, colaGen].join('|');
+    if (!vivo || vivo.k !== k || Date.now() - vivo.t > 4000) { const v = vivo = { k, t: Date.now(), p: leerLogs(from, to) }; v.p.catch(() => { if (vivo === v) vivo = null; }); }
+    return vivo.p;
   }
 
   const newAgg = () => ({ intentos: 0, llamadas: 0, whatsapp: 0, emails: 0, leads: {}, contactados: {}, agend: 0 });
@@ -1509,6 +1516,28 @@ export function createApi({ fs, db, getEmail, onLive }) {
   const finAgg = (a) => ({ intentos: a.intentos, llamadas: a.llamadas, whatsapp: a.whatsapp, emails: a.emails,
     leads: Object.keys(a.leads).length, contactados: Object.keys(a.contactados).length, agend: a.agend });
 
+  /** Gestiones y resultados de una bitácora: la misma cuenta para el periodo del reporte y para el anterior con el que se compara. */
+  function cuentaLogs(logs) {
+    const tot = { Llamada: 0, WhatsApp: 0, Email: 0 }, dia = {}, trab = {}, resp = {}, perd = {}, agend = {}, ventas = {}; // cada lead cuenta una vez, en su último día
+    const D = (k) => dia[k] || (dia[k] = { Llamada: 0, WhatsApp: 0, Email: 0, ids: {}, resp: {}, agend: 0, ventas: 0, perd: 0 });
+    logs.forEach((x) => {
+      if (TIPOS.indexOf(x.action) !== -1) {
+        tot[x.action]++; trab[x.id] = 1; D(x.day)[x.action]++; D(x.day).ids[x.id] = 1;
+        if (EFECTIVO.test(str(x.detail))) { resp[x.id] = 1; D(x.day).resp[x.id] = 1; }
+      }
+      if (x.action === 'Cambio de etapa') {
+        if (/→ Perdido$/.test(x.detail)) perd[x.id] = x.day;
+        if (/→ Confirmación de cita$/.test(x.detail)) agend[x.id] = x.day;
+        if (/→ Ganado$/.test(x.detail)) ventas[x.id] = x.day;
+      }
+    });
+    const vale = (m, k, ok) => Object.keys(m).forEach((id) => { const l = cache.get(id); if (l && ok(l.etapa)) D(m[id])[k]++; else delete m[id]; }); // solo si sigue en esa etapa
+    vale(agend, 'agend', (e) => AGENDADAS.indexOf(e) !== -1); vale(ventas, 'ventas', (e) => e === 'Ganado'); vale(perd, 'perd', (e) => e === 'Perdido');
+    const trabajados = Object.keys(trab).concat(Object.keys(perd).filter((id) => !trab[id])), nTrab = trabajados.length, nResp = Object.keys(resp).filter((id) => !perd[id]).length;
+    return { tot, dia, trab, resp, perd, trabajados, nGest: tot.Llamada + tot.WhatsApp + tot.Email, nTrab, nResp, nSinResp: Object.keys(trab).filter((id) => !resp[id] && !perd[id]).length,
+      pctResp: nTrab ? Math.round((nResp / nTrab) * 100) : 0, agend: Object.keys(agend).length, ventas: Object.keys(ventas).length, perdSem: Object.keys(perd).length };
+  }
+
   // ---------- reportes de WhatsApp ----------
   const VACIO = '—';
 
@@ -1523,35 +1552,25 @@ export function createApi({ fs, db, getEmail, onLive }) {
     const personal = !!(opts.hasta && /^\d{4}-\d{2}-\d{2}$/.test(opts.hasta) && opts.hasta >= day);
     const lunes = personal ? day : addDays(day, -((dow + 6) % 7)), domingo = personal ? (opts.hasta > addDays(day, 61) ? addDays(day, 61) : opts.hasta) : addDays(lunes, 6);
     const hasta = domingo < hoy ? domingo : hoy;
-    const logs = (await logsBetween(lunes, hasta)).filter((x) => opts.usuario === 'all' || x.user === me());
+    const suyos = async (a, b) => (await logsBetween(a, b)).filter((x) => opts.usuario === 'all' || x.user === me());
+    const logs = await suyos(lunes, hasta), c = cuentaLogs(logs), { tot, trab, trabajados, nGest, nTrab, nResp, nSinResp } = c;
     const leadById = cache;
-    const DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-    const dias = []; for (let k = lunes; k <= hasta; k = addDays(k, 1)) { const q = new Date(+k.substring(0, 4), +k.substring(5, 7) - 1, +k.substring(8, 10)).getDay(); dias.push({ k, dn: DN[(q + 6) % 7], fecha: dmy(k).substring(0, 5), Llamada: 0, WhatsApp: 0, Email: 0, ids: {} }); }
-    const porDia = {}; dias.forEach((d) => { porDia[d.k] = d; });
-    const tot = { Llamada: 0, WhatsApp: 0, Email: 0 }, trab = {}, resp = {}, perdSem = {}, agend = {}, ventas = {};
-    logs.forEach((x) => {
-      if (TIPOS.indexOf(x.action) !== -1) {
-        tot[x.action]++; trab[x.id] = 1;
-        if (EFECTIVO.test(str(x.detail))) resp[x.id] = 1;
-        if (porDia[x.day]) { porDia[x.day][x.action]++; porDia[x.day].ids[x.id] = 1; }
-      }
-      if (x.action === 'Cambio de etapa') {
-        if (/→ Perdido$/.test(x.detail)) perdSem[x.id] = 1;
-        if (/→ Confirmación de cita$/.test(x.detail)) agend[x.id] = 1;
-        if (/→ Ganado$/.test(x.detail)) ventas[x.id] = 1;
-      }
-    });
-    const etapa = (id) => (leadById.get(id) ? leadById.get(id).etapa : '');
-    Object.keys(agend).forEach((id) => { if (AGENDADAS.indexOf(etapa(id)) === -1) delete agend[id]; });
-    Object.keys(ventas).forEach((id) => { if (etapa(id) !== 'Ganado') delete ventas[id]; });
-    Object.keys(perdSem).forEach((id) => { if (etapa(id) !== 'Perdido') delete perdSem[id]; });
-    const trabajados = Object.keys(trab).concat(Object.keys(perdSem).filter((id) => !trab[id]));
+    const DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], nada = { Llamada: 0, WhatsApp: 0, Email: 0, ids: {}, resp: {}, agend: 0, ventas: 0, perd: 0 };
+    const porDia = (x, k) => { const d = x.dia[k] || nada; return { leads: Object.keys(d.ids).length, Llamada: d.Llamada, WhatsApp: d.WhatsApp, Email: d.Email, resp: Object.keys(d.resp).length, agend: d.agend, ventas: d.ventas, perd: d.perd }; };
+    const dias = []; for (let k = lunes; k <= hasta; k = addDays(k, 1)) { const q = new Date(+k.substring(0, 4), +k.substring(5, 7) - 1, +k.substring(8, 10)).getDay(); dias.push(Object.assign({ k, dn: DN[(q + 6) % 7], fecha: dmy(k).substring(0, 5) }, porDia(c, k))); }
+    // para comparar en pantalla (opts.prev): los mismos días de la semana anterior o, si es un rango libre, los días que van justo antes.
+    // Si el periodo llega hasta hoy, los totales de antes también se cortan a esta misma hora: un día a medias no se compara con uno completo.
+    let prev = null;
+    if (opts.prev && dias.length && dias.length <= 31) {
+      const n = personal ? dias.length : 7, a = addDays(lunes, -n), b = addDays(hasta, -n), L = await suyos(a, b), p = cuentaLogs(L), parcial = hasta === hoy;
+      const ah = new Date(), hora = new Date(ah.getFullYear(), ah.getMonth(), ah.getDate() - n, ah.getHours(), ah.getMinutes(), ah.getSeconds()).getTime();
+      const q = parcial ? cuentaLogs(L.filter((x) => x.day < b || x.ts <= hora)) : p;
+      prev = { desde: a, hasta: b, parcial, nGest: q.nGest, nTrab: q.nTrab, pctResp: q.pctResp, agend: q.agend, ventas: q.ventas, perdSem: q.perdSem, dias: dias.map((d) => { const k = addDays(d.k, -n); return Object.assign({ k }, porDia(p, k)); }) };
+    }
     const mesRef = hasta.substring(0, 7);
     const esNuevo = (id) => { const l = leadById.get(id), f = l && fechaToKey(l.fecha); return !f || f.substring(0, 7) === mesRef; };
     const todos = Array.from(leadById.values());
     const activos = todos.filter((l) => ACTIVAS.indexOf(l.etapa) !== -1);
-    const nResp = Object.keys(resp).filter((id) => !perdSem[id]).length, nTrab = trabajados.length;
-    const nSinResp = Object.keys(trab).filter((id) => !resp[id] && !perdSem[id]).length;
     const citas = todos.filter((l) => { const k = /^\d{4}-\d{2}-\d{2}/.test(str(l.citaFecha)) ? str(l.citaFecha).substring(0, 10) : ''; return k && k >= lunes && k <= hasta && l.etapa !== 'Perdido'; });
     const asist = citas.filter((l) => /^s[ií]/.test(normName(l.asistencia))).length, noAs = citas.filter((l) => /^no/.test(normName(l.asistencia))).length;
     const porIngreso = {};
@@ -1567,16 +1586,15 @@ export function createApi({ fs, db, getEmail, onLive }) {
     mins.sort((a, b) => a - b);
     const velocidad = { n: mins.length, mediana: mins.length ? mins[Math.floor((mins.length - 1) / 2)] : null,
       pct15: mins.length ? Math.round((mins.filter((m) => m <= 15).length / mins.length) * 100) : 0, sinTocar };
-    const nGest = tot.Llamada + tot.WhatsApp + tot.Email;
     return {
       asesor, cliente: CONFIG.CLIENT_NAME, lunes, hasta, personal, rango: dmy(lunes) + ' al ' + dmy(hasta),
       tot, nGest, promedio: dias.length ? Math.round((nGest / dias.length) * 10) / 10 : 0,
-      dias: dias.map((d) => ({ k: d.k, dn: d.dn, fecha: d.fecha, leads: Object.keys(d.ids).length, Llamada: d.Llamada, WhatsApp: d.WhatsApp, Email: d.Email })),
+      dias, prev,
       nuevosSem: todos.filter((l) => { const f = fechaToKey(l.fecha); return f && f >= lunes && f <= hasta; }).length,
       nTrab, nNuevoMes: trabajados.filter(esNuevo).length, nReact: trabajados.filter((id) => !esNuevo(id)).length,
-      nResp, nSinResp, nPerdTrab: nTrab - nResp - nSinResp, pctResp: nTrab ? Math.round((nResp / nTrab) * 100) : 0,
+      nResp, nSinResp, nPerdTrab: nTrab - nResp - nSinResp, pctResp: c.pctResp,
       activos: activos.length, sinGestion: activos.filter((l) => !trab[l.id]).length,
-      agend: Object.keys(agend).length, ventas: Object.keys(ventas).length, perdSem: Object.keys(perdSem).length,
+      agend: c.agend, ventas: c.ventas, perdSem: c.perdSem,
       perdTotal: todos.filter((l) => l.etapa === 'Perdido').length, totalLeads: todos.length,
       velocidad,
       citas: { total: citas.length, asist, noAs, porDef: citas.length - asist - noAs },
