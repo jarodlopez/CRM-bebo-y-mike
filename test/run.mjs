@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, intentosDe, llamadasSinResp, horasLlamada, otraHora } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -156,11 +156,11 @@ console.log('intentos y cola OK');
 {
   const hoyK = dayKey(new Date()), ayerK = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d); };
   const mk = async (nombre, cargado) => { const x = await api.createLead({ nombre, whatsapp: '5059' + Math.floor(Math.random() * 1e6) }); fs.store.data.leads[x.id].cargado = cargado; return x; };
-  const viejo = await mk('Cad Dia3', ayerK(3));      // día 3, nunca contactado: toca la llamada del día 0 (atrasada 3 días)
+  const viejo = await mk('Cad Dia3', ayerK(3));      // día 3, nunca contactado: toca el primer contacto del día 0 (atrasado 3 días), que ahora es por WhatsApp
   await mk('Cad Hoy', hoyK);                         // día 0, sin intentos
   await api.getBootstrap();
   const cola2 = await api.getCola(), por = (n) => cola2.items.find((x) => x.nombre === n);
-  assert.deepStrictEqual([por('Cad Dia3').grupo, por('Cad Dia3').dia, por('Cad Dia3').atraso, por('Cad Dia3').sugerencia], ['pendiente', 3, 3, 'Llamar']);
+  assert.deepStrictEqual([por('Cad Dia3').grupo, por('Cad Dia3').dia, por('Cad Dia3').atraso, por('Cad Dia3').sugerencia], ['pendiente', 3, 3, 'WhatsApp']);
   assert.deepStrictEqual([por('Cad Hoy').grupo, por('Cad Hoy').atraso], ['pendiente', 0]);
   assert.ok(cola2.items.findIndex((x) => x.nombre === 'Cad Dia3') < cola2.items.findIndex((x) => x.nombre === 'Cad Hoy'), 'lo atrasado va primero');
   assert.strictEqual(cola2.cadencia.length, 5);
@@ -451,7 +451,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     // limpieza del editor
     const c = limpiarSecuencias({ secuencias: [{ nombre: 'X', pasos: [{ dia: 99, canal: 'Fax' }, { dia: 2.4, canal: 'Llamada', t: '  hola  ' }] }], plantillas: { wa_x: 'Hola', malo: 'x' }, reglas: { recordatorio: false } });
     assert.deepStrictEqual(c.secuencias[0], { id: 'base', nombre: 'X', pasos: [{ dia: 2, canal: 'Llamada', t: 'hola' }] });
-    assert.deepStrictEqual(c.plantillas, { wa_x: 'Hola' }); assert.deepStrictEqual(c.reglas, { noAsistio: true, recordatorio: false, sinTocar: true, pidioAgendar: true, descanso: true });
+    assert.deepStrictEqual(c.plantillas, { wa_x: 'Hola' }); assert.deepStrictEqual(c.reglas, { noAsistio: true, recordatorio: false, sinTocar: true, pidioAgendar: true, descanso: true, topeLlamadas: true, waPrimero: true });
     assert.strictEqual(limpiarSecuencias({}).secuencias[0].pasos.length, CONFIG.SECUENCIA.length, 'vacío = secuencia por defecto');
     assert.ok(agruparPasos(CONFIG.SECUENCIA).find((g) => g.dia === 0).acciones.find((a) => a.canal === 'Email').opcional);
     // guardar una secuencia nueva y asignarla a un lead
@@ -685,4 +685,63 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const h = await a.importDesdeHoja([fila({ telefono: '7875550193' }), fila({ telefono: '1 787 555 0193' })]); assert.strictEqual(h.importados, 1, 'otro teléfono: otro lead, una sola vez');
   await a.deleteLeads([m.id].concat(h.ids));
   console.log('eliminados y mismo nombre OK');
+}
+
+// --- llamadas: WhatsApp antes de llamar, tope de 3 sin respuesta y a qué hora contestan
+{
+  const fs = await import('./fake_fs.js?llamadas'), a = createApi({ fs, db: {}, getEmail: () => 'yo@x.com' }); await a.getBootstrap();
+  const dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); }, L = () => fs.store.data.leads;
+  let tel = 0, seq = 0;
+  const mk = async (nombre, campos, ints) => { // ints: [día, canal, resultado, hora], del más viejo al más nuevo
+    const l = await a.createLead({ nombre, whatsapp: '+1787555' + String(3000 + ++tel) }); Object.assign(L()[l.id], { cargado: dK(-12) }, campos);
+    let h = '';
+    (ints || []).forEach(([n, canal, res, hora]) => { const k = dK(n), p = k.split('-');
+      fs.store.data.log['t' + ++seq] = { ts: new Date(k + 'T' + (hora || '10:00')).getTime() + seq, day: k, user: 'yo@x.com', id: l.id, lead: nombre, action: canal, detail: res };
+      h = '[' + p[2] + '/' + p[1] + '/' + p[0] + ' ' + (hora || '10:00') + '] yo@x.com: ' + canal + ': ' + res + (h ? '\n' + h : '');
+      Object.assign(L()[l.id], { historial: h, ultimoContacto: k, ultIntento: k, ultResultado: canal + ': ' + res }, /^(Contestó|Respondió)/.test(res) ? { ultRespuesta: k } : {}); });
+    return l.id;
+  };
+  const cola = async () => { await a.getBootstrap(); const c = await a.getCola(); return (id) => { const i = c.items.find((x) => x.id === id); return i ? [i.grupo, i.sugerencia, i.canal, i.paso, i.plantilla] : null; }; };
+  const reglas = async (r) => { const c = JSON.parse(JSON.stringify(a.getSecuencias())); Object.assign(c.reglas, r); await a.setSecuencias(c); };
+  // 1) lead nuevo: primero el WhatsApp (con su propio mensaje) y la llamada solo si no respondió
+  const n1 = await mk('N Nuevo', { cargado: dK(0) }), n2 = await mk('N Responde', { cargado: dK(0) }), n3 = await mk('N Llamado', { cargado: dK(0) });
+  const n4 = await mk('N Mes pasado', { cargado: dK(0), fecha: '01/15/2025 9:00am' }), n5 = await mk('N Reintegro', { reintegro: dK(0) }), n6 = await mk('N Sin teléfono', { cargado: dK(0), whatsapp: '' });
+  let q = await cola();
+  assert.deepStrictEqual(q(n1), ['pendiente', 'WhatsApp', 'WhatsApp', 'Día 0: WhatsApp de primer contacto', 'wa_primero']);
+  [n4, n5, n6].forEach((id) => assert.deepStrictEqual(q(id).slice(0, 4), ['pendiente', 'Llamar', 'Llamada', 'Día 0: Llamar'], 'los de otro mes, los que volvieron y los que no tienen teléfono siguen igual'));
+  await a.registrarIntento(n1, 'WhatsApp', 'Sin respuesta'); await a.registrarIntento(n2, 'WhatsApp', 'Respondió'); await a.registrarIntento(n3, 'Llamada', 'No contestó'); q = await cola();
+  assert.deepStrictEqual(q(n1).slice(0, 4), ['sinexito', 'Llamar', 'Llamada', 'Día 0: Llamar si no respondió']); assert.strictEqual(q(n2)[0], 'exito');
+  assert.deepStrictEqual(q(n3), ['sinexito', 'WhatsApp', 'WhatsApp', 'Día 0: WhatsApp porque no contestó', 'wa_tpl'], 'si se llamó primero, sigue el orden de siempre');
+  await a.registrarIntento(n1, 'Llamada', 'Buzón de voz'); q = await cola(); assert.strictEqual(q(n1)[0], 'completo');
+  const n7 = await mk('N Regla apagada', { cargado: dK(0) }); await reglas({ waPrimero: false }); q = await cola(); assert.deepStrictEqual(q(n7).slice(1, 4), ['Llamar', 'Llamada', 'Día 0: Llamar']); await reglas({ waPrimero: true });
+  { const base = CONFIG.SECUENCIA, wa = conWaPrimero(base); assert.deepStrictEqual(wa.slice(0, 2).map((x) => [x.canal, !!x.siNoResp, x.p || '']), [['WhatsApp', false, 'wa_primero'], ['Llamada', true, '']]); assert.deepStrictEqual(wa.slice(2), base.slice(2)); assert.strictEqual(base[0].canal, 'Llamada', 'la secuencia guardada no cambia');
+    const mia = [{ dia: 0, canal: 'WhatsApp', t: 'Hola' }, { dia: 0, canal: 'Llamada', t: 'Llamar' }], solo = [{ dia: 0, canal: 'Llamada' }, { dia: 2, canal: 'WhatsApp' }]; assert.strictEqual(conWaPrimero(mia), mia); assert.strictEqual(conWaPrimero(solo), solo);
+    assert.strictEqual(conWaPrimero([{ dia: 0, canal: 'Llamada' }, { dia: 0, canal: 'WhatsApp', p: 'wa_e_Nuevo' }])[0].p, 'wa_e_Nuevo', 'si elegiste otro mensaje, se usa ese'); }
+  // 2) tope: con 3 llamadas seguidas sin respuesta no se piden más, se sigue por WhatsApp
+  { const c = JSON.parse(JSON.stringify(a.getSecuencias())); c.secuencias.push({ id: 'corta', nombre: 'Corta', pasos: [{ dia: 0, canal: 'WhatsApp', t: 'Hola' }, { dia: 0, canal: 'Llamada', t: 'Llamar' }] }); await a.setSecuencias(c); }
+  const tres = (n) => [[n, 'WhatsApp', 'Sin respuesta'], [n, 'Llamada', 'No contestó'], [n, 'Llamada', 'Buzón de voz'], [n + 1, 'Llamada', 'No contestó']], todo = tres(-12).concat([[-9, 'WhatsApp', 'Sin respuesta'], [-5, 'WhatsApp', 'Sin respuesta']]);
+  const t1 = await mk('T Paso', { cargado: dK(-7) }, tres(-7).concat([[-4, 'WhatsApp', 'Sin respuesta']])), t2 = await mk('T Seguimiento', { proximo: dK(0) }, todo), t3 = await mk('T Rescate', { cargado: dK(-6), secuencia: 'corta' }, tres(-6));
+  const t4 = await mk('T Responde', {}, todo.concat([[-3, 'WhatsApp', 'Respondió']])), t5 = await mk('T Mi tarea', { tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(0), nota: 'quedamos en hablar', hecha: false, por: 'yo@x.com' }] }, todo);
+  const t6 = await mk('T Dos', { proximo: dK(0) }, [[-12, 'WhatsApp', 'Sin respuesta'], [-12, 'Llamada', 'No contestó'], [-11, 'Llamada', 'No contestó'], [-9, 'WhatsApp', 'Sin respuesta'], [-7, 'WhatsApp', 'Sin respuesta'], [-5, 'WhatsApp', 'Sin respuesta']]);
+  q = await cola();
+  assert.deepStrictEqual(q(t1), ['pendiente', 'WhatsApp', 'WhatsApp', 'Día 7: WhatsApp de cierre o programar contacto futuro', 'wa_cierre'], 'la llamada del día 5 se salta');
+  assert.deepStrictEqual(q(t2).slice(0, 4), ['pendiente', 'WhatsApp', 'WhatsApp', 'Seguimiento programado · ya van 3 llamadas sin respuesta']);
+  assert.deepStrictEqual(q(t3).slice(0, 4), ['pendiente', 'WhatsApp', 'WhatsApp', 'Sin tocar hace 5 días · ya van 3 llamadas sin respuesta']);
+  assert.deepStrictEqual(q(t4).slice(0, 3), ['pendiente', 'Llamar', 'Llamada'], 'si respondió, la cuenta vuelve a cero'); assert.strictEqual(llamadasSinResp(L()[t4]), 0);
+  assert.deepStrictEqual(q(t5).slice(0, 3), ['pendiente', 'Llamar', 'Llamada'], 'una llamada que anotaste tú se respeta');
+  assert.deepStrictEqual(q(t6).slice(1, 3), ['Llamar', 'Llamada'], 'con 2 llamadas todavía se llama');
+  await reglas({ topeLlamadas: false }); q = await cola(); assert.deepStrictEqual([q(t1).slice(1, 4), q(t2)[1], q(t3).slice(1, 4)], [['Llamar', 'Llamada', 'Día 5: Llamar'], 'Llamar', ['WhatsApp', 'WhatsApp', 'Sin tocar hace 5 días']], 'la regla se puede apagar'); await reglas({ topeLlamadas: true });
+  // 3) a qué hora contestan
+  const linea = (h, res, canal) => '[05/12/2026 ' + h + '] yo@x.com: ' + (canal || 'Llamada') + ': ' + res, muchas = (h, n, ok) => Array.from({ length: n }, (_, i) => ({ historial: linea(h, i < ok ? 'Contestó' : 'No contestó') }));
+  assert.deepStrictEqual(intentosDe({ historial: linea('14:30', 'Contestó') + '\n[04/12/2026 9:05am] yo@x.com: WhatsApp: Sin respuesta\n[04/12/2026 09:00] yo@x.com: Llamada de nota\nsuelto' }),
+    [{ canal: 'Llamada', res: 'Contestó', ok: true, day: '2026-12-05', h: 14.5 }, { canal: 'WhatsApp', res: 'Sin respuesta', ok: false, day: '2026-12-04', h: 9 + 5 / 60 }]);
+  const H = horasLlamada(muchas('09:30', 25, 5).concat(muchas('12:15', 25, 10), muchas('15:00', 5, 5), [{ historial: linea('12:00', 'Llamada realizada') + '\n' + linea('12:00', 'Número equivocado') + '\n' + linea('12:00', 'Respondió', 'WhatsApp') }]));
+  assert.deepStrictEqual([H.f.man, H.f.med, H.f.tar, H.f.noc, H.n, H.ok, H.mejor], [{ n: 25, ok: 5 }, { n: 25, ok: 10 }, { n: 5, ok: 5 }, { n: 0, ok: 0 }, 55, 20, 'med'], 'una franja con pocas llamadas no gana aunque contesten todas');
+  assert.strictEqual(horasLlamada(muchas('09:30', 25, 10).concat(muchas('12:15', 25, 10))).mejor, '', 'sin diferencia no se inventa una mejor hora'); assert.strictEqual(horasLlamada(muchas('09:30', 60, 20)).mejor, ''); assert.strictEqual(horasLlamada([]).mejor, '');
+  const pr = (...h) => ({ historial: h.map((x) => linea(x, 'No contestó')).join('\n') });
+  assert.strictEqual(otraHora({ historial: '' }, H), ''); assert.deepStrictEqual(otraHora(pr('09:30'), H), { k: 'med', t: 'al mediodía', ya: 'en la mañana' }); assert.deepStrictEqual(otraHora(pr('12:30', '9:00'), H), { k: 'tar', t: 'en la tarde', ya: 'en la mañana y al mediodía' });
+  assert.strictEqual(otraHora(pr('16:00', '12:30', '9:00'), H), '', 'después de las 5 no se sugiere si nunca se llama a esa hora'); assert.strictEqual(otraHora(pr('16:00', '12:30', '9:00'), horasLlamada(muchas('18:00', 1, 0))).k, 'noc');
+  const h1 = await mk('H Otra hora', { cargado: dK(-2) }, [[-2, 'Llamada', 'No contestó', '09:10'], [-2, 'WhatsApp', 'Sin respuesta', '09:12']]);
+  await a.getBootstrap(); { const i = (await a.getCola()).items.find((x) => x.id === h1); assert.deepStrictEqual([i.sugerencia, i.hora && i.hora.ya], ['Llamar', 'en la mañana']); }
+  console.log('tope de llamadas, WhatsApp primero y mejor hora OK');
 }

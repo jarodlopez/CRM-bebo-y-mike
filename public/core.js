@@ -40,7 +40,8 @@ export const CONFIG = {
     { dia: 5, canal: 'Llamada', t: 'Llamar' },
     { dia: 7, canal: 'WhatsApp', t: 'WhatsApp de cierre o programar contacto futuro', p: 'wa_cierre', oEmail: true }
   ],
-  REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true, pidioAgendar: true, descanso: true }, // automatizaciones (se pueden apagar en Secuencias)
+  REGLAS: { noAsistio: true, recordatorio: true, sinTocar: true, pidioAgendar: true, descanso: true, topeLlamadas: true, waPrimero: true }, // automatizaciones (se pueden apagar en Secuencias)
+  TOPE_LLAMADAS: 3, // llamadas seguidas sin respuesta: de ahí en adelante se sigue por WhatsApp (regla «topeLlamadas»)
   DESCANSO: 2, // días entre un contacto y el siguiente: a quien se contactó ayer no se le vuelve a pedir hoy (regla «descanso»)
   DIAS_FRIO: 3, // lead activo sin contacto en más de estos días = se marca como frío y sube en la cola
   RESULTADOS: { Llamada: ['Contestó', 'Buzón de voz', 'No contestó', 'Número equivocado'], WhatsApp: ['Respondió', 'Sin respuesta'], Email: ['Respondió', 'Sin respuesta'] },
@@ -111,6 +112,61 @@ function cerrarTareas(tareas, tipo, texto, ahora) {
     n++; return Object.assign({}, t, { hecha: true });
   });
   return n ? r : null;
+}
+// ---------- contactos anotados en el historial (ya está en memoria: no hace lecturas) ----------
+/** Contactos del lead, del más nuevo al más viejo: { canal, res, ok, day, h } · ok = respondió · h = hora con decimales (null si la línea no la trae). */
+export function intentosDe(l) {
+  const r = [];
+  str(l && l.historial).split('\n').forEach((x) => {
+    const m = /^\[([^\]]*)\]\s[^:]*:\s(Llamada|WhatsApp|Email):\s*(.*)$/.exec(x); if (!m) return;
+    const f = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(m[1]);
+    r.push({ canal: m[2], res: m[3], ok: EFECTIVO.test(m[3]), day: f ? f[3] + '-' + f[2] + '-' + f[1] : '', h: f && f[4] ? +f[4] + f[5] / 60 : null });
+  });
+  return r;
+}
+/** Los que van desde la última vez que respondió o que volvió de Reactivación: ninguno tuvo respuesta. */
+function sinRespuesta(l) {
+  const desde = [l.reintegro, l.ultRespuesta].map(diaDe).sort().pop(), r = [];
+  for (const a of intentosDe(l)) { if (a.ok || (a.day && a.day < desde)) break; r.push(a); }
+  return r;
+}
+export const llamadasSinResp = (l) => sinRespuesta(l).filter((a) => a.canal === 'Llamada').length;
+/** ¿Ya se llamó bastante? Con CONFIG.TOPE_LLAMADAS seguidas sin respuesta, lo próximo es por WhatsApp. */
+export const topeLlamadas = (l, reglas) => !(reglas && reglas.topeLlamadas === false) && llamadasSinResp(l) >= CONFIG.TOPE_LLAMADAS;
+/** «WhatsApp primero»: lead nuevo del mes que no ha respondido y al que todavía no se ha llamado, o se le escribió antes de llamarlo. */
+export function waPrimero(l, reglas) {
+  if ((reglas && reglas.waPrimero === false) || l.reintegro || l.ultRespuesta || !(l.whatsapp || l.telefono || l.telefono2)) return false;
+  const fk = fechaToKey(l.fecha); if (fk && fk.substring(0, 7) !== dayKey(new Date()).substring(0, 7)) return false;
+  const p = intentosDe(l).filter((a) => a.canal !== 'Email').pop(); // el primero que se le hizo
+  return !p || p.canal === 'WhatsApp';
+}
+/** A qué hora contestan: llamadas y respuestas por franja del día. */
+export const FRANJAS = [
+  { k: 'man', t: 'en la mañana', r: 'Antes de 11 am', a: 0, b: 11 },
+  { k: 'med', t: 'al mediodía', r: '11 am a 2 pm', a: 11, b: 14 },
+  { k: 'tar', t: 'en la tarde', r: '2 a 5 pm', a: 14, b: 17 },
+  { k: 'noc', t: 'después de las 5', r: 'Después de 5 pm', a: 17, b: 24 }
+];
+const MIN_FRANJA = 20; // con menos llamadas que estas en una franja no se saca ninguna conclusión de ella
+const franjaDe = (h) => (h === null ? '' : FRANJAS.find((f) => h >= f.a && h < f.b).k);
+/** { f: { man: { n, ok }, … }, n, ok, mejor } · mejor = '' mientras no haya dos franjas con suficientes llamadas o la diferencia sea pequeña (menos de 5 puntos). */
+export function horasLlamada(leads) {
+  const f = {}, r = { f, n: 0, ok: 0, mejor: '' }; FRANJAS.forEach((x) => { f[x.k] = { n: 0, ok: 0 }; });
+  (leads || []).forEach((l) => intentosDe(l).forEach((a) => {
+    const k = a.canal === 'Llamada' && !/^(Llamada realizada|Número equivocado)/i.test(a.res) ? franjaDe(a.h) : ''; if (!k) return; // sin resultado, o a un número que no es, no dice nada de la hora
+    f[k].n++; r.n++; if (a.ok) { f[k].ok++; r.ok++; }
+  }));
+  const v = (k) => f[k].ok / f[k].n, con = Object.keys(f).filter((k) => f[k].n >= MIN_FRANJA).sort((a, b) => v(b) - v(a));
+  if (con.length > 1 && v(con[0]) - v(con[1]) >= 0.05) r.mejor = con[0];
+  return r;
+}
+/** Para volver a llamar: una franja en la que todavía no se ha probado (la que mejor contesta, si se sabe). '' si no hay llamadas sin respuesta o ya se probó en todas. */
+export function otraHora(l, horas) {
+  const ya = {}; sinRespuesta(l).forEach((a) => { if (a.canal === 'Llamada' && a.h !== null) ya[franjaDe(a.h)] = 1; });
+  if (!Object.keys(ya).length) return '';
+  const f = (horas && horas.f) || {}, v = (x) => { const q = f[x.k]; return q && q.n >= MIN_FRANJA ? q.ok / q.n : -1; };
+  const quedan = FRANJAS.filter((x) => !ya[x.k] && (x.k !== 'noc' || (f.noc && f.noc.n))).sort((a, b) => v(b) - v(a)); // después de las 5 solo si ya se llama a esa hora
+  return quedan.length ? { k: quedan[0].k, t: quedan[0].t, ya: FRANJAS.filter((x) => ya[x.k]).map((x) => x.t).join(' y ') } : '';
 }
 const PROPUESTAS = ['Por agendar', 'Por reagendar', 'Confirmación de cita']; // pasar a estos estatus = "llamada propuesta" del FDL
 const TOUCH_FDL = { Llamada: 1, WhatsApp: 1, Email: 1, Nota: 1, 'Cambio de etapa': 1 }; // acciones que cuentan como "gestión" del día
@@ -190,6 +246,15 @@ export function agruparPasos(pasos) {
     (dias[x.dia] = dias[x.dia] || []).push(ac);
   });
   return Object.keys(dias).map(Number).sort((a, b) => a - b).map((d) => ({ dia: d, acciones: dias[d] }));
+}
+/** La misma secuencia con el WhatsApp del primer día antes de la llamada, y la llamada solo si no respondió. Si ese día no tiene los dos pasos, o ya van en ese orden, queda igual. */
+export function conWaPrimero(pasos) {
+  const de = (c) => (pasos || []).findIndex((x) => x.dia === 0 && x.canal === c), ll = de('Llamada'), wa = de('WhatsApp');
+  if (ll === -1 || wa < ll) return pasos;
+  const r = pasos.slice(), w = pasos[wa];
+  r[ll] = { dia: 0, canal: 'WhatsApp', t: 'WhatsApp de primer contacto', p: w.p && w.p !== 'wa_tpl' ? w.p : 'wa_primero' }; if (w.oEmail) r[ll].oEmail = true;
+  r[wa] = { dia: 0, canal: 'Llamada', t: 'Llamar si no respondió', siNoResp: true };
+  return r;
 }
 export function seqDefault() {
   return { secuencias: [{ id: 'base', nombre: 'Lead nuevo', pasos: CONFIG.SECUENCIA.map((x) => Object.assign({}, x)) }], plantillas: {}, reglas: Object.assign({}, CONFIG.REGLAS) };
@@ -374,8 +439,8 @@ export function createApi({ fs, db, getEmail, onLive }) {
   }
   const nuevoToken = () => { const a = new Uint8Array(16); globalThis.crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join(''); };
   // secuencias, plantillas y reglas compartidas: un documento config/secuencias (se lee junto con config al cargar)
-  let seqCfg = limpiarSecuencias(seqDefault()), seqGrupos = {};
-  function usarSecuencias(cfg) { seqCfg = limpiarSecuencias(cfg); seqGrupos = {}; seqCfg.secuencias.forEach((q) => { seqGrupos[q.id] = agruparPasos(q.pasos); }); }
+  let seqCfg = limpiarSecuencias(seqDefault()), seqGrupos = {}, seqWa = {}; // seqWa = las mismas con el WhatsApp antes que la llamada
+  function usarSecuencias(cfg) { seqCfg = limpiarSecuencias(cfg); seqGrupos = {}; seqWa = {}; seqCfg.secuencias.forEach((q) => { seqGrupos[q.id] = agruparPasos(q.pasos); seqWa[q.id] = agruparPasos(conWaPrimero(q.pasos)); }); }
   usarSecuencias(seqDefault());
   let ajustes = limpiarAjustes({});
   const leerAjustes = (snap) => { const a = snap.docs.find((x) => x.id === 'ajustes'); try { return limpiarAjustes(a ? JSON.parse(a.data().json || '{}') : {}); } catch (e) { return limpiarAjustes({}); } };
@@ -387,7 +452,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       usarSecuencias(d ? JSON.parse(d.data().json || '{}') : seqDefault());
     } catch (e) { /* sin config: se queda con la secuencia por defecto */ }
   }
-  const grupos = (l) => seqGrupos[l && l.secuencia] || seqGrupos.base;
+  const grupos = (l, antes) => { const g = !antes && waPrimero(l, seqCfg.reglas) ? seqWa : seqGrupos; return g[l.secuencia] || g.base; }; // antes = se le llamó antes de escribirle
   async function tokenVista(crear) {
     const snap = await getDocs(query(collection(db, 'config')));
     const d = snap.docs.find((x) => x.id === 'vista');
@@ -924,6 +989,8 @@ export function createApi({ fs, db, getEmail, onLive }) {
      * Lo que no se hizo en su día queda atrasado y sube al inicio de la cola; el orden por fecha de creación se conserva dentro de cada grupo.
      * Quién NO entra aunque la cadencia lo pida: el que tiene una cita por delante (solo sale para el recordatorio del día antes y para confirmar el mismo día)
      * y el que se contactó ayer (regla «descanso»). Lo atrasado se retoma paso a paso, contando desde el último contacto, no todo de golpe.
+     * Con 3 llamadas seguidas sin respuesta (regla «topeLlamadas») las llamadas que falten se saltan y lo que siga es por WhatsApp.
+     * A los nuevos del mes se les escribe antes de llamarlos (regla «waPrimero»).
      * Grupos: pendiente (toca y no se ha trabajado hoy), sinexito (ya se trabajó hoy y falta otro paso del mismo día), exito, completo (lo de hoy está hecho) y aldia (hoy no toca nada).
      */
     async getCola() {
@@ -937,12 +1004,14 @@ export function createApi({ fs, db, getEmail, onLive }) {
       (await logsBetween(desde, hoy)).forEach((x) => {
         if (TIPOS.indexOf(x.action) !== -1) (intentos[x.id] = intentos[x.id] || []).push({ canal: x.action, res: x.detail, day: x.day });
       });
+      const horas = horasLlamada(Array.from(cache.values()));
       const items = leads.map((l) => {
         const base = baseDe(l), dia = Math.max(0, diasEntre(base, hoy));
         const arr = (intentos[l.id] || []).filter((a) => a.day >= base), delHoy = arr.filter((a) => a.day === hoy);
         const respondio = arr.some((a) => EFECTIVO.test(a.res)), exito = delHoy.some((a) => EFECTIVO.test(a.res));
         const seg = SEGUIMIENTO.indexOf(l.etapa) !== -1; // ya agendados: no siguen la cadencia, tienen sus propias reglas
-        const usados = {}, pasos = [], cad = seg ? [] : grupos(l), opc = [];
+        const usados = {}, pasos = [], cad = seg ? [] : grupos(l, (arr.find((a) => a.canal !== 'Email') || {}).canal === 'Llamada'), opc = [];
+        const tope = topeLlamadas(l, seqCfg.reglas), nLl = tope ? llamadasSinResp(l) : 0; // ya se llamó bastante: lo próximo es por WhatsApp
         let sig = null;
         cad.forEach((m) => {
           const desdeDia = addDays(base, m.dia);
@@ -952,6 +1021,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
             const k = arr.findIndex((a, j) => !usados[j] && a.day >= desdeDia && ac.c.indexOf(a.canal) !== -1);
             if (k >= 0) { usados[k] = 1; if (arr[k].day === hoy) hoyM = true; return; }
             if (ac.opcional) { if (desdeDia <= hoy) opc.push(ac); return; } // email: queda como sugerencia, no frena el paso
+            if (tope && ac.canal === 'Llamada') return; // esta llamada se salta: se sigue con el próximo WhatsApp
             hecho = false;
             if (!sig) sig = { m, ac, desdeDia };
           });
@@ -976,22 +1046,25 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const tocaDia = !sig ? '' : sig.hoy ? hoy : libre > sig.desdeDia ? libre : sig.desdeDia;
         let toca = !!sig && tocaDia <= hoy && !futuro && !conCita && !marcado;
         const atraso = toca ? diasEntre(tocaDia, hoy) : 0;
-        let paso = toca ? 'Día ' + sig.m.dia + ': ' + sig.ac.t : '', sugerencia = toca ? sig.ac.s : '';
-        if (tarea) { toca = true; paso = 'Tarea: ' + tarea.tipo + (tarea.nota ? ' · ' + tarea.nota : ''); sugerencia = tarea.tipo === 'Llamada' ? 'Llamar' : tarea.tipo === 'Email' ? 'Email' : 'WhatsApp'; }
+        let paso = toca ? 'Día ' + sig.m.dia + ': ' + sig.ac.t : '', sugerencia = toca ? sig.ac.s : '', canal = toca ? sig.ac.canal : '';
+        const pide = (c, p) => { toca = true; canal = c; sugerencia = c === 'Llamada' ? 'Llamar' : c; if (p) paso = p; };
+        const llama = (p) => pide(tope ? 'WhatsApp' : 'Llamada', p + (tope ? ' · ya van ' + nLl + ' llamadas sin respuesta' : ''));
+        if (tarea) pide(tarea.tipo, 'Tarea: ' + tarea.tipo + (tarea.nota ? ' · ' + tarea.nota : ''));
         if (tarea && /^No asistió/.test(tarea.nota)) plantilla = 'wa_noasistio';
-        else if ((segVenc || paraHoy) && !toca && !marcado) { toca = true; paso = 'Seguimiento programado'; sugerencia = 'Llamar'; }
+        else if ((segVenc || paraHoy) && !toca && !marcado) llama('Seguimiento programado');
         // reglas de negocio además de la cadencia
         const ultDias = diasEntre(gest || base, hoy), sinTrabajar = !hechoHoy && !futuro && !conCita && ultDias > CONFIG.DIAS_FRIO;
         const ultCanal = (/^\[[^\]]*\]\s[^:]*:\s(Llamada|WhatsApp|Email):/m.exec(str(l.historial)) || [])[1] || '';
         let motivo = '';
         if (citaHoy && !toca) {
-          if (!hechoHoy) { toca = true; paso = 'Cita hoy: confirmar que viene'; sugerencia = 'WhatsApp'; motivo = 'citahoy'; }
+          if (!hechoHoy) { pide('WhatsApp', 'Cita hoy: confirmar que viene'); motivo = 'citahoy'; }
         } else if (seg && !toca && !hechoHoy) {
-          if (l.etapa === CONFIG.STAGE_CITA && !cf) { toca = true; paso = 'Cita sin fecha: fijar día y hora'; sugerencia = 'Llamar'; motivo = 'sinfecha'; }
-          else if (l.etapa === CONFIG.STAGE_CITA && cf < hoy && !str(l.asistencia).trim() && !(gest > cf && libre > hoy)) { toca = true; paso = 'La cita fue el ' + fechaHum(cf) + ': confirmar si asistió o reagendar'; sugerencia = 'Llamar'; motivo = 'asistencia'; }
-          else if (l.etapa === 'En proceso de documentos' && sinTrabajar) { toca = true; paso = 'Documentos sin movimiento hace ' + ultDias + ' días'; sugerencia = 'Llamar'; motivo = 'docs'; }
+          if (l.etapa === CONFIG.STAGE_CITA && !cf) { pide('Llamada', 'Cita sin fecha: fijar día y hora'); motivo = 'sinfecha'; }
+          else if (l.etapa === CONFIG.STAGE_CITA && cf < hoy && !str(l.asistencia).trim() && !(gest > cf && libre > hoy)) { pide('Llamada', 'La cita fue el ' + fechaHum(cf) + ': confirmar si asistió o reagendar'); motivo = 'asistencia'; }
+          else if (l.etapa === 'En proceso de documentos' && sinTrabajar) { pide('Llamada', 'Documentos sin movimiento hace ' + ultDias + ' días'); motivo = 'docs'; }
         } else if (!seg && !toca && seqCfg.reglas.sinTocar && sinTrabajar) {
-          toca = true; paso = 'Sin tocar hace ' + ultDias + ' días'; sugerencia = ultCanal === 'Llamada' ? 'WhatsApp' : 'Llamar'; motivo = 'rescate';
+          if (ultCanal === 'Llamada' && !tope) pide('WhatsApp', 'Sin tocar hace ' + ultDias + ' días'); else llama('Sin tocar hace ' + ultDias + ' días');
+          motivo = 'rescate';
         }
         if (!toca) paso = citaFut ? 'Tiene cita el ' + fechaHum(cf) : citaHoy ? 'Cita hoy' : futuro ? 'Seguimiento programado para el ' + fechaHum(px) : sig ? 'Próximo contacto: ' + fechaHum(tocaDia > hoy ? tocaDia : addDays(hoy, 1)) : 'Secuencia completa';
         // prioridad: qué se trabaja primero (más alto = antes)
@@ -1014,7 +1087,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
           proximo: px, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, paraHoy, citaFut, intentos: l.intentos, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
           sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy) || (marcado ? 'Completado sin registrar contacto' : ''),
-          canal: tarea ? tarea.tipo : toca && sig ? sig.ac.canal : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' ? prio : 0, motivo, motivoTxt: motivo === 'cadencia' && (!sig || !sig.m.dia) ? 'Completar el primer contacto' : MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias).replace('{d}', sig ? sig.m.dia : '') : '',
+          canal: toca ? canal : '', hora: toca && canal === 'Llamada' && grupo !== 'exito' ? otraHora(l, horas) : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' ? prio : 0, motivo, motivoTxt: motivo === 'cadencia' && (!sig || !sig.m.dia) ? 'Completar el primer contacto' : MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias).replace('{d}', sig ? sig.m.dia : '') : '',
           extra: toca && grupo !== 'exito' && opc.length && !arr.some((a) => a.canal === 'Email') ? 'Tiene correo: también puedes enviarle un email (opcional)' : '' };
       });
       // regla: citas de mañana → recordatorio hoy (si nadie las ha contactado hoy)

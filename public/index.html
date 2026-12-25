@@ -610,17 +610,27 @@ function tocaTxt(l){var ci=(S.colaItems||[]).filter(function(i){return i.id===l.
   if(ci.grupo==='exito')return 'Contacto logrado hoy ';
   if(ci.grupo==='completo'||l.colaHecha===today()||(ci.grupo==='pendiente'&&hoyDe(l)>0))return 'Lo de hoy ya está hecho';
   if(ci.grupo==='aldia')return 'Hoy no toca contactarlo'+(ci.paso?' · '+esc(ci.paso):'');
-  return '<b>'+(ci.grupo==='sinexito'?'Falta hoy:':'Hoy toca:')+'</b> '+esc(String(ci.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||ci.paso)+(ci.atraso>0?' <span class="due">· atrasado '+ci.atraso+(ci.atraso===1?' día':' días')+'</span>':'')}
-function attHtml(l){var h=hoyDe(l),t=tocaTxt(l);
+  return '<b>'+(ci.grupo==='sinexito'?'Falta hoy:':'Hoy toca:')+'</b> '+esc(String(ci.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||ci.paso)+(ci.hora?' · '+esc(horaTxt(ci.hora)):'')+(ci.atraso>0?' <span class="due">· atrasado '+ci.atraso+(ci.atraso===1?' día':' días')+'</span>':'')}
+/* franja en la que falta probar a llamar (la calcula la cola) */
+function horaTxt(h){return h?'prueba '+h.t+': '+h.ya+' no contestó':''}
+/* Un solo paso: «WhatsApp» y «Correo» abren el chat o el correo y enseguida preguntan cómo salió; «Copiar mensaje» también. Para anotar algo que ya hiciste, o que te respondieron, está el enlace de abajo. */
+function attHtml(l){var h=hoyDe(l),t=tocaTxt(l),ph=telUrl(phone(l));
   return '<div class="att" id="att"><div class="att-h"><b>Contacto hoy</b><span class="att-n">'+h+(h===1?' intento':' intentos')+'</span></div>'+
   '<div class="user att-s" id="attToca"'+(t?'':' style="display:none"')+'>'+t+'</div>'+
   (l.ultResultado?'<div class="user att-s">Último: '+esc(l.ultResultado)+'</div>':'')+
-  '<div class="row2"><button class="btn ch" data-att="Llamada">'+svgi('phone')+'Llamé</button><button class="btn ch" data-att="WhatsApp">'+svgi('wa')+'Envié WhatsApp</button><button class="btn ch" data-att="Email">'+svgi('mail')+'Envié email</button></div><div class="res" id="attRes"></div></div>';
+  '<div class="row2"><button class="btn ch" data-att="Llamada">'+svgi('phone')+'Llamé</button>'+
+    (ph?'<a class="btn ch" id="waLink" data-ch="WhatsApp" target="_blank" href="'+waHref(l)+'" title="Abre el chat con el mensaje listo y después pregunta cómo salió">'+svgi('wa')+'WhatsApp</a>':'')+
+    (l.correo?'<a class="btn ch" data-ch="Email" href="mailto:'+esc(l.correo)+'" title="Abre tu correo y después pregunta cómo salió">'+svgi('mail')+'Correo</a>':'')+
+    (ph?'<button class="btn ch" data-copy="tplTxt">'+svg('copy')+'Copiar mensaje</button>':'')+'</div>'+
+  (ph?'<div class="att-y"><button type="button" class="lnk" data-att="WhatsApp">Anotar un WhatsApp sin abrir el chat</button></div>':'')+'<div class="res" id="attRes"></div></div>';
 }
+function waHref(l){return 'https://wa.me/'+telUrl(phone(l))+'?text='+encodeURIComponent(waTexto(waActual(l),l))}
+/* cómo se lee en el botón; lo que se guarda no cambia */
+function resTxt(x){return x==='Sin respuesta'?'Enviado, sin respuesta aún':x}
 function showRes(tipo){
   var r=$('attRes');if(!r)return;S.attTipo=tipo;
-  var bs=document.querySelectorAll('#att [data-att]');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].dataset.att===tipo);
-  r.innerHTML='<span class="user">¿Cómo salió?</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-res="'+esc(x)+'">'+esc(x)+'</button>'}).join('')+'<button class="btn s" data-res="">Sin dato</button>';
+  var bs=document.querySelectorAll('#att [data-att],#att [data-ch]');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',(bs[i].dataset.att||bs[i].dataset.ch)===tipo);
+  r.innerHTML='<span class="user">¿Cómo salió?</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-res="'+esc(x)+'">'+esc(resTxt(x))+'</button>'}).join('')+'<button class="btn s" data-res="">Sin dato</button>';
 }
 function resOpts(t){return '<option value=""></option>'+((S.presets[t]||[]).map(function(x){return '<option>'+esc(x)+'</option>'}).join(''))}
 var WA_OLD='Hola {nombre}, te escribo para dar seguimiento a tu solicitud. ¿Tienes un momento?';
@@ -651,20 +661,22 @@ var CALL_E={
  'Reactivación':'Saludos, {nombre}. Soy {asesor} de {cliente} en Toa Baja. Hace unos días dejaste tus datos y no logramos hablar. ¿Sigues interesado? Objetivo: reabrir la conversación y agendar.'
 };
 var WA_X={
+ wa_primero:'Hola {nombre} 👋 Soy {asesor}, de {cliente} en Toa Baja. Te escribo por la info de las guaguas que pediste.\n\nQuería contarte del detalle que tenemos este {mes} para quienes se llevan la suya 🎁\n\n¿Te lo cuento por aquí? Respóndeme *SÍ* 👇',
  wa_cierre:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te he escrito un par de veces por la información de nuestras guaguas Mitsubishi y no quiero molestarte. Si te sigue interesando, aquí estoy para ayudarte; y si prefieres más adelante, dime una fecha y te contacto entonces.',
  wa_recordatorio:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te recuerdo tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la movemos.',
  wa_noasistio:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te esperábamos en tu cita y no pudimos verte, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?'
 };
-var PL_NOM={wa_tpl:'Primer contacto',wa_tpl3:'Seguimiento',wa_cierre:'Cierre (último intento)',wa_recordatorio:'Recordatorio de cita',wa_noasistio:'No asistió a la cita'};
+var PL_NOM={wa_primero:'Primer contacto',wa_tpl:'Primer contacto, después de llamar',wa_tpl3:'Seguimiento',wa_cierre:'Cierre (último intento)',wa_recordatorio:'Recordatorio de cita',wa_noasistio:'No asistió a la cita'};
 function plNom(k){return PL_NOM[k]||(k.indexOf('wa_e_')===0?'Etapa: '+k.substring(5):k.indexOf('call_')===0?'Guion de llamada · '+k.substring(5):k)}
 function plShared(k){return (S.seq&&S.seq.plantillas&&S.seq.plantillas[k])||''}
-function waTpl(){return waGet('wa_tpl')}
 function waTpl3(){return waGet('wa_tpl3')}
 function colaDe(id){return (S.colaItems||[]).filter(function(i){return i.id===id})[0]}
 function esDia3(id){var c=colaDe(id);return !!(c&&c.plantilla==='wa_tpl3')}
 // clave de la plantilla de WhatsApp según el estatus (Nuevo usa la cadencia: primer contacto o día 3)
 // la cola dice qué plantilla toca (paso de la secuencia, recordatorio de cita, no asistió); si no, va por etapa
-function waKey(l){var c=colaDe(l.id);if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||l.etapa==='Intentando contacto'||!WA_E[l.etapa]))return c.plantilla;return l.etapa==='Nuevo'||!WA_E[l.etapa]?'wa_tpl':'wa_e_'+l.etapa}
+function waKey(l){var c=colaDe(l.id);if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||l.etapa==='Intentando contacto'||!WA_E[l.etapa]))return prKey(l,c.plantilla);return l.etapa==='Nuevo'||!WA_E[l.etapa]?prKey(l):'wa_e_'+l.etapa}
+// primer contacto: «Te acabo de llamar» solo si de verdad se le llamó
+function prKey(l,k){return k&&k!=='wa_tpl'&&k!=='wa_primero'?k:+l.llamadas||/: Llamada: /.test(l.historial)?'wa_tpl':'wa_primero'}
 function waDef(k){return k==='wa_tpl'?WA_DEF:k==='wa_tpl3'?WA_D3:WA_X[k]||WA_E[k.substring(5)]||WA_DEF}
 // orden: lo que editaste en este dispositivo > lo que guardó el equipo en Secuencias > el mensaje de fábrica
 function waGet(k){var t=lsGet(k),sh=plShared(k);if(k==='wa_tpl'){if(t===WA_OLD||WA_PREV.indexOf(t)!==-1)t='';if(WA_PREV.indexOf(sh)!==-1)sh=''}return t||sh||waDef(k)}
@@ -736,7 +748,9 @@ function leadKpis(l){
     k(n.sinContacto==null?'Nunca':n.sinContacto===0?'Hoy':n.sinContacto+(n.sinContacto===1?' día':' días'),n.sinContacto==null?'sin contacto':'último contacto',n.sinContacto==null||n.sinContacto>3?'r':'','')+
   '</div>';
 }
-function fichaLive(n){var l=byId(n.id)||n,t=$('dTop'),h=$('hist');var c=document.querySelector('#dSub .chip');if(c){c.className='chip '+stageCls(l.etapa);c.textContent=l.etapa}if(t&&typeof fichaTop==='function')t.innerHTML=fichaTop(l);if(h&&typeof histHtml==='function')h.innerHTML=histHtml(l);fichaSync(l)}
+function fichaLive(n){var l=byId(n.id)||n,t=$('dTop'),h=$('hist');var c=document.querySelector('#dSub .chip');if(c){c.className='chip '+stageCls(l.etapa);c.textContent=l.etapa}if(t&&typeof fichaTop==='function')t.innerHTML=fichaTop(l);if(h&&typeof histHtml==='function')h.innerHTML=histHtml(l);msgPon(l);fichaSync(l)}
+function msgLbl(l){var k=waKey(l),c=colaDe(l.id);return 'WhatsApp · '+plNom(k)+(c&&c.plantilla===k?' (el que toca hoy)':'')}
+function msgPon(l){var t=$('tplTxt'),b=$('tplLbl'),a=$('waLink');if(a)a.href=waHref(l);if(!t||t===document.activeElement)return;t.value=waTexto(waActual(l),l);if(b)b.textContent=msgLbl(l)}
 /* La ficha guarda solo lo que se cambió en ella. Lo que el CRM movió mientras estaba abierta (la etapa al registrar un contacto, por ejemplo) no se devuelve.
    S.e0 = el valor con el que se pintó cada campo */
 function fichaCampos(){return [].slice.call($('dBody').querySelectorAll('[id^="e_"]'))}
@@ -790,9 +804,7 @@ function openLead(id){
   $('dName').textContent=l.nombre||'(sin nombre)';
   $('dAv').textContent=iniciales(l.nombre);$('dAv').style.display='';
   $('dSub').innerHTML='<span class="chip '+stageCls(l.etapa)+'">'+esc(l.etapa)+'</span> '+[l.origen,l.canal&&l.canal!==l.origen?l.canal:'',l.fecha?'creado '+fCorta(l.fecha,0,1):'',l.ultRespuesta?'respondió '+fCorta(l.ultRespuesta,0,1):''].filter(Boolean).map(esc).join(' · ');
-    var ph=telUrl(phone(l));
-  var msg=encodeURIComponent(waTexto(waActual(l),l));
-  if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var tq=$('attToca'),xx=byId(S.cur);if(tq&&xx){var tt=tocaTxt(xx);tq.innerHTML=tt;tq.style.display=tt?'':'none'}var a=$('waLink'),x=byId(S.cur);if(a&&x)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(x),x)))}).catch(function(){})}
+  if(!S.colaItems&&!S.colaCarga){S.colaCarga=1;run('getCola').then(function(c){S.colaItems=c.items;var tq=$('attToca'),xx=byId(S.cur);if(tq&&xx){var tt=tocaTxt(xx);tq.innerHTML=tt;tq.style.display=tt?'':'none'}if(xx)msgPon(xx)}).catch(function(){})}
   var ownerOpts=['Unassigned'].concat(S.owners);
   function F(lbl,inner,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><label>'+lbl+'</label>'+inner+'</div>'}
   $('dBody').innerHTML='<div id="dTop">'+(typeof fichaTop==='function'?fichaTop(l):leadKpis(l))+'</div>'+
@@ -803,12 +815,7 @@ function openLead(id){
     '<div><small>Propietario</small><b>'+esc(owner(l))+'</b></div><div><small>Último contacto</small><b>'+esc(l.ultimoContacto?fechaCreado(l.ultimoContacto):'Nunca')+'</b></div>'+
     '<div><small>Creado</small><b>'+esc(fechaCreado(l.fecha))+'</b></div><div><small>Cargado al CRM</small><b>'+esc(l.cargado?fechaCreado(l.cargado):'—')+'</b></div>'+
   '</div>'+
-  '<div class="acts">'+
-    (ph?'<a class="btn" id="waLink" target="_blank" href="https://wa.me/'+ph+'?text='+msg+'">'+svgi('wa')+'WhatsApp</a>':'')+
-    '<button class="btn" data-copy="tplTxt">'+svgi('wa')+'Copiar mensaje</button>'+
-    (l.correo?'<a class="btn" href="mailto:'+esc(l.correo)+'">'+svgi('mail')+'Correo</a>':'')+
-    (typeof GRP_ETAPAS!=='undefined'&&GRP_ETAPAS.indexOf(l.etapa)!==-1?'<button class="btn" data-copy="grpTxt" title="Copiar el mensaje para el grupo">'+svg('copy')+'Mensaje al grupo</button>':'')+
-    '</div>'+
+  (typeof GRP_ETAPAS!=='undefined'&&GRP_ETAPAS.indexOf(l.etapa)!==-1?'<div class="acts"><button class="btn" data-copy="grpTxt" title="Copiar el mensaje para el grupo">'+svg('copy')+'Mensaje al grupo</button></div>':'')+
   '<div class="acts dec"><button class="btn ok" data-ag="Confirmación de cita">'+svgi('check')+'Se agendó</button><button class="btn bad" data-ag="Perdido">'+svgi('no')+'No agendó</button></div>'+
   '<div class="tk" id="tkBox">'+tkHtml(l)+'</div>'+
   (typeof grupoHtml==='function'?grupoHtml(l):'')+
@@ -842,7 +849,7 @@ function openLead(id){
    '<div style="margin:8px 0 12px"><button class="btn s" id="noteBtn">Agregar nota</button></div>'+
    '<div class="hist" id="hist">'+(typeof histHtml==='function'?histHtml(l):(esc(l.historial)||'<span class="user">Sin notas todavía.</span>'))+'</div>')+
   etiqHtml(l)+
-  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label>WhatsApp · '+esc(plNom(waKey(l)))+(colaDe(l.id)&&colaDe(l.id).plantilla===waKey(l)?' (el que toca hoy)':'')+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="wa_tpl" rows="4">'+esc(waTexto(waTpl(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>')+
+  sec('Mensajes y guion · '+esc(l.etapa),'wa','<label id="tplLbl">'+esc(msgLbl(l))+'</label><textarea id="tplTxt" rows="5">'+esc(waTexto(waActual(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt">Copiar mensaje</button></div>'+(l.etapa==='Nuevo'&&!esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de seguimiento del día 3</label><textarea id="tplTxt3" rows="4">'+esc(waTexto(waTpl3(),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+(l.etapa==='Nuevo'&&esDia3(l.id)?'<label style="margin-top:8px">WhatsApp de primer contacto</label><textarea id="tplTxt3" data-k="'+prKey(l)+'" rows="4">'+esc(waTexto(waGet(prKey(l)),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="tplTxt3">Copiar mensaje</button></div>':'')+'<label style="margin-top:8px">Guion de llamada</label><textarea id="callTxt" rows="4">'+esc(waTexto(callGet(l),l))+'</textarea><div class="acts" style="margin:6px 0 0"><button class="btn s" data-copy="callTxt">Copiar guion</button></div><div class="user" style="margin-top:4px">Cada estatus tiene su mensaje y su guion. Ya salen con el nombre del lead y «Bebo & Mike»; si los editas, el cambio vale para todos los leads de ese estatus. Se guarda en este navegador.</div>')+
   Llamar.barra(l);
   pillify($('dBody'));paintTask();
   fichaBase();Object.keys(sin).forEach(function(k){fichaPon($('e_'+k),sin[k])});if(nota)$('noteTxt').value=nota;
@@ -852,6 +859,7 @@ function openLead(id){
 $('dClose').onclick=function(){$('drawer').classList.remove('open');S.cur=null};
 function logged(n){var o=byId(n.id);n.intentos=((o&&o.intentos)||0)+1;replaceLead(n);S.ctlT=0}
 $('dBody').addEventListener('click',function(e){
+  var ch=e.target.closest('#att [data-ch]');if(ch){showRes(ch.dataset.ch);return}
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.att){showRes(b.dataset.att);return}
   if(b.dataset.res!==undefined&&S.attTipo&&S.cur){
@@ -870,7 +878,7 @@ $('dBody').addEventListener('click',function(e){
   var cv=e.target.closest('[data-cpv]');
   if(cv){copyTxt(cv.dataset.cpv,cv.dataset.cpm);return}
   var cb=e.target.closest('[data-copy]');
-  if(cb){var ta=$(cb.dataset.copy),l=byId(S.cur);copyTxt(ta?ta.value:(l?waTexto(waActual(l),l):''),cb.dataset.copy==='callTxt'?'Guion copiado':cb.dataset.copy==='grpTxt'?'Mensaje para el grupo copiado':'Mensaje copiado');return}
+  if(cb){var ta=$(cb.dataset.copy),l=byId(S.cur);copyTxt(ta?ta.value:(l?waTexto(waActual(l),l):''),cb.dataset.copy==='callTxt'?'Guion copiado':cb.dataset.copy==='grpTxt'?'Mensaje para el grupo copiado':'Mensaje copiado');if(cb.closest('#att'))showRes('WhatsApp');return}
 });
 $('dBody').addEventListener('click',function(e){
   e={target:e.target.closest('button')||e.target};
@@ -885,7 +893,7 @@ $('dBody').addEventListener('click',function(e){
 });
 $('dBody').addEventListener('input',function(e){var id=e.target.id,l=byId(S.cur);if(!l||(id!=='tplTxt'&&id!=='tplTxt3'&&id!=='callTxt'))return;
   var k=id==='callTxt'?callKey(l):id==='tplTxt3'?(e.target.dataset.k||'wa_tpl3'):waKey(l);
-  lsSet(k,waPlantilla(e.target.value,l));var a=$('waLink');if(a)a.href=a.href.replace(/text=.*$/,'text='+encodeURIComponent(waTexto(waActual(l),l)))});
+  lsSet(k,waPlantilla(e.target.value,l));var a=$('waLink');if(a)a.href=waHref(l)});
 
 // desplegables -> botones: el <select> queda oculto (guarda el valor) y se muestran opciones en botones
 function pillify(root){
@@ -1137,17 +1145,17 @@ document.addEventListener('click',function(e){
   it.parentNode.insertBefore(d,it.nextSibling);
 });
 /* ---------- Secuencias: pasos de seguimiento, mensajes y reglas (un documento compartido por el equipo) ---------- */
-var SQ_PL=['wa_tpl','wa_tpl3','wa_cierre','wa_recordatorio','wa_noasistio'];
+var SQ_PL=['wa_primero','wa_tpl','wa_tpl3','wa_cierre','wa_recordatorio','wa_noasistio'];
 function sqClone(o){return JSON.parse(JSON.stringify(o))}
 function sqDefTxt(k){return k.indexOf('call_')===0?(CALL_E[k.substring(5)]||''):waDef(k)}
 function sqTxt(k){var c=S.seqEd.plantillas[k];return c!=null?c:sqDefTxt(k)}
-function sqLocales(){var r=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(wa_tpl3?|wa_e_|wa_cierre|wa_recordatorio|wa_noasistio|call_)/.test(k))r.push(k)}}catch(e){}return r}
+function sqLocales(){var r=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(wa_primero|wa_tpl3?|wa_e_|wa_cierre|wa_recordatorio|wa_noasistio|call_)/.test(k))r.push(k)}}catch(e){}return r}
 function sqTlHtml(q){var dias={};q.pasos.forEach(function(x){(dias[x.dia]=dias[x.dia]||[]).push(x)});
   return Object.keys(dias).map(Number).sort(function(a,b){return a-b}).map(function(d){return '<div class="sq-dd"><b>Día '+d+'</b>'+dias[d].map(function(x){return '<span class="sq-ch '+(x.canal==='Llamada'?'ll':x.canal==='WhatsApp'?'wa':'em')+'">'+svg(x.canal==='Llamada'?'phone':x.canal==='WhatsApp'?'wa':'mail')+esc(x.t||x.canal)+(x.canal==='Email'?' <i>opcional</i>':'')+'</span>'}).join('')+'</div>'}).join('<span class="sq-ar">'+svg('chev')+'</span>');}
 function sqTl(){var t=document.querySelector('#seqBody .sq-tl');if(t)t.innerHTML=sqTlHtml(S.seqEd.secuencias[S.seqI])||'<span class="dim">Sin pasos todavía</span>'}
 function renderSeq(){
   var el=$('seqBody');if(!el)return;
-  if(!S.seqEd)S.seqEd=sqClone(S.seq||{secuencias:[{id:'base',nombre:'Lead nuevo',pasos:[]}],plantillas:{},reglas:{noAsistio:true,recordatorio:true,sinTocar:true,pidioAgendar:true,descanso:true}});
+  if(!S.seqEd)S.seqEd=sqClone(S.seq||{secuencias:[{id:'base',nombre:'Lead nuevo',pasos:[]}],plantillas:{},reglas:{noAsistio:true,recordatorio:true,sinTocar:true,pidioAgendar:true,descanso:true,topeLlamadas:true,waPrimero:true}});
   var E=S.seqEd,k=Math.min(S.seqI||0,E.secuencias.length-1),q=E.secuencias[k];S.seqI=k;q.pasos.sort(function(a,b){return a.dia-b.dia});
   var tl=sqTlHtml(q);
   var plOpt=function(v){return '<option value="">Según la etapa</option>'+SQ_PL.map(function(p){return '<option value="'+p+'"'+(v===p?' selected':'')+'>'+esc(plNom(p))+'</option>'}).join('')};
@@ -1170,6 +1178,7 @@ function renderSeq(){
       '<button type="button" class="pill" data-sqnew="1">+ Nueva secuencia</button></div>'+
       '<label class="sq-nm">Nombre <input id="sqNom" maxlength="40" value="'+esc(q.nombre)+'"></label>'+(k>0?'<button type="button" class="btn s" id="sqDelSeq">Eliminar esta secuencia</button>':'<span class="dim">Es la que usan todos los leads salvo que les asignes otra</span>')+'</div>'+
       '<div class="sq-tl">'+(tl||'<span class="dim">Sin pasos todavía</span>')+'</div>'+
+      (R.waPrimero!==false&&conWaPrimero(q.pasos)!==q.pasos?'<div class="user sq-wa">Con «WhatsApp primero» encendido, a los leads nuevos del mes el Día 0 les va al revés: primero el WhatsApp y la llamada solo si no responden.</div>':'')+
       '<div class="camp-w"><table class="sq-t"><thead><tr><th>Día</th><th>Canal</th><th>Qué hacer</th><th>Mensaje de WhatsApp</th><th>Condiciones</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
       '<div class="sq-acts"><button type="button" class="btn s" id="sqAdd">+ Añadir paso</button><span class="dim">El día cuenta desde que el lead entró al CRM o desde su última respuesta. Lo que no se hace en su día sube como atrasado. Los pasos de email son solo sugerencia.</span></div></div>'+
     '<div class="card"><h3>Mensajes</h3><div class="sq-var">Puedes usar <code>{nombre}</code> <code>{asesor}</code> <code>{cliente}</code> <code>{cita}</code> <code>{vehiculo}</code> <code>{mes}</code>; se llenan solos con los datos del lead.</div>'+
@@ -1181,7 +1190,9 @@ function renderSeq(){
       '<label class="sq-rg"><input type="checkbox" data-rg="recordatorio"'+(R.recordatorio?' checked':'')+'><div><b>Recordatorio de cita</b><span>Las citas de mañana salen hoy en la cola con el mensaje de recordatorio listo, si nadie las ha contactado.</span></div></label>'+
       '<label class="sq-rg"><input type="checkbox" data-rg="sinTocar"'+(R.sinTocar?' checked':'')+'><div><b>Leads sin tocar</b><span>Un lead activo con más de 3 días sin gestión entra a la cola aunque ese día no le toque ningún paso, con la sugerencia de cambiar de canal. No cambia ningún dato del lead.</span></div></label>'+
       '<label class="sq-rg"><input type="checkbox" data-rg="pidioAgendar"'+(R.pidioAgendar!==false?' checked':'')+'><div><b>Pidió agendar</b><span>Si el resultado de un intento es «Pidió agendar» y el lead no tiene cita, se crea una tarea para hoy: fijar día y hora de la cita.</span></div></label>'+
-      '<label class="sq-rg"><input type="checkbox" data-rg="descanso"'+(R.descanso!==false?' checked':'')+'><div><b>No repetir a quien contacté ayer</b><span>Entre un contacto y el siguiente pasa al menos un día libre, aunque la secuencia diga «Día 1». Los seguimientos y tareas que tú pongas para hoy sí salen.</span></div></label></div>'+
+      '<label class="sq-rg"><input type="checkbox" data-rg="descanso"'+(R.descanso!==false?' checked':'')+'><div><b>No repetir a quien contacté ayer</b><span>Entre un contacto y el siguiente pasa al menos un día libre, aunque la secuencia diga «Día 1». Los seguimientos y tareas que tú pongas para hoy sí salen.</span></div></label>'+
+      '<label class="sq-rg"><input type="checkbox" data-rg="topeLlamadas"'+(R.topeLlamadas!==false?' checked':'')+'><div><b>Tope de 3 llamadas sin respuesta</b><span>Con 3 llamadas seguidas sin respuesta, la cola deja de pedir llamadas y sigue por WhatsApp. Si responde, la cuenta vuelve a cero. Las llamadas que tú anotes como tarea sí salen.</span></div></label>'+
+      '<label class="sq-rg"><input type="checkbox" data-rg="waPrimero"'+(R.waPrimero!==false?' checked':'')+'><div><b>WhatsApp primero para los nuevos</b><span>A los leads nuevos del mes se les escribe antes de llamarlos, y se llama el mismo día solo si no responden. Es una prueba: compara los resultados en Resumen → «Cómo contactar mejor» y apágala aquí si no ayuda.</span></div></label></div>'+
     '<div class="card sq-loc"><h3>En este dispositivo</h3>'+(loc.length?'<span>Tienes '+loc.length+(loc.length===1?' mensaje editado':' mensajes editados')+' desde el panel de un lead. En este dispositivo esos mandan sobre los del equipo.</span><button type="button" class="btn s" id="sqLoc">Usar los del equipo</button>':'<span class="dim">Usas los mensajes del equipo.</span>')+
       '<div class="sp"></div><button type="button" class="btn s" id="sqFab">Volver a la secuencia de fábrica</button></div>'+
   '</div>';
@@ -1327,7 +1338,7 @@ function qrRow(i,gc){
           '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
           '<div class="cq-t">'+qaCell(i)+'</div>'+
           '<div class="cq-u">'+ultCell(i)+'</div>'+
-          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(pasoTx?'<small>'+esc(pasoTx)+'</small>':'')+(i.extra?'<small class="cq-x">'+svg('mail')+esc(i.extra)+'</small>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
+          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(pasoTx?'<small>'+esc(pasoTx)+'</small>':'')+(i.hora?'<small class="cq-x">'+svg('clock')+esc(horaTxt(i.hora).replace(/^p/,'P'))+'</small>':'')+(i.extra?'<small class="cq-x">'+svg('mail')+esc(i.extra)+'</small>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
           '<div class="cq-go">'+svg('chev')+'</div></div>';
 }
 /* ---------- cola personalizada: se arma filtrando los leads que ya están en memoria (sin lecturas) ---------- */
@@ -1427,7 +1438,7 @@ function ccList(){
   var fila=function(id){
     var i=map[id]||{},l=byId(id);if(!l)return '';
     return qrRow({id:id,grupo:q.done[id]?'completo':'pendiente',nombre:l.nombre,tipo:esNuevoMes(l)?'nuevo':'reactivacion',fecha:l.fecha,etapa:l.etapa,propietario:l.propietario,telefono:phone(l),ultimo:l.ultimoContacto,
-      intentos:l.intentos||0,sugerencia:i.sugerencia||'',atraso:i.atraso||0,paso:i.paso||'',vencido:i.vencido,proximo:l.proximo,proxAccion:l.proxAccion,detalle:i.detalle||''},'');
+      intentos:l.intentos||0,sugerencia:i.sugerencia||'',canal:i.canal||'',hora:i.hora||'',atraso:i.atraso||0,paso:i.paso||'',vencido:i.vencido,proximo:l.proximo,proxAccion:l.proxAccion,detalle:i.detalle||''},'');
   };
   var falta=q.ids.filter(function(x){return !q.done[x]&&byId(x)}),hechos=q.ids.filter(function(x){return q.done[x]&&byId(x)}),rows=falta.map(fila).join('');
   return '<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm">'+svg('flag')+'</span>Cola personalizada · '+esc(q.label)+'<em>'+falta.length+'</em></h3>'+
@@ -1447,7 +1458,7 @@ function renderCola(){
     $('colaFilters').innerHTML='<div class="pills"><button type="button" class="pill'+(!tf?' on':'')+'" data-ct="">Todos</button><button type="button" class="pill'+(tf==='nuevo'?' on':'')+'" data-ct="nuevo">Leads nuevos del mes'+(S.colaTipos.nuevo!=null?' ('+S.colaTipos.nuevo+' por contactar)':'')+'</button><button type="button" class="pill'+(tf==='reactivacion'?' on':'')+'" data-ct="reactivacion">Reactivación'+(S.colaTipos.reactivacion!=null?' ('+S.colaTipos.reactivacion+' por contactar)':'')+'</button>'+(c.items.some(function(i){return i.cita})?'<button type="button" class="pill'+(tf==='cita'?' on':'')+'" data-ct="cita">Citas de mañana ('+(S.colaTipos.cita||0)+' por recordar)</button>':'')+'<button type="button" class="pill'+(S.colaSin?' on':'')+'" data-sin="1">Nunca contactados ('+c.items.filter(function(i){return !i.ultimo&&colaTipoOk(i,tf)}).length+')</button></div>';
     var h=cqBanner(c)+ccList()+'<div class="cq-kpis">';
     G.forEach(function(g){h+='<div class="cq-kpi '+g[3]+'"><span class="cq-ico">'+svg(g[2])+'</span><div><b>'+g[4]+'</b><span>'+(g[6]||g[1])+'</span></div></div>'});
-    h+='</div><details class="cq-ord"><summary>¿Cómo se ordena la cola?</summary><ol><li>Los que entraron hoy y esperan</li><li>Citas de hoy y asistencias sin marcar</li><li>Seguimientos vencidos, de hoy y tareas</li><li>Los que respondieron o pidieron cita</li><li>Documentos detenidos</li><li>Nuevos del mes</li><li>Más de 3 días sin tocar</li><li>Reactivación</li></ol><p>Cada fila dice por qué está; si empatan, va primero el de más puntuación. No salen los que tienen una cita más adelante (el recordatorio sale el día antes) ni los contactados ayer, salvo que tengan un seguimiento o tarea para hoy.</p></details>';
+    h+='</div><details class="cq-ord"><summary>¿Cómo se ordena la cola?</summary><ol><li>Los que entraron hoy y esperan</li><li>Citas de hoy y asistencias sin marcar</li><li>Seguimientos vencidos, de hoy y tareas</li><li>Los que respondieron o pidieron cita</li><li>Documentos detenidos</li><li>Nuevos del mes</li><li>Más de 3 días sin tocar</li><li>Reactivación</li></ol><p>Cada fila dice por qué está; si empatan, va primero el de más puntuación. No salen los que tienen una cita más adelante (el recordatorio sale el día antes) ni los contactados ayer, salvo que tengan un seguimiento o tarea para hoy.'+(S.seq&&S.seq.reglas.waPrimero!==false?' A los nuevos del mes se les escribe antes de llamarlos.':'')+(S.seq&&S.seq.reglas.topeLlamadas!==false?' Con 3 llamadas seguidas sin respuesta, lo que sigue es por WhatsApp.':'')+'</p></details>';
     G.forEach(function(g){
       var its=c.items.filter(function(i){return g[5].indexOf(i.grupo)!==-1&&colaTipoOk(i,tf)&&(!S.colaSin||!i.ultimo)});
       if(g[0]==='sinexito'&&!its.length)return;
@@ -1470,9 +1481,8 @@ function qaCell(i){
   var l=byId(i.id)||i,ph=telUrl(phone(l)||i.telefono);
   var listo=i.grupo==='pendiente'||i.grupo==='sinexito'?'<button type="button" class="qb ok" data-qlisto="1" title="Completar por hoy (sin registrar contacto)">'+svg('check')+'</button>':'';
   var ll=Llamar.icono(l);if(!ph)return '<span class="dim">Sin teléfono</span>'+(ll||listo?'<span class="cqa">'+ll+listo+'</span>':'');
-  var msg=encodeURIComponent(waTexto(waActual(l),l));
   return '<span class="tn">'+esc(i.telefono||phone(l))+Llamar.aviso(l)+'</span><span class="cqa">'+
-    '<a class="qb wa" data-qa="WhatsApp" href="https://wa.me/'+ph+'?text='+msg+'" target="_blank" rel="noopener" title="Abrir WhatsApp con el mensaje">'+svg('wa')+'</a>'+
+    '<a class="qb wa" data-qa="WhatsApp" href="https://wa.me/'+ph+'?text='+encodeURIComponent(waTexto(waActual(l),l))+'" target="_blank" rel="noopener" title="Abrir WhatsApp con el mensaje">'+svg('wa')+'</a>'+
     (Llamar.esCel?ll:'<a class="qb" data-qa="Llamada" href="tel:+'+ph+'" title="Llamar">'+svg('phone')+'</a>')+
     '<button type="button" class="qb" data-qcopy="1" title="Copiar mensaje">'+svg('copy')+'</button>'+listo+'</span>';
 }
@@ -1485,7 +1495,7 @@ function qaRes(id,tipo){
   document.querySelectorAll('.qres').forEach(function(x){x.remove()});
   var row=document.querySelector('.qr[data-id="'+id.replace(/"/g,'')+'"]');if(!row)return;
   var d=document.createElement('div');d.className='qres';d.dataset.id=id;d.dataset.tipo=tipo;
-  d.innerHTML='<span>'+(tipo==='Llamada'?'¿Cómo salió la llamada?':'¿Cómo salió el WhatsApp?')+'</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button type="button" class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-qres="'+esc(x)+'">'+esc(x)+'</button>'}).join('')+'<button type="button" class="btn s" data-qres="">Después</button>';
+  d.innerHTML='<span>'+(tipo==='Llamada'?'¿Cómo salió la llamada?':'¿Cómo salió el WhatsApp?')+'</span>'+(S.resultados[tipo]||[]).concat([S.resAgendar]).map(function(x){return '<button type="button" class="btn s'+((x===S.resAgendar||x==='Contestó'||x==='Respondió')?' ok':'')+'" data-qres="'+esc(x)+'">'+esc(resTxt(x))+'</button>'}).join('')+'<button type="button" class="btn s" data-qres="">Después</button>';
   row.parentNode.insertBefore(d,row.nextSibling);
 }
 $('colaBody').addEventListener('click',function(e){

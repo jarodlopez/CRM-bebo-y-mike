@@ -20,6 +20,15 @@ var GUIA_ETAPA = {
   'Reactivación': ['Mensaje corto para retomar', 'Si responde, pasa a Nuevo solo', 'Si no, se queda fuera de la cola diaria']
 };
 
+function guiaEtapa(l) {
+  return l.etapa === 'Nuevo' && waPrimero(l, reglasCola()) ? ['Escribirle por WhatsApp en los primeros 5 minutos', 'Si no responde, llamar ese mismo día', 'Confirmar qué modelo le interesa'] : GUIA_ETAPA[l.etapa];
+}
+
+/* ---------- llamadas: tope, WhatsApp primero y a qué hora contestan (las mismas reglas que usa la cola) ---------- */
+function reglasCola() { return (S.seq && S.seq.reglas) || {}; }
+function horasTodas() { if (!S._hl || S._hl.de !== S.leads || Date.now() - S._hl.t > 60000) S._hl = { de: S.leads, t: Date.now(), v: horasLlamada(S.leads) }; return S._hl.v; }
+function topeTxt(l) { return topeLlamadas(l, reglasCola()) ? 'Van ' + llamadasSinResp(l) + ' llamadas seguidas sin respuesta: lo próximo es por WhatsApp.' : ''; }
+
 /* ---------- puntuación ---------- */
 var PESO_ETAPA = { 'Nuevo': 20, 'Intentando contacto': 16, 'Contactado': 35, 'Por agendar': 48, 'Por reagendar': 38, 'Confirmación de cita': 62, 'En proceso de documentos': 75, 'Reactivación': 8 };
 function leadScore(l) {
@@ -69,19 +78,22 @@ function ultCanal(l) { var m = /^\[[^\]]*\]\s[^:]*:\s(Llamada|WhatsApp|Email):/m
 function nbaDe(l) {
   if (!l || l.etapa === 'Ganado' || l.etapa === 'Perdido') return null;
   var n = leadNums(l), t = today(), cita = String(l.citaFecha || ''), cd = cita.substring(0, 10);
+  var tope = topeTxt(l), waYa = [['wa', 'Enviar WhatsApp', 'p'], ['call', 'Llamar', '']];
   var hora = (/T(\d{2}):(\d{2})/.exec(cita) || null), hs = hora ? ' a las ' + ((+hora[1] % 12) || 12) + ':' + hora[2] + (+hora[1] < 12 ? ' am' : ' pm') : '';
   if (cd && cd < t && !String(l.asistencia || '').trim() && (l.etapa === 'Confirmación de cita' || l.etapa === 'Por reagendar'))
     return { ic: 'cal', t: 'Marcar si asistió a la cita', d: 'La cita fue el ' + fCorta(cd) + ' y falta indicar si vino.', b: [['asis:SI ✅', 'Asistió', 'p'], ['asis:NO 🚫', 'No asistió', '']] };
   if (cd === t) return { ic: 'cal', t: 'Cita hoy' + hs, d: 'Confirma que viene y avísale al vendedor.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
   if (citaViva(l) > dMas(1)) return { ic: 'cal', t: 'Tiene cita el ' + fCorta(cd) + hs, d: 'No hay que contactarlo por ahora: el recordatorio sale en la cola el día antes.' + (l.etapa === 'Confirmación de cita' || l.etapa === 'En proceso de documentos' ? '' : l.etapa === 'Por reagendar' ? ' Si esa cita se canceló, quítale la fecha.' : ' Pásalo a «Confirmación de cita» para que cuente como agendado.'), b: [['cita', 'Cambiar la cita', '']] };
   if (cd === dMas(1)) return { ic: 'cal', t: 'Confirmar la cita de mañana' + hs, d: 'Envíale el recordatorio por WhatsApp.', b: [['wa', 'Enviar recordatorio', 'p'], ['call', 'Llamar', '']] };
-  if (segPend(l) && l.proximo <= t) return { ic: 'alert', t: 'Seguimiento ' + (l.proximo < t ? 'vencido' : 'para hoy'), d: (l.proximo < t ? 'Estaba programado para el ' + fCorta(l.proximo) : 'Está programado para hoy') + (l.proxAccion ? ': ' + l.proxAccion : '') + '.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
+  if (segPend(l) && l.proximo <= t) return { ic: 'alert', t: 'Seguimiento ' + (l.proximo < t ? 'vencido' : 'para hoy'), d: (l.proximo < t ? 'Estaba programado para el ' + fCorta(l.proximo) : 'Está programado para hoy') + (l.proxAccion ? ': ' + l.proxAccion : '') + '.' + (tope ? ' ' + tope : ''), b: tope ? waYa : [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
+  if (l.etapa === 'Nuevo' && !l.ultimoContacto && waPrimero(l, reglasCola())) return { ic: 'wa', t: n.dias === 0 ? 'Escribirle por WhatsApp ahora' : 'Hacer el primer contacto por WhatsApp', d: (n.dias === 0 ? 'Entró hoy: los primeros minutos son los que más cierran.' : 'Nadie lo ha contactado todavía (' + n.dias + (n.dias === 1 ? ' día' : ' días') + ').') + ' Si no responde, llámalo hoy mismo.', b: waYa };
   if (l.etapa === 'Nuevo' && !l.ultimoContacto) return { ic: 'bolt', t: n.dias === 0 ? 'Llamar ahora' : 'Hacer el primer contacto', d: n.dias === 0 ? 'Entró hoy: los primeros minutos son los que más cierran.' : 'Nadie lo ha contactado todavía (' + n.dias + (n.dias === 1 ? ' día' : ' días') + ').', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] };
   if (l.etapa === 'Por agendar' || l.etapa === 'Por reagendar') return { ic: 'cal', t: 'Fijar la fecha de la cita', d: 'Ya mostró interés: cierra día y hora.', b: [['cita', 'Poner fecha de cita', 'p'], ['wa', 'WhatsApp', '']] };
   if (n.sinResp >= 5 && n.dias != null && n.dias > 7 && l.etapa !== 'Reactivación') return { ic: 'refresh', t: 'Pasar a Reactivación', d: n.sinResp + ' intentos sin respuesta: sácalo de la cola diaria y retómalo más adelante.', b: [['react', 'Pasar a Reactivación', 'p'], ['wa', 'Último WhatsApp', '']] };
-  if (n.sinResp >= 2) { var c = ultCanal(l); return c === 'Llamada'
+  if (n.sinResp >= 2 && tope) return { ic: 'wa', t: 'Seguir por WhatsApp', d: tope, b: waYa };
+  if (n.sinResp >= 2) { var c = ultCanal(l), oh = otraHora(l, horasTodas()); return c === 'Llamada'
     ? { ic: 'wa', t: 'Probar por WhatsApp', d: n.sinResp + ' intentos seguidos sin respuesta; la última fue una llamada.', b: [['wa', 'Enviar WhatsApp', 'p'], ['call', 'Llamar', '']] }
-    : { ic: 'phone', t: 'Llamar en otro horario', d: n.sinResp + ' intentos seguidos sin respuesta' + (c ? '; el último fue por ' + c : '') + '.', b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] }; }
+    : { ic: 'phone', t: oh ? 'Llamar ' + oh.t : 'Llamar en otro horario', d: n.sinResp + ' intentos seguidos sin respuesta' + (c ? '; el último fue por ' + c : '') + '.' + (oh ? ' Ya probaste ' + oh.ya + '.' : ''), b: [['call', 'Llamar', 'p'], ['wa', 'WhatsApp', '']] }; }
   if (l.etapa === 'Contactado') {
     var fp = typeof pfFalta === 'function' ? pfFalta(l) : [];
     if (fp.length >= 3) return { ic: 'trend', t: 'Completar su perfil y proponer cita', d: 'Falta saber: ' + fp.slice(0, 3).map(function (x) { return x.c; }).join(', ') + (fp.length > 3 ? ' y ' + (fp.length - 3) + ' más' : '') + '.', b: [['perfil', 'Completar perfil', 'p'], ['cita', 'Poner fecha de cita', '']] };
@@ -106,7 +118,7 @@ function rutaHtml(l) {
     return '<button type="button" class="rt-s' + c + '" data-ruta="' + esc(s) + '" title="' + (k === pos ? 'Etapa actual: ' + esc(et) : 'Mover a ' + esc(s)) + '">' + '<span>' + esc(lbl) + '</span></button>';
   }).join('') + '</div>';
   if (fuera) h += '<div class="rt-x">Fuera de la ruta: <span class="chip ' + stageCls(et) + '">' + esc(et) + '</span></div>';
-  var g = GUIA_ETAPA[et];
+  var g = guiaEtapa(l);
   if (g) h += '<details class="rt-g"><summary>Pasos clave en «' + esc(et) + '»</summary><ul>' + g.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
   return h + '</div>';
 }
@@ -152,7 +164,7 @@ document.addEventListener('click', function (e) {
     return;
   }
   var a = b.dataset.nba;
-  if (a === 'wa') { var w = document.getElementById('waLink'); if (w) { w.click(); showRes('WhatsApp'); } else toast('Este lead no tiene teléfono'); return; }
+  if (a === 'wa') { var w = document.getElementById('waLink'); if (w) w.click(); else toast('Este lead no tiene teléfono'); return; } // abre el chat y pregunta cómo salió
   if (a === 'call') { var c = document.querySelector('#dBody a[href^="tel:"]'); if (c) { c.click(); showRes('Llamada'); } else toast('Este lead no tiene teléfono'); return; }
   if (a === 'cita') { var ci = document.getElementById('e_citaFecha'); if (ci) { var d = ci.closest('details'); if (d) d.open = true; ci.scrollIntoView({ block: 'center', behavior: 'smooth' }); ci.focus(); } return; }
   if (a === 'perfil') { var ps = document.getElementById('pfSec'); if (ps) { ps.querySelector('details').open = true; ps.scrollIntoView({ block: 'start', behavior: 'smooth' }); var pb = ps.querySelector('.pill'); if (pb) pb.focus({ preventScroll: true }); } return; }
@@ -371,7 +383,7 @@ document.addEventListener('click', function (e) {
   var b = e.target.closest('.nr button');
   if (b && b.dataset.nrok) { var bx = b.closest('.nr'), ta = bx.querySelector('textarea'); if (ta.value.trim()) notaGuardar(bx); else ta.focus(); return; }
   if (b && b.dataset.nrno) { var q = b.closest('.qres'); notaFin(b.closest('.nr').dataset.nr, 'Sin nota'); if (q) render(); return; }
-  if (e.target.closest('#dClose,#cqExit,#llPanel button,nav button,.qb,[data-qres],[data-att],[data-res],[data-nba]')) notaSoltar(); // los demás pasan por openLead o renderCola
+  if (e.target.closest('#dClose,#cqExit,#llPanel button,nav button,.qb,[data-qres],[data-att],[data-ch],[data-copy],[data-res],[data-nba]')) notaSoltar(); // los demás pasan por openLead o renderCola
 }, true);
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') notaSoltar(); }, true);
 
@@ -381,7 +393,8 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') nota
 function fupOffer(n) {
   var r = document.getElementById('attRes'); if (!r || !n) return;
   if (respondio(n)) { r.innerHTML = notaHtml(n.id); notaFoco(r); return; }
-  r.innerHTML = '<span class="user">¿Cuándo lo vuelves a intentar?</span><button type="button" class="btn s" data-fup="1">Mañana</button><button type="button" class="btn s" data-fup="3">En 3 días</button><button type="button" class="btn s" data-fup="7">En 1 semana</button>' +
+  var tp = /^Llamada/.test(String(n.ultResultado || '')) ? topeTxt(n) : '';
+  r.innerHTML = '<span class="user">' + (tp ? esc(tp) + ' ' : '') + '¿Cuándo lo vuelves a intentar?</span><button type="button" class="btn s" data-fup="1">Mañana</button><button type="button" class="btn s" data-fup="3">En 3 días</button><button type="button" class="btn s" data-fup="7">En 1 semana</button>' +
     (S.cq ? '<button type="button" class="btn s p" data-fup="sig">Siguiente lead ›</button>' : '');
 }
 document.addEventListener('click', function (e) {

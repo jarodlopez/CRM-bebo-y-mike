@@ -126,7 +126,7 @@ var Llamar = (function () {
   function listo(n, res) {
     var s = enCola(n.id) ? 'cola' : siguiente(n.id), sl = s && s !== 'cola' ? byId(s) : null, p = panel();
     var dentro = document.getElementById('drawer').classList.contains('open') && S.cur === n.id;
-    p.innerHTML = '<div class="ll-in"><small>Registrado: ' + esc(res) + '</small><b>' + esc(n.nombre || '(sin nombre)') + '</b><p>' + esc(n.aviso || 'Gestión registrada') + '</p>' + (respondio(n) ? notaHtml(n.id) : '') +
+    p.innerHTML = '<div class="ll-in"><small>Registrado: ' + esc(res) + '</small><b>' + esc(n.nombre || '(sin nombre)') + '</b><p>' + esc(n.aviso || 'Gestión registrada') + (typeof topeTxt === 'function' && topeTxt(n) ? '. ' + esc(topeTxt(n)) : '') + '</p>' + (respondio(n) ? notaHtml(n.id) : '') +
       '<button type="button" class="btn p ll-go" data-llsig="' + esc(n.id) + '"' + (s ? '' : ' disabled') + '>' + (s ? 'Siguiente lead' + (sl ? ': ' + esc(sl.nombre || '(sin nombre)') : '') : 'Era el último de la lista') + '</button>' +
       '<div class="ll-g">' + (dentro ? '' : '<button type="button" class="btn" data-llver="' + esc(n.id) + '">Abrir ficha</button>') + '<button type="button" class="btn' + (dentro ? ' ll-w' : '') + '" data-llno="1">Cerrar</button></div></div>';
   }

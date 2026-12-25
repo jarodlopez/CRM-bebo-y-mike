@@ -162,7 +162,11 @@ try {
   await pg.check('[data-tkdone]'); await pg.waitForSelector('.tk-i.done'); await pg.click('[data-tkdel]'); await pg.waitForSelector('.tk-e'); ok(true, 'tareas: marcar hecha y quitar');
   const wa = decodeURIComponent((await pg.getAttribute('#waLink', 'href')).split('text=')[1]);
   { const mes = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][new Date().getMonth()];
-    ok(/^Hola \w+ 👋 Soy Jarod, de Bebo & Mike Mitsubishi en Toa Baja\. Te acabo de llamar por la info de las guaguas que pediste, pero no logré comunicarme\.\n\nQuería contarte del detalle que tenemos este /.test(wa) && wa.includes('este ' + mes + ' para quienes') && /Respóndeme \*SÍ\* 👇$/.test(wa) && !/Stars|Hilux/.test(wa) && !/[{}\[\]]/.test(wa), 'mensaje de WhatsApp tras la llamada (con nombre, asesor y el mes): ' + wa.slice(0, 60)); }
+    const dos = await pg.evaluate(() => { const l = Object.assign({}, byId(S.cur), { id: 'sin-cola', etapa: 'Nuevo', llamadas: 0, historial: '' }); return [[waKey(l), waTexto(waActual(l), l)], ((x) => [waKey(x), waTexto(waActual(x), x)])(Object.assign({}, l, { llamadas: 1 }))]; });
+    const bien = (t, medio) => new RegExp('^Hola \\w+ 👋 Soy Jarod, de Bebo & Mike Mitsubishi en Toa Baja\\. ' + medio + '\\n\\nQuería contarte del detalle que tenemos este ' + mes + ' para quienes[^]*Respóndeme \\*SÍ\\* 👇$').test(t) && !/Stars|Hilux/.test(t) && !/[{}\[\]]/.test(t);
+    const sinLlamar = 'Te escribo por la info de las guaguas que pediste\\.', trasLlamar = 'Te acabo de llamar por la info de las guaguas que pediste, pero no logré comunicarme\\.';
+    ok(dos[0][0] === 'wa_primero' && bien(dos[0][1], sinLlamar) && dos[1][0] === 'wa_tpl' && bien(dos[1][1], trasLlamar), 'primer WhatsApp: dice «Te acabo de llamar» solo si de verdad se le llamó');
+    const llamado = await pg.evaluate(() => !!byId(S.cur).llamadas); ok(bien(wa, llamado ? trasLlamar : sinLlamar), 'mensaje del botón de WhatsApp (con nombre, asesor y el mes): ' + wa.slice(0, 90)); }
   ok(await pg.evaluate(() => { const a = localStorage.getItem('wa_tpl'); localStorage.setItem('wa_tpl', WA_PREV[0]); const r = waGet('wa_tpl') === WA_DEF; if (a === null) localStorage.removeItem('wa_tpl'); else localStorage.setItem('wa_tpl', a); return r; }), 'si quedó guardado el mensaje de fábrica anterior, se usa el nuevo');
   { const lk = await pg.innerText('#dBody .lk'); ok(/(en|entró a) (Nuevo|Intentando contacto|Por agendar)/.test(lk) && /intentos?/.test(lk) && /seguidos sin respuesta/.test(lk) && /lead (nuevo|reciente|viejo)/.test(lk) && /(último contacto|sin contacto)/.test(lk), 'la ficha resume el lead en números: ' + lk.replace(/\n/g, ' ')); }
   ok(await pg.evaluate(() => { const l = { historial: '[22/12/2026 10:00am] a@b: Llamada: Buzón de voz\n[21/12/2026 9:00am] a@b: WhatsApp: Sin respuesta\n[20/12/2026 9:00am] a@b: Llamada: Contestó\n[19/12/2026 9:00am] a@b: Llamada: No contestó', intentos: 4 }; const n = leadNums(l); return n.intentos === 4 && n.positivos === 1 && n.sinResp === 2; }), 'cuenta los intentos sin respuesta desde la última respuesta');
@@ -180,13 +184,27 @@ try {
   { const n0 = parseInt(await pg.innerText('#att .att-n'), 10) || 0;
     await pg.click('[data-att=Llamada]'); await pg.click('[data-res="Buzón de voz"]');
     await pg.waitForFunction((n) => parseInt(document.querySelector('#att .att-n').textContent, 10) === n + 1, n0);
-    ok(true, 'intento registrado → ' + (n0 + 1) + ' intentos'); }
+    ok(true, 'intento registrado → ' + (n0 + 1) + ' intentos');
+    // un solo paso: el botón de WhatsApp abre el chat y pregunta cómo salió
+    await pg.context().route('https://wa.me/**', (r) => r.fulfill({ body: '<title>wa</title>', contentType: 'text/html' }));
+    ok((await pg.locator('#dBody a[href^="https://wa.me/"]').count()) === 1 && (await pg.locator('#att [data-copy=tplTxt]').count()) === 1 && (await pg.locator('#dBody > .acts [data-copy=tplTxt]').count()) === 0, 'ficha: un solo botón de WhatsApp y uno de copiar, sin repetirse más abajo');
+    const [chat] = await Promise.all([pg.waitForEvent('popup'), pg.click('#waLink')]); const url = chat.url(); await chat.close();
+    ok(/^https:\/\/wa\.me\/\d+\?text=/.test(url) && (await pg.locator('#attRes [data-res]').allInnerTexts()).join() === 'Respondió,Enviado, sin respuesta aún,Pidió agendar,Sin dato' && await pg.evaluate(() => $('waLink').classList.contains('on')), 'ficha: «WhatsApp» abre el chat y enseguida pregunta cómo salió');
+    const reg = () => pg.evaluate(() => { const l = __fs.data.leads[S.cur]; return [l.intentos, l.whatsapps || 0, l.ultResultado]; }), r0 = await reg();
+    await pg.click('[data-res="Sin respuesta"]'); await pg.waitForSelector('#attRes [data-fup="1"]'); const r1 = await reg();
+    ok(r1[0] === r0[0] + 1 && r1[1] === r0[1] + 1 && r1[2] === 'WhatsApp: Sin respuesta', 'ficha: se registra una sola vez y con el resultado de siempre ' + JSON.stringify([r0, r1]));
+    await pg.click('#att [data-copy=tplTxt]'); ok(await pg.isVisible('#attRes [data-res="Sin respuesta"]') && JSON.stringify(await reg()) === JSON.stringify(r1), 'ficha: «Copiar mensaje» también pregunta y no registra nada hasta que elijas');
+    await pg.click('#att .lnk[data-att=WhatsApp]'); ok(await pg.isVisible('#attRes [data-res="Respondió"]'), 'ficha: se puede anotar un WhatsApp sin abrir el chat'); await pg.evaluate(() => { $('attRes').innerHTML = ''; }); }
   { await pg.waitForSelector('#dBody .rt .rt-s.cur');
     ok(await pg.isVisible('#dBody .rt-s.cur') && /\d+/.test(await pg.innerText('#dBody .sc-row .sc')), 'la ficha muestra la ruta de etapas y la puntuación del lead');
     ok((await pg.$$('#hist .tl-i')).length >= 1 && /Llamada/.test(await pg.innerText('#hist .tl')), 'el historial se ve como línea de tiempo');
     ok(await pg.evaluate(() => { const t = today(), base = { id: 'z', nombre: 'Prueba', historial: '', intentos: 0 };
       const a = nbaDe(Object.assign({}, base, { etapa: 'Nuevo', _t: Date.now() })), b = nbaDe(Object.assign({}, base, { etapa: 'Confirmación de cita', citaFecha: t + 'T10:30' })),
         c = nbaDe(Object.assign({}, base, { etapa: 'Por agendar', ultimoContacto: t })), g = nbaDe(Object.assign({}, base, { etapa: 'Ganado' }));
+      const tel = Object.assign({}, base, { etapa: 'Nuevo', _t: Date.now(), whatsapp: '+17875550170' }), w = nbaDe(tel), rg = S.seq.reglas; rg.waPrimero = false; const ll = nbaDe(tel); rg.waPrimero = true;
+      const h = (n) => Array.from({ length: n }, (x, i) => '[2' + i + '/12/2026 09:0' + i + '] a@b: WhatsApp: Sin respuesta\n[2' + i + '/12/2026 09:0' + i + '] a@b: Llamada: No contestó').join('\n'), lt = (n) => nbaDe(Object.assign({}, base, { etapa: 'Intentando contacto', ultimoContacto: t, whatsapp: '+17875550170', historial: h(n), llamadas: n }));
+      if (!/Escribirle por WhatsApp ahora/.test(w.t) || w.b[0][0] !== 'wa' || !/Llamar ahora/.test(ll.t) || ll.b[0][0] !== 'call') return false;
+      if (lt(3).t !== 'Seguir por WhatsApp' || !/Van 3 llamadas seguidas sin respuesta/.test(lt(3).d) || lt(3).b[0][0] !== 'wa' || !/^Llamar al mediodía$/.test(lt(2).t) || !/Ya probaste en la mañana/.test(lt(2).d)) return false;
       return /Llamar ahora/.test(a.t) && /Cita hoy a las 10:30 am/.test(b.t) && /fecha de la cita/.test(c.t) && g === null; }), 'la siguiente mejor acción cambia según la situación del lead');
     ok(await pg.evaluate(() => { const hot = leadScore({ etapa: 'Confirmación de cita', historial: '[1/1/2026 10:00] a: Llamada: Contestó', ultRespuesta: today(), _t: Date.now(), citaFecha: today() + 'T10:00', vehiculo: 'SUV' }),
       cold = leadScore({ etapa: 'Intentando contacto', historial: '[1/1/2026 10:00] a: Llamada: No contestó\n[1/1/2026 10:00] a: Llamada: No contestó\n[1/1/2026 10:00] a: Llamada: No contestó\n[1/1/2026 10:00] a: Llamada: No contestó', _t: Date.now() - 60 * 864e5 });
@@ -245,7 +263,7 @@ try {
   await pg.click('#dClose');
   await pg.evaluate(async () => { const l = S.leads.find((x) => x.nombre === 'Prueba Meta'); await api.deleteLeads([l.id]); S.leads = S.leads.filter((x) => x.id !== l.id); });
 
-  await pg.click('nav [data-v=dash]'); await pg.waitForTimeout(1200); ok(/^40\s*\/ 150 puntos del día/.test(await pg.innerText('.pts')), '2 intentos (10) + 1 agendamiento (30) = 40 puntos');
+  await pg.click('nav [data-v=dash]'); await pg.waitForTimeout(1200); ok(/^45\s*\/ 150 puntos del día/.test(await pg.innerText('.pts')), '3 intentos (15) + 1 agendamiento (30) = 45 puntos');
   ok(/2\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')) || /1\s*\/ 30 llamadas del día/.test(await pg.innerText('#kpiLlam')), 'KPI de llamadas cuenta las llamadas registradas');
   await pg.click('nav [data-v=inv]'); await pg.click('#invGen'); await pg.waitForSelector('table.inv');
   ok((await pg.innerText('#invBody')).includes('Nuevos contactos'), 'Reporte Invicta muestra la tabla FDL');
@@ -576,6 +594,8 @@ try {
   ok(/Día 0/.test(await pg.innerText('.sq-tl')) && /opcional/.test(await pg.innerText('.sq-tl')), 'Secuencias: línea de tiempo con el email como opcional');
   ok(/no frena los demás pasos/.test(await pg.innerText('table.sq-t')), 'Secuencias: el paso de email dice que es sugerencia');
   ok(await pg.isDisabled('#sqSave'), 'Secuencias: Guardar inactivo sin cambios');
+  ok(await pg.isChecked('[data-rg=topeLlamadas]') && await pg.isChecked('[data-rg=waPrimero]') && /Día 0 les va al revés/.test(await pg.innerText('.sq-wa')) && (await pg.locator('[data-pl=wa_primero]').inputValue()).includes('Te escribo por la info'), 'Secuencias: tope de llamadas, «WhatsApp primero» y su mensaje se pueden cambiar');
+  await pg.uncheck('[data-rg=waPrimero]');
   await pg.click('#sqAdd'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=t]').fill('Llamada de rescate');
   await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').fill('10'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').dispatchEvent('change');
   ok(/Día 10/.test(await pg.innerText('.sq-tl')) && !(await pg.isDisabled('#sqSave')), 'Secuencias: añadir un paso lo muestra en la línea de tiempo');
@@ -583,7 +603,7 @@ try {
   if (SH) { await pg.evaluate(() => scrollTo(0, 0)); await shot('pc-secuencias'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-secuencias'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
   await pg.click('#sqSave'); await pg.waitForFunction(() => /guardadas/.test(document.getElementById('toast').textContent), null, { timeout: 8000 });
   const guardado = await pg.evaluate(() => JSON.parse(globalThis.__fs.data.config.secuencias.json));
-  ok(guardado.secuencias[0].pasos.some((x) => x.t === 'Llamada de rescate' && x.dia === 10) && /te espero mañana/.test(guardado.plantillas.wa_recordatorio), 'Secuencias: se guarda para todo el equipo en config/secuencias');
+  ok(guardado.secuencias[0].pasos.some((x) => x.t === 'Llamada de rescate' && x.dia === 10) && /te espero mañana/.test(guardado.plantillas.wa_recordatorio) && guardado.reglas.waPrimero === false && guardado.reglas.topeLlamadas === true && await pg.locator('.sq-wa').count() === 0, 'Secuencias: se guarda para todo el equipo en config/secuencias');
   await pg.click('[data-sqnew]'); await pg.fill('#sqNom', 'Rápida'); await pg.dispatchEvent('#sqNom', 'change'); await pg.click('#sqSave');
   await pg.waitForFunction(() => S.seq && S.seq.secuencias.length === 2, null, { timeout: 8000 });
   const rid = await pg.evaluate(async () => { const l = S.leads.find((x) => x.etapa !== 'Perdido' && x.etapa !== 'Ganado'); const n = await api.updateLead(l.id, { etapa: 'Confirmación de cita', citaFecha: ymd(new Date(Date.now() + 864e5)) + 'T09:15', asistencia: '' }); replaceLead(n); return l.id; });

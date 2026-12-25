@@ -37,10 +37,14 @@ Dos clientes con el mismo nombre y distinto teléfono o correo van en filas dist
 El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en todos los reportes. Si cambias el script, vuelve a Implementar → Administrar implementaciones → editar → nueva versión.
 
 ## Funciones del flujo de gestión
-- **Intentos de contacto:** en cada lead, «Llamé / Envié WhatsApp / Envié email» con su resultado (Contestó, Buzón de voz, Pidió agendar…). Meta: 3 por lead al día (2 llamadas + 1 WhatsApp).
+- **Intentos de contacto:** en cada lead, «WhatsApp» y «Correo» abren el chat o el correo con el mensaje listo y preguntan cómo salió; «Llamé» anota una llamada. No se guarda nada hasta elegir el resultado (Contestó, Buzón de voz, Pidió agendar…). Meta: 3 por lead al día (2 llamadas + 1 WhatsApp).
 - **Cola del día:** por contactar, contactados hoy a los que les falta un paso, con éxito, listos por hoy y sin tarea. Sugiere el siguiente paso.
   - No salen los leads con una cita más adelante (solo el recordatorio del día antes y la confirmación del mismo día) ni los contactados ayer (regla «No repetir a quien contacté ayer», en Secuencias). Un seguimiento o una tarea puestos para hoy sí salen.
   - «Completar» guarda `colaHecha` en el lead: sale de la cola de hoy en todos los dispositivos y no cuenta como intento en los reportes. Registrar un contacto cierra las tareas de ese canal que ya tocaban.
+  - **Tope de llamadas:** con 3 llamadas seguidas sin respuesta la cola sigue por WhatsApp. Si responde, la cuenta vuelve a cero.
+  - **WhatsApp primero (prueba):** a los leads nuevos del mes se les escribe antes de llamarlos, y se llama el mismo día solo si no responden. El resultado se compara en Resumen → «Cómo contactar mejor».
+  - **Mejor hora:** si una llamada no tuvo respuesta, la cola sugiere otra franja del día; cuando hay suficientes llamadas, la que mejor contesta.
+  - Las dos primeras se apagan en Secuencias y mensajes → Reglas automáticas.
 - **Se agendó / No agendó:** un clic en el lead. Completa vehículo de interés y fecha de la cita para que salgan en el cierre.
 - **Pegar formulario** (nuevo lead): pega el formulario de Meta y detecta nombre, teléfono, correo, vehículo y notas.
 - **Reporte:** cierre de gestión (agendamientos del día, seguimientos pendientes, resultados) e inicio de gestión.
