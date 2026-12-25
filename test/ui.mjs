@@ -210,6 +210,22 @@ try {
   await pg.click('[data-ag="Confirmación de cita"]');
   await pg.waitForFunction("document.querySelector('#e_etapa').value==='Confirmación de cita'");
   ok(true, 'botón «Se agendó» cambia el estatus');
+  // la ficha guarda solo lo que se cambió en ella: la etapa que movió el CRM no se devuelve, y lo escrito sin guardar no se pierde
+  { const id = await pg.evaluate(async () => { const n = await api.createLead({ nombre: 'Etapa Prueba', telefono: '7875550160' }); n._t = Date.now(); S.leads.unshift(n); openLead(n.id); return n.id; });
+    const en = () => pg.evaluate((id) => { const l = __fs.data.leads[id]; return { et: l.etapa, ve: l.vehiculo || '', pa: l.proxAccion || '', se: l.secuencia || '', f: [$('e_etapa').value, $('e_vehiculo').value, $('e_proxAccion').value, $('noteTxt').value] }; }, id);
+    await pg.fill('#e_vehiculo', 'Outlander'); await pg.fill('#noteTxt', 'nota a medias');
+    await pg.click('[data-att=WhatsApp]'); await pg.click('[data-res="Respondió"]'); await pg.waitForFunction((id) => __fs.data.leads[id].etapa === 'Contactado', id); await pg.waitForSelector('#attRes .nr');
+    let x = await en(); ok(x.et === 'Contactado' && x.f.join() === 'Contactado,Outlander,,nota a medias', 'ficha: al responder pasa a Contactado y lo que estabas escribiendo sigue ahí ' + JSON.stringify(x));
+    await pg.click('#saveBtn'); await pg.waitForFunction((id) => __fs.data.leads[id].vehiculo === 'Outlander', id); await pg.waitForTimeout(150);
+    x = await en(); ok(x.et === 'Contactado' && x.f[0] === 'Contactado' && x.f[3] === 'nota a medias' && x.se === '', 'ficha: «Guardar cambios» no devuelve la etapa a Nuevo ' + JSON.stringify(x));
+    await pg.fill('#e_proxAccion', 'enviar números'); await pg.click('[data-ag="Confirmación de cita"]'); await pg.waitForFunction((id) => __fs.data.leads[id].etapa === 'Confirmación de cita', id); await pg.waitForTimeout(150);
+    x = await en(); ok(x.f[2] === 'enviar números' && x.pa === '' && x.f[0] === 'Confirmación de cita', 'ficha: un botón rápido no borra lo que falta por guardar');
+    await pg.click('#noteBtn'); await pg.waitForFunction((id) => /nota a medias/.test(__fs.data.leads[id].historial), id); await pg.waitForTimeout(150);
+    x = await en(); ok(x.f[3] === '' && x.f[2] === 'enviar números', 'ficha: guardar la nota la limpia y conserva lo demás');
+    const w0 = await pg.evaluate(() => { window.__ul = api.updateLead; window.__p = null; api.updateLead = (id, p) => { window.__p = p; return window.__ul(id, p); }; }); void w0;
+    await pg.click('#saveBtn'); await pg.waitForFunction((id) => __fs.data.leads[id].proxAccion === 'enviar números', id);
+    ok(JSON.stringify(await pg.evaluate(() => { api.updateLead = window.__ul; return window.__p; })) === '{"proxAccion":"enviar números"}', 'ficha: al guardar solo viaja lo que cambió');
+    await pg.waitForTimeout(150); await pg.evaluate(async (id) => { await api.deleteLeads([id]); S.leads = S.leads.filter((l) => l.id !== id); }, id); await pg.evaluate(() => openLead(S.leads[0].id)); }
   await pg.click('#dClose');
 
   await pg.click('#newBtn');

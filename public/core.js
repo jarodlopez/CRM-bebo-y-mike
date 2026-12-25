@@ -265,6 +265,15 @@ export function parseCsv(text) {
 }
 
 const normName = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+/** Teléfono para comparar: los últimos 10 dígitos ('' si no está completo). */
+const tel10 = (v) => { const d = String(v || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? d : ''; };
+/** Con el mismo nombre, ¿es otra persona? Sí, cuando el teléfono o el correo que trae no es de los que ya tiene el lead. */
+function otraPersona(l, tel, correo) {
+  const t = tel10(tel), suyos = [l.telefono, l.whatsapp, l.telefono2].map(tel10).filter(Boolean);
+  const m = str(correo).trim().toLowerCase(), lm = str(l.correo).trim().toLowerCase();
+  if ((t && suyos.indexOf(t) !== -1) || (m && m === lm)) return false;
+  return !!(t && suyos.length) || !!(m && lm);
+}
 
 function hash(s, seed) {
   let h = seed;
@@ -718,13 +727,14 @@ export function createApi({ fs, db, getEmail, onLive }) {
 
     /**
      * Filas de las pestañas "Agendamientos" de la hoja (acción pullLeads del Apps Script).
-     *  - fila con CRM ID que no está en el CRM, o fila sin ID cuyo nombre no está: se crea el lead.
+     *  - fila con CRM ID que no está en el CRM, o fila sin ID que no es de ningún lead (por nombre; con el mismo nombre, por teléfono o correo): se crea el lead.
      *  - lead que ya está: solo se trae Asistencia y Cierre - Pago (los llena el dealer en la hoja).
      * Devuelve { importados, actualizados, ids }: ids = leads creados (hay que mandarlos a la hoja para que queden con su CRM ID).
      */
     async importDesdeHoja(rows) {
       await loadLeads();
-      const names = new Set(Array.from(cache.values()).map((l) => normName(l.nombre)));
+      const porNombre = {}, sumar = (l) => { const k = normName(l.nombre); (porNombre[k] = porNombre[k] || []).push(l); };
+      cache.forEach(sumar);
       const ops = [], ids = [];
       let importados = 0, actualizados = 0;
       (rows || []).forEach((r) => {
@@ -740,8 +750,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
           }
           return;
         }
-        if (names.has(normName(nombre))) return; // ya existe en el CRM (con otro ID): la sincronización lo empareja por nombre
-        names.add(normName(nombre));
+        if ((porNombre[normName(nombre)] || []).some((l) => !otraPersona(l, r.telefono, r.correo))) return; // ya existe en el CRM (con otro ID): la sincronización lo empareja por nombre
         const ref = r.id ? doc(db, 'leads', String(r.id)) : doc(leadsCol());
         const notas = str(r.notas).trim().replace(/\n/g, ' ');
         const lead = toLead(ref.id, {
@@ -755,7 +764,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         });
         const body = Object.assign({}, lead); delete body.id;
         ops.push(['set', ref, body], logOp(lead.id, nombre, 'Lead creado', 'Desde la hoja'));
-        cache.set(lead.id, lead); ids.push(lead.id); importados++;
+        cache.set(lead.id, lead); sumar(lead); ids.push(lead.id); importados++;
       });
       if (importados || actualizados) ops.push(logOp('carga', 'Carga desde la hoja', 'Carga', 'Hoja de Invicta: ' + importados + ' nuevos, ' + actualizados + ' actualizados'));
       await commit(ops);
@@ -786,10 +795,9 @@ export function createApi({ fs, db, getEmail, onLive }) {
       let importados = 0, actualizados = 0, omitidos = 0, vacios = 0;
       const seen = new Set();
       // ya existentes: por ID, por teléfono (últimos 10 dígitos), por correo o por nombre
-      const tel10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
       const idx = { tel: new Map(), mail: new Map(), name: new Map() };
       const indexar = (l) => {
-        [l.telefono, l.whatsapp, l.telefono2].forEach((t) => { const k = tel10(t); if (k.length === 10 && !idx.tel.has(k)) idx.tel.set(k, l); });
+        [l.telefono, l.whatsapp, l.telefono2].forEach((t) => { const k = tel10(t); if (k && !idx.tel.has(k)) idx.tel.set(k, l); });
         const m = str(l.correo).trim().toLowerCase(); if (m && !idx.mail.has(m)) idx.mail.set(m, l);
         const n = normName(l.nombre); if (n && !idx.name.has(n)) idx.name.set(n, l);
       };
@@ -803,8 +811,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         seen.add(id);
         const porNombre = idx.name.get(normName(g('nombre')));
         const t10 = tel10(g('telefono') || g('whatsapp')), m0 = g('correo').toLowerCase();
-        const choca = porNombre && ((t10.length === 10 && [porNombre.telefono, porNombre.whatsapp, porNombre.telefono2].some((t) => tel10(t).length === 10) && ![porNombre.telefono, porNombre.whatsapp, porNombre.telefono2].some((t) => tel10(t) === t10)) ||
-          (m0 && str(porNombre.correo).trim() && str(porNombre.correo).trim().toLowerCase() !== m0)); // mismo nombre pero otro teléfono/correo = otra persona
+        const choca = porNombre && otraPersona(porNombre, t10, m0); // mismo nombre pero otro teléfono/correo = otra persona
         const dup = cache.get(id) || idx.tel.get(t10) || idx.mail.get(m0) || (choca ? null : porNombre);
         if (dup) { // ya está en el CRM: se pone la fecha de creación real y se completa lo que le falte (no se pisa nada más)
           const p = {};
@@ -1187,7 +1194,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
   async function fdlCalc(mes) {
     mes = /^\d{4}-\d{2}$/.test(mes || '') ? mes : dayKey(new Date()).substring(0, 7);
     await ensureLeads();
-    const logs = await logsBetween('0000-00-00', mes + '-31');
+    const todos = await logsTodos('0000-00-00', mes + '-31'), logs = todos.filter((x) => cache.has(String(x.id))); // un lead eliminado deja de contar
     const first = {}, agendDia = {};
     logs.forEach((x) => {
       if (TOUCH_FDL[x.action] && (!first[x.id] || x.day < first[x.id])) first[x.id] = x.day;
@@ -1211,6 +1218,8 @@ export function createApi({ fs, db, getEmail, onLive }) {
         prop: Object.keys(d.prop).length, agend: Object.keys(d.agend).length };
       if (c.nuevos || c.seg || c.prop || c.agend) dias[k] = c;
     });
+    // día en el que solo se trabajaron leads ya eliminados: va en cero, para que la hoja no se quede con el número viejo
+    todos.forEach((x) => { if (TOUCH_FDL[x.action] && x.day.substring(0, 7) === mes && !dias[x.day]) dias[x.day] = { nuevos: 0, seg: 0, prop: 0, agend: 0, cero: true }; });
     return { mes, dias, agendDia };
   }
 
@@ -1245,7 +1254,13 @@ export function createApi({ fs, db, getEmail, onLive }) {
     });
     return logs.filter((x) => !(x.action === 'Cambio de etapa' && (x.masivo || fuera.has(x))));
   }
+  /** Bitácora de los leads que siguen en el CRM: lo que se hizo con uno que después se eliminó ya no cuenta en los números ni en los reportes. */
   async function logsBetween(from, to) {
+    const logs = await logsTodos(from, to);
+    await ensureLeads();
+    return logs.filter((x) => cache.has(String(x.id)));
+  }
+  async function logsTodos(from, to) {
     const hoy = dayKey(new Date());
     if (Date.now() - pasadosTs > 6 * 36e5) { pasados.clear(); pasadosTs = Date.now(); }
     let docs;

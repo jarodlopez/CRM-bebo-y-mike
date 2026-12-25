@@ -33,7 +33,8 @@ El CRM manda a la hoja **todos los leads** (marca "SI ✅" en Agendamiento a los
 
 Cómo escribe: cada lead va a la primera fila en blanco de "Agendamientos <Mes>" (según la columna Prospecto) con las 8 columnas de Invicta;
 si ya existe (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila. **Asistencia y Cierre - Pago nunca se tocan.**
-El FDL solo escribe los días con actividad. Si cambias el script, vuelve a Implementar → Administrar implementaciones → editar → nueva versión.
+Dos clientes con el mismo nombre y distinto teléfono o correo van en filas distintas.
+El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en todos los reportes. Si cambias el script, vuelve a Implementar → Administrar implementaciones → editar → nueva versión.
 
 ## Funciones del flujo de gestión
 - **Intentos de contacto:** en cada lead, «Llamé / Envié WhatsApp / Envié email» con su resultado (Contestó, Buzón de voz, Pidió agendar…). Meta: 3 por lead al día (2 llamadas + 1 WhatsApp).

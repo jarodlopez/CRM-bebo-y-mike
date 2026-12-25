@@ -663,3 +663,26 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   q = await cola(); assert.strictEqual(q(y1).grupo, 'pendiente'); assert.strictEqual(q(f1).grupo, 'aldia', 'con cita futura sigue fuera');
   console.log('cola sin repetidos OK');
 }
+
+// --- un lead eliminado deja de contar en todos los números; mismo nombre y otro teléfono es otro lead
+{
+  const a = createApi({ fs, db: {}, getEmail: () => 'cuenta@x.com' }), hoy = dayKey(new Date()), mes = hoy.substring(0, 7);
+  await a.getBootstrap();
+  const foto = async () => { const c = await a.getControl('', 'all'), s = await a.getSemanal(hoy, { usuario: 'all' }), v = await a.getResumenCliente(hoy, hoy), i = await a.getInvicta(), f = (await a.getFdl()).dias[hoy] || {};
+    return JSON.stringify({ hoy: c.hoy, mes: c.mes, sem: s.texto, cierre: await a.getReport('cierre', hoy, { usuario: 'all' }), vista: [v.actividad, v.recibidos, v.embudo, v.reactivacion], celda: i.weeks.flat().find((c) => c && c.fecha === hoy), f }); };
+  const antes = await foto();
+  const l = await a.createLead({ nombre: 'Borra Prueba', whatsapp: '7875550190', canal: 'Facebook' });
+  await a.registrarIntento(l.id, 'Llamada', 'Contestó'); await a.updateLead(l.id, { etapa: 'Confirmación de cita', citaFecha: hoy + 'T23:00' }); await a.addNote(l.id, 'nota que se va');
+  const con = await foto(); assert.notStrictEqual(con, antes); assert.ok(/Borra Prueba/.test(con));
+  await a.deleteLeads([l.id]); assert.strictEqual(await foto(), antes, 'al eliminar el lead todo queda como antes de cargarlo');
+  assert.ok(Object.values(fs.store.data.log).some((x) => x.id === l.id && x.action === 'Llamada'), 'la bitácora no se borra');
+  // un día en el que solo se trabajó un lead ya eliminado se manda en cero a la hoja
+  const viejo = '2025-03-05', k = 'cero1'; fs.store.data.log[k] = { id: l.id, nombre: 'Borra Prueba', action: 'Llamada', detail: 'Contestó', user: 'cuenta@x.com', day: viejo, ts: Date.parse(viejo + 'T15:00:00') };
+  assert.deepStrictEqual((await createApi({ fs, db: {}, getEmail: () => 'cuenta@x.com' }).getFdl('2025-03')).dias, { [viejo]: { nuevos: 0, seg: 0, prop: 0, agend: 0, cero: true } }); delete fs.store.data.log[k];
+  // desde la hoja: con el mismo nombre solo entra el que trae otro teléfono o correo
+  const m = await a.createLead({ nombre: 'Misma Prueba', whatsapp: '(787) 555-0191', correo: 'misma@example.com' }), fila = (x) => Object.assign({ id: '', nombre: 'misma prueba', etapa: 'Nuevo' }, x);
+  assert.strictEqual((await a.importDesdeHoja([fila({}), fila({ telefono: '787-555-0191' }), fila({ telefono: '7875550192', correo: 'MISMA@example.com' })])).importados, 0, 'sin datos, o con uno que coincide, es el mismo');
+  const h = await a.importDesdeHoja([fila({ telefono: '7875550193' }), fila({ telefono: '1 787 555 0193' })]); assert.strictEqual(h.importados, 1, 'otro teléfono: otro lead, una sola vez');
+  await a.deleteLeads([m.id].concat(h.ids));
+  console.log('eliminados y mismo nombre OK');
+}

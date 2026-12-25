@@ -217,6 +217,62 @@ console.log('eliminar en la hoja OK');
   console.log('mover a Reactivación OK');
 }
 
+// ---- dos clientes con el mismo nombre: cada uno en su fila ----
+{
+  const con = (n) => tab.g.filter((r) => String(r[1]).trim() === n), libre = () => tab.g.findIndex((r, i) => i >= 8 && !String(r[1]).trim());
+  const crear = (nombre, whatsapp, correo) => api.createLead({ nombre, whatsapp, correo: correo || '' });
+  await sync.traer(); await sync.flush(true); // lo que dejaron las pruebas de arriba queda al día
+  const p1 = await crear('Pedro Prueba', '(787) 555-0111'), p2 = await crear('Pedro Prueba', '+1 787 555 0122');
+  sync.mark([p1.id, p2.id]); let x = await sync.flush(false);
+  assert.deepStrictEqual([x.nuevos, x.actualizados], [2, 0]);
+  assert.deepStrictEqual(con('Pedro Prueba').map((r) => [r[16], r[10]]), [[p1.id, '(787) 555-0111'], [p2.id, '+1 787 555 0122']]);
+  // cada cambio va a la fila de su lead
+  await api.updateLead(p2.id, { etapa: 'Por agendar' }); sync.mark([p2.id]); x = await sync.flush(false);
+  assert.deepStrictEqual([x.nuevos, x.actualizados], [0, 1]); assert.deepStrictEqual(con('Pedro Prueba').map((r) => r[9]), ['Nuevo', 'Por agendar']);
+  // si antes uno pisó al otro (una sola fila para los dos), el que falta vuelve a la hoja en su propia fila al sincronizar todo
+  { const i = tab.g.findIndex((r) => r[16] === p1.id); tab.g[i] = tab.g[i].map((v, k) => (k === 7 ? v : '')); assert.strictEqual(con('Pedro Prueba').length, 1); }
+  x = await sync.flush(true); assert.strictEqual(x.nuevos, 1); assert.deepStrictEqual(con('Pedro Prueba').map((r) => r[16]).sort(), [p1.id, p2.id].sort());
+  // una fila del dealer sin CRM ID la toma solo uno de los dos
+  let i = libre(); tab.g[i][1] = 'Marta Prueba'; tab.g[i][5] = 'SI ✅';
+  const m1 = await crear('Marta Prueba', '7875550133'), m2 = await crear('marta prueba', '7875550144');
+  sync.mark([m1.id, m2.id]); x = await sync.flush(false); assert.deepStrictEqual([x.nuevos, x.actualizados], [1, 1]);
+  assert.deepStrictEqual([tab.g[i][16], tab.g[i][5]], [m1.id, 'SI ✅']); assert.strictEqual(tab.g.filter((r) => r[16] === m2.id).length, 1);
+  // si la fila del dealer trae teléfono o correo, la toma el lead que coincide aunque no sea el primero
+  i = libre(); tab.g[i][1] = 'Nora Prueba'; tab.g[i][11] = 'NORA2@example.com';
+  const n1 = await crear('Nora Prueba', '', 'nora1@example.com'), n2 = await crear('Nora Prueba', '7875550155', 'nora2@example.com');
+  sync.mark([n1.id, n2.id]); await sync.flush(false); assert.strictEqual(tab.g[i][16], n2.id); assert.strictEqual(tab.g.filter((r) => r[16] === n1.id).length, 1);
+  // un ID de la primera versión del CRM se reemplaza, como antes, si nada dice que es otra persona
+  i = libre(); tab.g[i][1] = 'Olga Prueba'; tab.g[i][16] = 'a1b2c3d4'; tab.g[i][10] = '787-555-0166';
+  const o1 = await crear('Olga Prueba', '7875550166'); sync.mark([o1.id]); x = await sync.flush(false);
+  assert.deepStrictEqual([x.nuevos, x.actualizados, tab.g[i][16]], [0, 1, o1.id]);
+  // el dealer apunta a otra persona que se llama igual: no se pisa, y entra al CRM como otro lead
+  i = libre(); tab.g[i][1] = 'Olga Prueba'; tab.g[i][10] = '7875550177';
+  sync.mark([o1.id]); await sync.flush(false); assert.deepStrictEqual([tab.g[i][10], tab.g[i][16]], ['7875550177', '']);
+  const tr = await sync.traer(); assert.strictEqual(tr.importados, 1); await sync.flush(false);
+  const olgas = (await api.getBootstrap()).leads.filter((l) => l.nombre === 'Olga Prueba'); assert.strictEqual(olgas.length, 2);
+  assert.strictEqual(tab.g[i][16], olgas.find((l) => l.id !== o1.id).id); assert.strictEqual((await sync.traer()).importados, 0); assert.strictEqual(con('Olga Prueba').length, 2);
+  console.log('dos clientes con el mismo nombre OK');
+}
+
+// ---- un lead eliminado deja de contar en el Reporte FDL, también si fue lo único de ese día ----
+{
+  const antes = (await api.getFdl()).dias[hoy], quita = await api.createLead({ nombre: 'Quita Prueba', whatsapp: '7875550188' }); await api.registrarIntento(quita.id, 'Llamada', 'Contestó');
+  assert.deepStrictEqual((await api.getFdl()).dias[hoy], Object.assign({}, antes, { nuevos: antes.nuevos + 1 }));
+  await api.deleteLeads([quita.id]); assert.deepStrictEqual((await api.getFdl()).dias[hoy], antes);
+  // un día que quedó sin leads: el script pone cero en vez de dejar el número viejo; un día sin gestiones no se toca
+  const lun = new Date(now); lun.setDate(now.getDate() - ((now.getDay() + 6) % 7)); const dk = fmt(lun, 'yyyy-MM-dd');
+  if (lun.getMonth() === now.getMonth()) {
+    const manda = (c) => post({ token: 'tok:jlopez@invictabp.com', action: 'publicarFdl', mes: dk.substring(0, 7), dias: { [dk]: c } }).result;
+    // la columna de ese lunes: la primera L de la semana que le toca
+    const sem = Math.floor((lun.getDate() + ((new Date(lun.getFullYear(), lun.getMonth(), 1).getDay() + 6) % 7) - 1) / 7) - (new Date(lun.getFullYear(), lun.getMonth(), 1).getDay() % 6 ? 0 : 1);
+    const celda = () => [0, 1, 2, 3].map((k) => fdl.g[2 + k][2 + 5 * sem]);
+    manda({ nuevos: 7, seg: 6, prop: 5, agend: 4 }); assert.deepStrictEqual(celda(), [7, 6, 5, 4]);
+    manda({ nuevos: 0, seg: 0, prop: 0, agend: 0 }); assert.deepStrictEqual(celda(), [7, 6, 5, 4], 'sin la marca no se toca');
+    manda({ nuevos: 0, seg: 0, prop: 0, agend: 0, cero: true }); assert.deepStrictEqual(celda(), [0, 0, 0, 0], 'con la marca queda en cero');
+  }
+  console.log('eliminados fuera del FDL OK');
+}
+
 // ---- falla de red / estado pendiente se conserva ----
 const roto = createSheetSync({ getUrl: () => 'https://x/exec', getToken: async () => 'tok:jlopez@invictabp.com', api, storage, fetchFn: async () => { throw new Error('sin conexión'); }, onStatus() {}, delay: 5 });
 roto.mark([ana.id]);

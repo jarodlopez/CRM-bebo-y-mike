@@ -4,8 +4,9 @@
  *
  * Qué hace:
  *  - action 'syncLeads': escribe/actualiza TODOS los leads (en cualquier estatus) en la tabla "Agendamientos <Mes>" (mismo formato de Invicta).
- *    Si el lead ya está (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila; si no, lo agrega en la primera fila en blanco
- *    de la tabla (según la columna Prospecto), respetando el vendedor por defecto de la plantilla.
+ *    Si el lead ya está (por CRM ID, o por nombre en una fila que sea de la misma persona) actualiza esa fila; si no, lo agrega en la primera
+ *    fila en blanco de la tabla (según la columna Prospecto), respetando el vendedor por defecto de la plantilla.
+ *    Dos clientes con el mismo nombre y distinto teléfono o correo van en filas distintas.
  *    Asistencia y Cierre - Pago solo se escriben si el CRM trae un valor (normalmente los llena el dealer).
  *  - action 'pullLeads': devuelve las filas de las tablas (las que agregue el dealer incluidas) para que el CRM las incorpore.
  *  - action 'publicarFdl': llena "Reporte FDL <Mes>" (Nuevos contactos, Seguimientos, Llamadas propuestas, Llamadas agendadas)
@@ -15,7 +16,7 @@
  */
 
 // ====== CONFIGURACIÓN ======
-var VERSION = 'v3-validaciones-OK'; // si abres la URL del script en el navegador debe mostrar esta versión
+var VERSION = 'v4'; // si abres la URL del script en el navegador debe mostrar esta versión
 var INVICTA_ID = '164xdW2Wu3ms5U1CYMI8yTxhBWvnEdd3Ag8HsVC4SowU'; // archivo "Reporte Bebo & Mike - Invicta"
 var FIREBASE_API_KEY = 'AIzaSyAiGCI0QpjJn5EB_m2a0Ndzvjwvf8S87Sw'; // clave web pública del proyecto crmbeboymike
 var ALLOWED_EMAILS = ['jlopez@invictabp.com'];                    // mismos correos de firestore.rules
@@ -234,6 +235,29 @@ function mergeRow_(old, l, mes, op) {
   return r;
 }
 
+var ID_VIEJO_ = /^[0-9a-f]{8}$/i; // CRM ID de la primera versión (antes de Firestore): esos leads tienen hoy otro ID
+/**
+ * ¿La fila `r`, que tiene el mismo nombre, es de este lead? 2 = sí (mismo teléfono o correo) · 1 = puede ser: no tiene CRM ID vigente y nada lo contradice ·
+ * 0 = es de otra persona (la fila ya es de otro lead, o el teléfono o el correo no coinciden).
+ */
+function mismaPersona_(r, l) {
+  var tel = function (v) { var d = String(v || '').replace(/\D/g, '').slice(-10); return d.length >= 7 ? d : ''; }, mail = function (v) { return String(v || '').trim().toLowerCase(); };
+  var t1 = tel(r[COL_.telefono]), t2 = tel(l.telefono), c1 = mail(r[COL_.correo]), c2 = mail(l.correo), id = String(r[COL_.id]).trim();
+  if ((t1 && t1 === t2) || (c1 && c1 === c2)) return 2;
+  if ((id && !ID_VIEJO_.test(id)) || (t1 && t2) || (c1 && c2)) return 0;
+  return 1;
+}
+/** De las filas con el mismo nombre, la que es de este lead (null = ninguna: va en una fila nueva). Mira los valores actuales: una fila que ya tomó otro lead no se pisa. */
+function filaPorNombre_(l, refs, tabs) {
+  var quiza = null;
+  for (var i = 0; i < (refs || []).length; i++) {
+    var m = mismaPersona_(tabs[refs[i].tab].vals[refs[i].i], l);
+    if (m === 2) return refs[i];
+    if (m === 1 && !quiza) quiza = refs[i];
+  }
+  return quiza;
+}
+
 /**
  * req.leads = [{ id, nombre, canal, formulario, etapa, propietario->vendedor, telefono, correo, fecha, proximo, ultimo, notas }]
  * Todos los leads quedan en la hoja: el que no está se agrega en la primera fila libre; el que ya está se actualiza en su fila.
@@ -248,8 +272,8 @@ function syncLeads_(req) {
       if (!String(r[COL_.nombre]).trim()) return;
       var ref = { tab: sh.getName(), i: i };
       if (String(r[COL_.id])) byId[String(r[COL_.id])] = ref;
-      // también por nombre: filas con un ID antiguo (de la versión anterior) se reutilizan en vez de duplicarse
-      if (!byName[norm_(r[COL_.nombre])]) byName[norm_(r[COL_.nombre])] = ref;
+      // también por nombre: las filas sin ID o con un ID antiguo se reutilizan en vez de duplicarse, si son de la misma persona (ver mismaPersona_)
+      var kn = norm_(r[COL_.nombre]); (byName[kn] = byName[kn] || []).push(ref);
     });
   });
   var res = { nuevos: 0, actualizados: 0, omitidos: 0 }, mesKey = todayKey_().substring(0, 7), dest = {};
@@ -265,7 +289,7 @@ function syncLeads_(req) {
   }
   leads.forEach(function (l) {
     if (!l || !l.id || !String(l.nombre || '').trim()) { res.omitidos++; return; }
-    var ref = byId[String(l.id)] || byName[norm_(l.nombre)];
+    var kn = norm_(l.nombre), ref = byId[String(l.id)] || filaPorNombre_(l, byName[kn], tabs);
     if (ref) { // ya está: se actualiza en su fila
       var t = tabs[ref.tab];
       t.vals[ref.i] = mergeRow_(t.vals[ref.i], l, t.mes, op);
@@ -278,7 +302,8 @@ function syncLeads_(req) {
       while (cur.vals.length <= idx) cur.vals.push(COLS_.map(function () { return ''; }));
       cur.vals[idx] = mergeRow_(cur.vals[idx], l, cur.mes, op); // conserva el vendedor por defecto de esa fila
       cur.add.push(idx); cur.next++;
-      byId[String(l.id)] = { tab: d.name, i: idx };
+      ref = byId[String(l.id)] = { tab: d.name, i: idx };
+      (byName[kn] = byName[kn] || []).push(ref);
       res.nuevos++;
     }
   });
@@ -421,7 +446,7 @@ function publicarFdl_(req) {
     for (var j = 0; j < 5; j++) {
       head.push(b < nW ? L[j] : '');
       var fecha = b < nW ? weeks[b][j] : null, c = fecha ? dias[fecha] : null, ix = b * 5 + j;
-      if (c && fecha <= today && (c.nuevos || c.seg || c.prop || c.agend)) {
+      if (c && fecha <= today && (c.nuevos || c.seg || c.prop || c.agend || c.cero)) { // cero = ese día solo tenía leads que se eliminaron en el CRM
         cur[0][ix] = c.nuevos || 0; cur[1][ix] = c.seg || 0; cur[2][ix] = c.prop || 0; cur[3][ix] = c.agend || 0; escritos++;
       }
     }
