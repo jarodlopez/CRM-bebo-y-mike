@@ -99,9 +99,18 @@ core.claveCitas = async (nueva) => (await sheet.accion('claveCitas', { nueva: !!
 core.traerMarcas = async () => core.aplicarMarcas((await sheet.accion('marcas')).marcas);
 // Respaldo automático: el script dice si ya hay uno de hoy; si no, se le mandan todos los leads (los que ya están en pantalla)
 core.respaldar = async (leads) => { const e = await sheet.accion('respaldoEstado'); return e.dia === e.hoy ? e : sheet.accion('respaldo', { filas: respaldoFilas(leads) }); };
+// Leads de Meta: el script lee la hoja donde Meta los escribe y recuerda qué filas ya se recogieron
+core.metaConectar = (url) => sheet.accion('metaConectar', { url: url || '' });
+core.metaListo = (ks, activar) => sheet.accion('metaListo', { ks, activar: !!activar });
+core.traerMeta = async () => {
+  const m = await sheet.accion('metaLeads'), x = m.activa && m.tablas.length ? await core.importDeMeta(m.tablas) : { ids: [], nombres: [], leads: [], vuelven: [], vistas: [], sinColumnas: [] };
+  if (x.vistas.length) await core.metaListo(x.vistas).catch(() => {}); // si falla, la próxima vez se reconocen por su ID
+  return Object.assign({}, m, x, { tablas: null });
+};
 // Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
 const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id],
-  bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0], traerMarcas: (r) => r.map((l) => l.id) };
+  bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0], traerMarcas: (r) => r.map((l) => l.id),
+  importDeMeta: (r, a) => (a[1] && a[1].probar ? [] : r.ids), traerMeta: (r) => r.ids.concat(r.vuelven.map((l) => l.id)) };
 
 // La interfaz llama a window.api.<función>(...) y recibe una promesa
 window.api = {};

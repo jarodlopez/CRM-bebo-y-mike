@@ -17,6 +17,7 @@ class Sheet {
   constructor(name, ss, rows = 60, cols = 28) { this.name = name; this.ss = ss; this.g = Array.from({ length: rows }, () => Array(cols).fill('')); this.dv = {}; }
   getName() { return this.name; } setName(n) { this.name = n; return this; }
   getMaxRows() { return this.g.length; } getMaxColumns() { return this.g[0].length; }
+  getLastRow() { return this.g.reduce((n, r, i) => (r.some((v) => v !== '') ? i + 1 : n), 0); } getLastColumn() { return this.g.reduce((n, r) => Math.max(n, r.reduce((m, v, j) => (v !== '' ? j + 1 : m), 0)), 0); }
   insertRowsAfter(_, n) { for (let i = 0; i < n; i++) this.g.push(Array(this.getMaxColumns()).fill('')); }
   insertColumnsAfter(_, n) { this.g.forEach((r) => { for (let i = 0; i < n; i++) r.push(''); }); }
   hideColumns() {} setFrozenRows() {}
@@ -62,6 +63,7 @@ const fmt = (d, p) => p.replace('h:mma', (d.getHours() % 12 || 12) + ':' + pad(d
   .replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate()))
   .replace("'T'", 'T').replace('HH', pad(d.getHours())).replace('mm', pad(d.getMinutes()));
 let fetchCalls = 0;
+const TURNOS = {}; // caché del script: las filas de Meta que ya se llevó un dispositivo
 const PROPS = {}; // propiedades del script: la clave del enlace del dealer y lo que ha marcado
 Object.assign(globalThis, {
   SpreadsheetApp: { openById: (id) => { if (id === INVICTA_ID) return ss; if (!archivos[id]) throw new Error('Falta el documento ' + id); return archivos[id]; }, create: creaArchivo, DataValidationCriteria: { VALUE_IN_LIST: 'LIST', VALUE_IN_RANGE: 'RANGE' }, CopyPasteType: { PASTE_FORMAT: 1 } },
@@ -70,7 +72,7 @@ Object.assign(globalThis, {
     computeDigest: (a, s) => crypto.createHash('sha256').update(s).digest(), DigestAlgorithm: { SHA_256: 1 }, getUuid: () => crypto.randomUUID() },
   PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in PROPS ? PROPS[k] : null), getProperties: () => Object.assign({}, PROPS), setProperty: (k, v) => { PROPS[k] = String(v); }, deleteProperty: (k) => { delete PROPS[k]; } }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-  CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) },
+  CacheService: { getScriptCache: () => ({ get: () => null, put() {}, getAll: (ks) => Object.fromEntries(ks.filter((k) => k in TURNOS).map((k) => [k, TURNOS[k]])), putAll: (o) => { Object.assign(TURNOS, o); } }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ s, setMimeType() { return this; }, getContent: () => s }) },
   UrlFetchApp: { fetch: (u, o) => { fetchCalls++; const t = JSON.parse(o.payload).idToken;
     return /^tok:/.test(t) ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ users: [{ email: t.slice(4) }] }) } : { getResponseCode: () => 400, getContentText: () => '{}' }; } }
@@ -353,6 +355,39 @@ console.log('eliminar en la hoja OK');
   // un nombre escrito como fórmula tampoco se ejecuta en la hoja de Invicta
   const f = await api.createLead({ nombre: '=HYPERLINK("https://x.example","Premio")', whatsapp: '7875550199' }); sync.mark([f.id]); await sync.flush(false); assert.strictEqual(tab.g.find((x) => x[16] === f.id)[1], f.nombre);
   console.log('respaldo OK');
+}
+
+// ---- leads de Meta: la hoja aparte donde Meta escribe cada lead de los formularios ----
+{
+  const pide = (action, mas) => post(Object.assign({ token: 'tok:jlopez@invictabp.com', action }, mas)), foto = JSON.stringify(ss.sheets.map((s) => [s.name, s.g])), min = (n) => new Date(Date.now() - n * 6e4);
+  const id = 'hojaDeMetaDePrueba0000001', url = 'https://docs.google.com/spreadsheets/d/' + id + '/edit#gid=0', meta = archivos[id] = Object.assign(archivos[creaArchivo('Leads de Meta').getId()], { getId: () => id, getUrl: () => url, getName: () => 'Leads de Meta' });
+  const CAB = ['id', 'created_time', 'ad_id', 'ad_name', 'form_name', 'is_organic', 'platform', '¿qué_modelo_te_interesa?', 'full_name', 'phone_number', 'email', 'lead_status'], h = meta.sheets[0], agrega = (...f) => f.forEach((x) => { h.g[h.getLastRow()] = x.concat(Array(26 - x.length).fill('')); });
+  const lead = (n, cuando, nombre) => ['l:90000000000' + n, cuando, 'ag:12020000001', 'Anuncio A', 'Formulario Enero', 'false', 'fb', 'outlander_sport', nombre, 'p:+178755502' + n, 'meta' + n + '@example.com', 'CREATED'];
+  agrega(CAB, ['l:900', '2026-12-01T10:00:00-0400', 'ag:1', 'x', 'x', 'false', 'fb', '<test lead: dummy data for modelo>', '<test lead: dummy data for full_name>', 'p:<test lead: dummy data for phone_number>', 'test@meta.com', 'CREATED'], lead('01', min(9000).toISOString(), 'Meta Uno Prueba'), lead('02', min(8000), 'Meta Dos Prueba'));
+  const claves = (r) => r.tablas.reduce((a, t) => a.concat(t.filas.map((f) => f.k)), []);
+  // conectar: solo con sesión, solo un enlace que se pueda abrir y nunca la hoja de Invicta. Si falla, no queda nada conectado
+  for (const a of ['metaConectar', 'metaLeads', 'metaListo']) assert.strictEqual(post({ action: a, url, clave: PROPS.CLAVE_CITAS }).auth, true, a + ' pide sesión');
+  assert.match(pide('metaConectar', { url: 'https://example.com/hoja' }).error, /enlace completo/); assert.match(pide('metaConectar', { url: 'https://docs.google.com/spreadsheets/d/' + INVICTA_ID + '/edit' }).error, /hoja de Invicta/);
+  assert.match(pide('metaConectar', { url: url.replace('0000001', '0000009') }).error, /No puedo abrir la hoja de Meta/); assert.deepStrictEqual(pide('metaLeads').result, { conectada: false }); assert.ok(!PROPS.META);
+  let r = pide('metaConectar', { url }).result; assert.deepStrictEqual([r.conectada, r.activa, r.nombre, r.url, r.tablas.length], [true, false, 'Leads de Meta', url, 1]); assert.deepStrictEqual(r.tablas[0].cab, CAB);
+  assert.deepStrictEqual(claves(r), ['l900', 'l9000000000001', 'l9000000000002']); assert.match(r.tablas[0].filas[2].v[1], /^\d{4}-\d\d-\d\dT.*Z$/, 'una fecha de la hoja viaja completa'); assert.deepStrictEqual(claves(pide('metaLeads').result), claves(r), 'mientras no se decida qué hacer con ellas, no se apartan');
+  // «solo los que lleguen desde ahora»: esas quedan vistas y no entra ninguna
+  const sinLeads = (await api.getBootstrap()).leads.length; assert.deepStrictEqual(pide('metaListo', { ks: claves(r), activar: true }).result, { vistas: 3, activa: true }); r = pide('metaLeads').result; assert.deepStrictEqual([r.activa, r.tablas.length], [true, 0]);
+  // llega uno: se lo lleva un solo dispositivo. Si ese no lo pudo guardar, al rato vuelve a salir; guardado y marcado, no vuelve
+  agrega(lead('03', min(5).toISOString(), 'Meta Tres Prueba')); r = pide('metaLeads').result; assert.deepStrictEqual(claves(r), ['l9000000000003']); assert.strictEqual(pide('metaLeads').result.tablas.length, 0, 'otro dispositivo a la vez no se lo lleva');
+  for (const k in TURNOS) delete TURNOS[k]; r = pide('metaLeads').result; assert.deepStrictEqual(claves(r), ['l9000000000003']);
+  const x = await api.importDeMeta(r.tablas); assert.deepStrictEqual([x.ids, x.nombres, x.vistas], [['meta-l9000000000003'], ['Meta Tres Prueba'], ['l9000000000003']]); pide('metaListo', { ks: x.vistas });
+  await api.deleteLeads(x.ids); for (const k in TURNOS) delete TURNOS[k]; assert.strictEqual(pide('metaLeads').result.tablas.length, 0, 'uno que borraste en el CRM no vuelve a entrar'); assert.strictEqual((await api.getBootstrap()).leads.length, sinLeads);
+  // filas sin ID de texto: la clave sale del contenido. Otras pestañas y filas en blanco no cuentan
+  h.g[h.getLastRow() + 1] = lead('04', min(3).toISOString(), 'Meta Cuatro Prueba').concat(Array(14).fill('')); h.g[h.getLastRow() - 1][0] = 9000000000004; meta.insertSheet('Notas', 0).g[0] = ['Presupuesto', 'Mes'].concat(Array(24).fill(''));
+  r = pide('metaLeads').result; assert.strictEqual(r.tablas.length, 1); const [k4] = claves(r); assert.match(k4, /^h[\w-]{24}$/); pide('metaListo', { ks: [k4] }); for (const k in TURNOS) delete TURNOS[k]; assert.strictEqual(pide('metaLeads').result.tablas.length, 0);
+  // solo mira las más recientes, y muchas claves se guardan por partes (una propiedad no admite más de 9 KB)
+  for (let i = 0; i < 520; i++) agrega(['l:7' + i, min(2).toISOString(), '', '', 'F', 'true', 'ig', '', 'Persona ' + i, '', 'p' + i + '@example.com', '']);
+  r = pide('metaLeads').result; assert.strictEqual(claves(r).length, 500); assert.ok(claves(r).includes('l7519') && !claves(r).includes('l719')); pide('metaListo', { ks: claves(r) }); assert.ok(Object.values(PROPS).every((v) => v.length < 9000)); for (const k in TURNOS) delete TURNOS[k]; assert.strictEqual(pide('metaLeads').result.tablas.length, 0);
+  // si la hoja deja de abrir se dice; desconectar no borra lo ya visto
+  delete archivos[id]; assert.match(pide('metaLeads').error, /No puedo abrir la hoja de Meta/); archivos[id] = meta; assert.deepStrictEqual(pide('metaConectar', { url: '' }).result, { conectada: false }); assert.deepStrictEqual(pide('metaLeads').result, { conectada: false });
+  assert.strictEqual(pide('metaConectar', { url }).result.tablas.length, 0); pide('metaConectar', { url: '' }); assert.strictEqual(JSON.stringify(ss.sheets.map((s) => [s.name, s.g])), foto, 'el archivo de Invicta no cambia');
+  console.log('leads de Meta OK');
 }
 
 // ---- falla de red / estado pendiente se conserva ----

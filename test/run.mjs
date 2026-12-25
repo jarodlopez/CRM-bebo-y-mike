@@ -807,3 +807,48 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const F = respaldoFilas(antes); F.slice(1).forEach((f) => { f[f.length - 1] = f[f.length - 1].slice(0, 9); }); const C = await nueva('respC'); r = await C.a.importCsv(aCsv(F)); assert.strictEqual(r.importados, 3); assert.strictEqual((await C.leads()).find((l) => l.id === u.id).intentos, 2);
   console.log('respaldo OK');
 }
+
+// --- leads que Meta escribe en su hoja: qué significa cada columna y cómo entran al CRM
+{
+  const { leadsDeMeta, fechaFmt } = await import('../public/core.js'), dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); }, hace = (h) => new Date(Math.max(Date.now() - h * 36e5, new Date().setHours(0, 0, 0, 0))); // hace h horas, pero siempre hoy
+  // encabezados de Meta en inglés, con sus prefijos, el lead de prueba y una pregunta que no es ninguna columna conocida
+  const CAB = ['id', 'created_time', 'ad_id', 'ad_name', 'adset_id', 'adset_name', 'campaign_id', 'campaign_name', 'form_id', 'form_name', 'is_organic', 'platform', '¿qué_modelo_te_interesa?', '¿cuándo_piensas_comprar?', 'full_name', 'phone_number', 'email', 'lead_status'];
+  const f = (k, d, nombre, tel, correo, mas) => { const o = Object.assign({ ad: 'ag:120200000012345678', anuncio: 'Anuncio A', org: 'false', pl: 'fb', modelo: 'outlander_sport', cuando: 'este_mes' }, mas); return { k, v: [k, d.toISOString(), o.ad, o.anuncio, 'as:1', 'Conjunto', 'c:1', 'Campaña Enero', 'f:1', 'Formulario Enero', o.org, o.pl, o.modelo, o.cuando, nombre, tel, correo, 'CREATED'] }; };
+  const t1 = hace(2), M = leadsDeMeta([{ cab: CAB, filas: [f('l101', t1, 'Uno Meta Prueba', 'p:+17875550501', 'uno@example.com'), f('l102', hace(1), 'Dos Meta Prueba', 'p:+17875550502', '', { ad: '', anuncio: '', org: 'true', pl: 'ig', cuando: '' }),
+    f('l1', t1, '<test lead: dummy data for full_name>', 'p:<test lead: dummy data for phone_number>', 'test@meta.com'), f('l103', t1, 'Sin contacto', '', '')] }]);
+  assert.deepStrictEqual(M.leads[0], { id: 'meta-l101', ts: t1.getTime(), fecha: fechaFmt(t1), nombre: 'Uno Meta Prueba', correo: 'uno@example.com', telefono: '+17875550501', whatsapp: '', origen: 'Pagada', canal: 'Correo electrónico', formulario: 'Formulario Enero',
+    vehiculo: 'Outlander sport', etiquetas: 'Facebook,ad_id.120200000012345678', notas: 'Formulario. Cuándo piensas comprar: Este mes · Campaña: Campaña Enero · Anuncio: Anuncio A' });
+  assert.deepStrictEqual([M.leads[1].origen, M.leads[1].etiquetas, M.leads[1].notas], ['Orgánica', 'Instagram', 'Formulario. Campaña: Campaña Enero']); assert.deepStrictEqual([M.leads.length, M.prueba, M.vacias, M.vistas, M.sinColumnas], [2, 1, 1, ['l101', 'l102', 'l1', 'l103'], []]);
+  // en español, con nombre y apellido por separado, WhatsApp como pregunta, auto que entrega y la fecha como la dejó la hoja
+  const E = leadsDeMeta([{ cab: ['Fecha de creación', 'Nombre', 'Apellidos', 'Correo electrónico', 'Tu WhatsApp', '¿Tienes auto para trade-in?', 'Vehículo de interés', 'Plataforma'], filas: [{ k: 'h1', v: ['12/20/2026 2:37pm', 'Tres', 'Meta Prueba', 'tres@example.com', '787-555-0503', 'Sí, un carro usado', 'Mirage', 'Instagram'] }] }]);
+  assert.deepStrictEqual([E.leads[0].nombre, E.leads[0].fecha, E.leads[0].telefono + E.leads[0].whatsapp, E.leads[0].vehiculo, E.leads[0].notas], ['Tres Meta Prueba', '12/20/2026 2:37pm', '787-555-0503', 'Mirage', 'Formulario. Tienes auto para trade-in: Sí, un carro usado']);
+  // columnas que no se reconocen: se dicen y esas filas no se dan por vistas. Una fecha rara o futura no se inventa: cuenta como de hoy
+  const X = leadsDeMeta([{ cab: ['Producto', 'Precio', ''], filas: [{ k: 'x', v: ['a', 'b', ''] }] }, { cab: CAB, filas: [Object.assign(f('l104', t1, 'Fecha Rara', 'p:7875550504', ''), {})].map((r) => { r.v[1] = '¿ayer?'; return r; }).concat(f('l105', hace(-48), 'Fecha Futura', 'p:7875550505', '')) }]);
+  assert.deepStrictEqual([X.sinColumnas, X.vistas, X.leads.map((l) => /^(\d\d)\/(\d\d)\/(\d{4})/.exec(l.fecha).slice(1).join('-'))], [[['Producto', 'Precio']], ['l104', 'l105'], [0, 0].map(() => dK(0).replace(/(\d+)-(\d+)-(\d+)/, '$2-$3-$1'))]);
+
+  // al CRM: solo los que faltan
+  const fs = await import('./fake_fs.js?meta'), a = createApi({ fs, db: {}, getEmail: () => 'yo@x.com' }); await a.getBootstrap(); const docs = () => fs.store.data.leads, foto = () => JSON.stringify(docs());
+  const v = await a.createLead({ nombre: 'Vieja Prueba', whatsapp: '(787) 555-0510', correo: 'vieja@example.com' }), g = await a.createLead({ nombre: 'Igual Prueba', whatsapp: '7875550511' }); await a.updateLead(v.id, { etapa: 'Perdido' }); Object.assign(docs()[v.id], { fecha: fechaFmt(new Date(Date.now() - 30 * 864e5)), cargado: dK(-30) }); await a.getBootstrap();
+  const T = [{ cab: CAB, filas: [f('l201', hace(3), 'Cuatro Meta Prueba', 'p:+17875550512', 'cuatro@example.com'), f('l202', hace(2), 'Vieja Prueba', 'p:+17875550510', ''), f('l203', hace(1), 'Igual Prueba', 'p:+17875550513', ''), f('l204', hace(1), 'CUATRO META PRUEBA', 'p:+17875550512', '')] }];
+  let antes = foto(), com = fs.store.commits, r = await a.importDeMeta(T, { probar: true, inicial: true }); assert.deepStrictEqual([r.ids.length, r.ya, r.vuelven.length, r.nombres], [2, 2, 0, ['Cuatro Meta Prueba', 'Igual Prueba']]); assert.deepStrictEqual([foto(), fs.store.commits], [antes, com], 'contar no escribe');
+  const f0 = JSON.stringify((await a.getFdl()).dias), k0 = (await a.getControl()).hoy;
+  r = await a.importDeMeta(T, { inicial: true }); assert.deepStrictEqual([r.ids, r.ya, r.vuelven, r.leads.length], [['meta-l201', 'meta-l203'], 2, [], 2]); assert.strictEqual(JSON.stringify(docs()[v.id]) + JSON.stringify(docs()[g.id]), JSON.stringify(JSON.parse(antes)[v.id]) + JSON.stringify(JSON.parse(antes)[g.id]), 'a los que ya estaban no se les toca nada');
+  assert.ok((await a.getCola()).items.some((i) => i.id === 'meta-l201' && i.grupo === 'pendiente'), 'entra a la cola del día en el momento');
+  // queda igual que uno creado a mano: mismos campos, en Nuevo y cargado hoy. Entrar no es una gestión: los reportes no cambian hasta que lo trabajes
+  const n = docs()['meta-l201'], m = await a.createLead({ nombre: 'A Mano Prueba' }); assert.deepStrictEqual(Object.keys(n).sort(), Object.keys(docs()[m.id]).sort()); assert.deepStrictEqual([n.etapa, n.etapaDesde, n.cargado, n.propietario, n.intentos, n.tareas, n.ultimoContacto], ['Nuevo', dK(0), dK(0), 'Unassigned', 0, [], '']); assert.match(n.historial, /^\[\d\d\/\d\d\/\d{4} \d\d:\d\d\] Meta: Formulario\. Cuándo/);
+  await a.deleteLeads([m.id]); assert.strictEqual(JSON.stringify((await a.getFdl()).dias), f0); assert.deepStrictEqual((await a.getControl()).hoy, k0);
+  // otra vez las mismas filas (falló el aviso al script, u otro dispositivo): no se repite nada
+  antes = foto(); r = await a.importDeMeta(T, { inicial: true }); assert.deepStrictEqual([r.ids.length, r.ya, foto()], [0, 4, antes]);
+  // alguien que ya estaba vuelve a llenar el formulario: se anota y queda una tarea para hoy, sin moverlo de etapa ni contarlo como gestión tuya
+  const k2 = (await a.getControl()).hoy; r = await a.importDeMeta([{ cab: CAB, filas: [f('l205', hace(1), 'Vieja Prueba', 'p:+17875550510', '', { cuando: 'esta_semana' })] }]); assert.deepStrictEqual([r.ids, r.vuelven, r.leads.map((l) => l.id)], [[], [{ id: v.id, nombre: 'Vieja Prueba' }], [v.id]]);
+  const w = docs()[v.id], w0 = JSON.parse(antes)[v.id]; assert.match(w.historial, /Meta: Volvió a llenar el formulario «Formulario Enero»\. Cuándo piensas comprar: Esta semana/); assert.deepStrictEqual(w.tareas.map((t) => [t.fecha, t.tipo, t.nota, t.hecha]), [[dK(0), 'WhatsApp', 'Volvió a llenar el formulario', false]]);
+  assert.deepStrictEqual(Object.assign({}, w, { historial: '', tareas: [] }), Object.assign({}, w0, { historial: '', tareas: [] }), 'lo demás sigue igual'); assert.deepStrictEqual((await a.getControl()).hoy, k2);
+  // el mismo lead escrito dos veces el mismo día no «vuelve»
+  r = await a.importDeMeta([{ cab: CAB, filas: [f('l206', hace(2), 'Cuatro Meta Prueba', 'p:+17875550512', '')] }]); assert.deepStrictEqual([r.ids.length, r.ya, r.vuelven.length], [0, 1, 0]);
+  // con nombre igual, el teléfono decide; y el WhatsApp también cuenta para saber si ya estaba
+  r = await a.importDeMeta([{ cab: CAB.concat('whatsapp_number'), filas: [f('l207', hace(1), 'Otro Nombre', '', '', {})].map((x) => { x.v.push('p:+17875550511'); return x; }) }]); assert.deepStrictEqual([r.ids.length, r.ya], [0, 1]);
+  r = await a.importDeMeta([{ cab: CAB.concat('whatsapp_number'), filas: [f('l208', hace(1), 'Otro Nombre', 'p:+17875550599', '', {})].map((x) => { x.v.push('p:+17875550511'); return x; }) }]); assert.deepStrictEqual([r.ids.length, r.ya], [0, 1]);
+  // la misma persona en dos pestañas (dos formularios): un solo lead, con la fecha del primero
+  const ayer = new Date(Date.now() - 864e5 * .9); r = await a.importDeMeta([{ cab: CAB, filas: [f('l210', new Date(), 'Cinco Meta Prueba', 'p:+17875550520', '')] }, { cab: CAB, filas: [f('l209', ayer, 'Cinco Meta Prueba', 'p:+17875550520', '')] }]); assert.deepStrictEqual([r.ids, r.ya, docs()['meta-l209'].fecha], [['meta-l209'], 1, fechaFmt(ayer)]);
+  console.log('leads de Meta OK');
+}

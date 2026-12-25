@@ -393,6 +393,57 @@ export function sheetLead(l) {
   };
 }
 
+// ---------- leads que Meta escribe en una hoja de Google (formularios instantáneos conectados con Google Sheets) ----------
+/** "¿Qué_modelo te interesa?" -> "que modelo te interesa": no importa si el encabezado viene en inglés o en español, con guiones o con signos. */
+const encab = (h) => normName(h).replace(/[^a-z0-9]+/g, ' ').trim();
+const META_COL = [
+  ['id', /^((lead|leadgen) ?)?id$/], ['fecha', /^(created (time|at|date)|date created|submi(tted|ssion)( at| time| date)?|fecha( y hora)?( de (creacion|registro|envio))?|hora de creacion)$/],
+  ['nombre', /^(full name|name|nombre( completo)?|nombre y apellidos?)$/], ['nom1', /^(first name|primer nombre|nombres)$/], ['ape', /^(last name|apellidos?)$/],
+  ['telefono', /^((work )?phone( number)?|(mobile|cell)( phone| number)?|(numero de )?(telefono|celular|movil)( movil| celular)?)$/], ['whatsapp', /^(numero de )?whats ?app( number)?$/],
+  ['correo', /^((work )?e ?mail( address)?|(direccion de )?correo( electronico)?)$/], ['plataforma', /^(platform|plataforma)$/], ['organico', /^((is )?organic|(es )?organico)$/],
+  ['adId', /^(ad id|(id|identificador) del anuncio)$/], ['anuncio', /^(ad name|nombre del anuncio)$/], ['campana', /^(campaign name|nombre de la campana)$/], ['formulario', /^(form name|(nombre del )?formulario)$/],
+  ['', /^((ad ?set|campaign|form|page|post) id|ad ?set name|lead status|estado( del (lead|cliente potencial))?|inbox url|(id|identificador) (de la|del) .*|nombre del conjunto de anuncios)$/] // técnicas: no aportan al vendedor
+];
+/** Fecha de Meta ("2026-12-25T10:33:12-04:00", "…+0000" o la que haya puesto la hoja) -> Date; null si no se entiende o está en el futuro. */
+function fechaMeta(v) {
+  const s = str(v).trim(), m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2}))?/.exec(s);
+  const d = /T.*(Z|[+-]\d{2}:?\d{2})$/.test(s) ? new Date(s.replace(/([+-]\d{2})(\d{2})$/, '$1:$2')) : m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : new Date(fechaTs(s) || NaN);
+  return isNaN(d) || d.getTime() > Date.now() + 5 * 60000 ? null : d;
+}
+/**
+ * tablas = [{ cab: [encabezados], filas: [{ k, v: [valores] }] }] -> { leads, vistas, prueba, vacias, sinColumnas }.
+ * Los encabezados exactos dependen de cada formulario: se reconocen los habituales y cualquier otra pregunta va a las notas del lead.
+ * vistas = claves de las filas entendidas · sinColumnas = encabezados de las tablas donde no se encontró nombre o forma de contacto (no se marcan como vistas).
+ */
+export function leadsDeMeta(tablas) {
+  const r = { leads: [], vistas: [], prueba: 0, vacias: 0, sinColumnas: [] };
+  const bonito = (s) => { const t = str(s).replace(/[_\s]+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  (tablas || []).forEach((t) => {
+    const H = t.cab.map(encab), col = {}, usada = {};
+    META_COL.forEach(([k, re]) => H.forEach((h, i) => { if (!usada[i] && re.test(h) && !(k && k in col)) { usada[i] = 1; if (k) col[k] = i; } }));
+    const quiza = (k, re, no) => { const i = k in col ? -1 : H.findIndex((h, j) => !usada[j] && re.test(h) && !(no && no.test(h))); if (i !== -1) { usada[i] = 1; col[k] = i; } };
+    if (!('whatsapp' in col)) quiza('telefono', /telefono|celular|phone|whats ?app/);
+    quiza('correo', /correo|e ?mail/); if (!('nom1' in col)) quiza('nombre', /\b(nombre|name)\b/);
+    quiza('vehiculo', /vehiculo|modelo|vehicle|\b(model|autos?|carro|guagua)\b/, /trade|cambio|actual|tienes|usado/);
+    if (!('nombre' in col || 'nom1' in col) || !('telefono' in col || 'whatsapp' in col || 'correo' in col)) { r.sinColumnas.push(t.cab.filter((h) => str(h).trim())); return; }
+    t.filas.forEach((f) => {
+      const g = (k) => (k in col ? str(f.v[col[k]]).trim() : ''), limpio = (k) => g(k).replace(/^[a-z]{1,3}:/i, ''); // Meta escribe "p:+1787…" y "ag:1202…"
+      r.vistas.push(f.k);
+      if (f.v.some((x) => /^<test lead/i.test(str(x))) || /^test@(fb|meta)\.com$/i.test(g('correo'))) { r.prueba++; return; }
+      const telefono = limpio('telefono'), whatsapp = limpio('whatsapp'), correo = g('correo');
+      if (!telefono && !whatsapp && !correo) { r.vacias++; return; }
+      const d = fechaMeta(g('fecha')) || new Date(), nom = g('nombre') || g('nom1'), ape = g('ape'), ad = limpio('adId').replace(/\D/g, ''), pl = g('plataforma').toLowerCase();
+      const notas = t.cab.map((h, i) => (usada[i] || !str(f.v[i]).trim() ? '' : bonito(str(h).replace(/[¿?:]/g, ' ')) + ': ' + bonito(f.v[i]))).concat(g('campana') && 'Campaña: ' + g('campana'), g('anuncio') && 'Anuncio: ' + g('anuncio')).filter(Boolean);
+      r.leads.push({ id: 'meta-' + str(f.k).replace(/[^\w-]/g, ''), ts: d.getTime(), fecha: fechaFmt(d), nombre: ape && nom.indexOf(ape) === -1 ? (nom + ' ' + ape).trim() : nom, correo, telefono, whatsapp,
+        // igual que los que se pegan del centro de leads: así los reportes por canal y por anuncio no se parten en dos
+        origen: /^(true|verdadero|si|yes|1)$/.test(normName(g('organico'))) ? 'Orgánica' : 'Pagada', canal: 'Correo electrónico', formulario: g('formulario'), vehiculo: bonito(g('vehiculo')),
+        etiquetas: [/^(fb|facebook)$/.test(pl) ? 'Facebook' : /^(ig|instagram)$/.test(pl) ? 'Instagram' : bonito(pl), ad && 'ad_id.' + ad].filter(Boolean).join(','),
+        notas: notas.length ? 'Formulario. ' + notas.join(' · ').replace(/\n/g, ' ').substring(0, 600) : '' });
+    });
+  });
+  return r;
+}
+
 // ---------- API ----------
 export function createApi({ fs, db, getEmail, onLive }) {
   const { collection, doc, getDocs, query, where, writeBatch, increment } = fs;
@@ -453,6 +504,17 @@ export function createApi({ fs, db, getEmail, onLive }) {
     snap.docs.forEach((d) => cache.set(d.id, toLead(d.id, d.data())));
   }
   async function ensureLeads() { if (!cache.size) await loadLeads(); }
+  /** Para saber si alguien ya está en el CRM: por teléfono (últimos 10 dígitos), por correo o por nombre (el mismo nombre con otro teléfono o correo es otra persona). */
+  function indiceLeads() {
+    const tel = new Map(), mail = new Map(), name = new Map();
+    const sumar = (l) => {
+      [l.telefono, l.whatsapp, l.telefono2].forEach((t) => { const k = tel10(t); if (k && !tel.has(k)) tel.set(k, l); });
+      const m = str(l.correo).trim().toLowerCase(); if (m && !mail.has(m)) mail.set(m, l);
+      const n = normName(l.nombre); if (n && !name.has(n)) name.set(n, l);
+    };
+    cache.forEach(sumar);
+    return { sumar, buscar: (t, correo, nombre) => { const n = name.get(normName(nombre)); return tel.get(tel10(t)) || mail.get(str(correo).trim().toLowerCase()) || (n && !otraPersona(n, t, correo) ? n : null); } };
+  }
   function getLead(id) {
     const l = cache.get(String(id));
     if (!l) throw new Error('Lead no encontrado');
@@ -917,15 +979,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       await loadLeads();
       const ops = [], ids = [];
       let importados = 0, actualizados = 0, omitidos = 0, vacios = 0;
-      const seen = new Set(), iDatos = head.indexOf(DATOS_CRM);
-      // ya existentes: por ID, por teléfono (últimos 10 dígitos), por correo o por nombre
-      const idx = { tel: new Map(), mail: new Map(), name: new Map() };
-      const indexar = (l) => {
-        [l.telefono, l.whatsapp, l.telefono2].forEach((t) => { const k = tel10(t); if (k && !idx.tel.has(k)) idx.tel.set(k, l); });
-        const m = str(l.correo).trim().toLowerCase(); if (m && !idx.mail.has(m)) idx.mail.set(m, l);
-        const n = normName(l.nombre); if (n && !idx.name.has(n)) idx.name.set(n, l);
-      };
-      cache.forEach(indexar);
+      const seen = new Set(), iDatos = head.indexOf(DATOS_CRM), idx = indiceLeads();
       rows.slice(1).forEach((r) => {
         const g = (k) => (k in colOf ? str(r[colOf[k]]).trim() : '');
         if (!g('nombre') && !g('correo') && !g('telefono') && !g('whatsapp')) { vacios++; return; }
@@ -933,10 +987,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
           hash([g('nombre'), g('fecha'), g('whatsapp'), g('correo')].join('~'), 52711);
         if (seen.has(id)) { omitidos++; return; }
         seen.add(id);
-        const porNombre = idx.name.get(normName(g('nombre')));
-        const t10 = tel10(g('telefono') || g('whatsapp')), m0 = g('correo').toLowerCase();
-        const choca = porNombre && otraPersona(porNombre, t10, m0); // mismo nombre pero otro teléfono/correo = otra persona
-        const dup = cache.get(id) || (iDatos !== -1 && g('id') ? null : idx.tel.get(t10) || idx.mail.get(m0) || (choca ? null : porNombre)); // en un respaldo manda el CRM ID: así vuelven también los que comparten teléfono o nombre
+        const dup = cache.get(id) || (iDatos !== -1 && g('id') ? null : idx.buscar(g('telefono') || g('whatsapp'), g('correo'), g('nombre'))); // en un respaldo manda el CRM ID: así vuelven también los que comparten teléfono o nombre
         if (dup) { // ya está en el CRM: se pone la fecha de creación real y se completa lo que le falte (no se pisa nada más)
           const p = {};
           if (g('fecha') && g('fecha') !== dup.fecha) p.fecha = g('fecha');
@@ -951,13 +1002,41 @@ export function createApi({ fs, db, getEmail, onLive }) {
         d.intentos = (d.historial.match(/\] [^:\n]+: (Llamada|WhatsApp|Email): /g) || []).length;
         if (iDatos !== -1) Object.assign(d, datosCrm(r[iDatos])); // viene de un respaldo: vuelve como estaba
         ops.push(['set', doc(db, 'leads', id), d]);
-        const nuevo = toLead(id, d); cache.set(id, nuevo); indexar(nuevo);
+        const nuevo = toLead(id, d); cache.set(id, nuevo); idx.sumar(nuevo);
         ids.push(id);
         importados++;
       });
       if (importados || actualizados) ops.push(logOp('carga', 'Carga masiva', 'Carga', 'CSV: ' + importados + ' nuevos, ' + actualizados + ' completados, ' + omitidos + ' sin cambios')); // registro de cada carga, separado del formulario
       await commit(ops);
       return { importados, actualizados, omitidos, vacios, total: rows.length - 1, ids };
+    },
+
+    /**
+     * Leads que Meta escribió en su hoja (ver leadsDeMeta). Solo crea los que no están; a los que ya existen no les cambia ningún dato.
+     * Si alguien que ya estaba vuelve a llenar el formulario (al menos un día después), queda en su historial y con una tarea para hoy.
+     * opc.probar = solo contar · opc.inicial = filas que ya tenía la hoja al conectarla: no avisan de quién volvió.
+     * Devuelve { ids, nombres, ya, vuelven, leads, vistas, prueba, vacias, sinColumnas } · leads = los creados y los que volvieron, ya guardados.
+     */
+    async importDeMeta(tablas, opc) {
+      opc = opc || {};
+      await loadLeads();
+      const M = leadsDeMeta(tablas), idx = indiceLeads(), hoy = dayKey(new Date()), ops = [], cambios = [], nuevos = [], vuelven = new Map(), linea = '[' + stampDMY(new Date()) + '] Meta: ';
+      let ya = 0;
+      M.leads.sort((a, b) => a.ts - b.ts).forEach((m) => {
+        const l = cache.get(m.id) || idx.buscar(m.telefono || m.whatsapp, m.correo, m.nombre) || idx.buscar(m.whatsapp);
+        if (l) { ya++; if (!opc.inicial && m.ts - (fechaTs(l.fecha) || new Date(l.cargado).getTime() || m.ts) > 864e5) vuelven.set(l.id, m); return; }
+        const d = toLead(m.id, Object.assign({}, m, { propietario: 'Unassigned', etapa: CONFIG.STAGES[0], etapaDesde: hoy, cargado: hoy, historial: m.notas ? linea + m.notas : '' })), body = Object.assign({}, d); delete body.id;
+        ops.push(['set', doc(db, 'leads', d.id), body], logOp(d.id, d.nombre, 'Lead creado', 'Desde Meta'));
+        cambios.push(d); nuevos.push(d); idx.sumar(d);
+      });
+      vuelven.forEach((m, id) => {
+        const l = cache.get(id); if (!l) { vuelven.delete(id); return; } // es otra fila del mismo lead recién creado
+        const p = { historial: prepend(l.historial, linea + 'Volvió a llenar el formulario' + (m.formulario ? ' «' + m.formulario + '»' : '') + (m.notas ? '. ' + m.notas.replace(/^Formulario\. /, '') : '')),
+          tareas: (l.tareas || []).concat([{ id: nuevoToken().substring(0, 10), tipo: 'WhatsApp', fecha: hoy, hora: '', nota: 'Volvió a llenar el formulario', hecha: false, por: 'sistema' }]) };
+        ops.push(['update', doc(db, 'leads', id), p], logOp(id, l.nombre, 'Edición', 'Volvió a llenar el formulario de Meta')); cambios.push(Object.assign({}, l, p));
+      });
+      if (!opc.probar && ops.length) { await commit(ops); cambios.forEach((l) => cache.set(l.id, l)); }
+      return { ids: nuevos.map((l) => l.id), nombres: nuevos.map((l) => l.nombre), ya, leads: opc.probar ? [] : cambios, vuelven: Array.from(vuelven.keys()).map((id) => ({ id, nombre: cache.get(id).nombre })), vistas: M.vistas, prueba: M.prueba, vacias: M.vacias, sinColumnas: M.sinColumnas };
     },
 
     // ---------- métricas ----------
@@ -1279,7 +1358,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
 
   // Las escrituras se aplican una tras otra: dos cambios casi simultáneos al mismo lead no pisan la caché local con datos viejos
   let chain = Promise.resolve();
-  ['getBootstrap', 'setSecuencias', 'setAjustes', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'completarCola', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'setSecuencias', 'setAjustes', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'completarCola', 'bulkLog', 'createLead', 'importDesdeHoja', 'importDeMeta', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     api[k] = (...a) => { const r = chain.then(() => fn(...a)); chain = r.catch(() => {}); return r; };
   });
@@ -1305,7 +1384,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
     if (g === colaGen) semCache.set(k, { t: Date.now(), v });
     return v;
   };
-  ['getBootstrap', 'setSecuencias', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'completarCola', 'bulkLog', 'createLead', 'importDesdeHoja', 'importCsv', 'deleteLeads'].forEach((k) => {
+  ['getBootstrap', 'setSecuencias', 'reactivarLeads', 'updateLead', 'addTarea', 'setTarea', 'deleteTarea', 'bulkUpdate', 'addNote', 'logActivity', 'registrarIntento', 'completarCola', 'bulkLog', 'createLead', 'importDesdeHoja', 'importDeMeta', 'importCsv', 'deleteLeads'].forEach((k) => {
     const fn = api[k];
     if (!fn) return;
     api[k] = async (...a) => {

@@ -14,6 +14,7 @@
  *  - acciones 'citas' y 'marcarCita': la página del dealer (…/citas.html?k=<clave>) lista las citas y marca Asistencia y Cierre - Pago.
  *    Se entra con la clave del enlace, sin iniciar sesión; esa clave no sirve para nada más. El CRM recoge lo marcado con 'marcas'.
  *  - action 'respaldo': guarda una copia diaria de todos los leads en un archivo aparte y privado. No toca este archivo.
+ *  - acciones 'metaConectar', 'metaLeads' y 'metaListo': leen la hoja (aparte) donde Meta escribe los leads de los formularios, para que entren solos al CRM.
  *
  * Implementación: Ejecutar como "Yo" · Acceso "Cualquier persona". La seguridad la da el token de Firebase + ALLOWED_EMAILS.
  */
@@ -70,7 +71,8 @@ function doPost(e) {
       var email = verifyToken_(req.token);
       if (ALLOWED_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) === -1) throw new AuthError_('Tu correo no tiene acceso');
       actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_, borrarLeads: borrarLeads_, moverReactivacion: moverReactivacion_,
-        claveCitas: claveCitas_, marcas: marcas_, respaldoEstado: respaldoEstado_, respaldo: respaldo_ };
+        claveCitas: claveCitas_, marcas: marcas_, respaldoEstado: respaldoEstado_, respaldo: respaldo_,
+        metaConectar: metaConectar_, metaLeads: metaLeads_, metaListo: metaListo_ };
     }
     if (!actions.hasOwnProperty(req.action)) throw new Error('Acción no permitida');
     if (SOLO_LEE_[req.action]) return json_({ ok: true, result: actions[req.action](req) }); // no escribe en la hoja: no hace falta esperar turno
@@ -514,6 +516,60 @@ function respaldo_(req) {
     .sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; }).slice(RESPALDOS_).forEach(function (s) { ss.deleteSheet(s); });
   props_().setProperty('RESPALDO', JSON.stringify({ id: ss.getId(), dia: e.hoy, filas: filas.length - 1, url: ss.getUrl() }));
   return respaldoEstado_();
+}
+
+// ====== LEADS DE META ======
+// Meta (formularios instantáneos conectados con Google Sheets) agrega cada lead como una fila nueva en una hoja aparte. Aquí solo se lee esa hoja y se
+// recuerda qué filas ya recogió el CRM. Qué significa cada columna lo decide el CRM (core.js, leadsDeMeta), para poder ajustarlo sin volver a implementar.
+var META_FILAS_ = 500, META_TURNO_ = 120; // filas más recientes que se miran por pestaña · segundos que una fila queda apartada para el dispositivo que la está guardando
+
+function metaAbre_(id) {
+  try { return SpreadsheetApp.openById(id); }
+  catch (e) { throw new Error('No puedo abrir la hoja de Meta. Tiene que estar en la cuenta de Google que implementó el Apps Script, o compartida con ella.'); }
+}
+/** req.url = enlace de la hoja donde escribe Meta ('' = desconectar). Queda sin activar hasta que el CRM confirme qué hacer con las filas que ya tenga. */
+function metaConectar_(req) {
+  var url = String(req.url || '').trim(), m = /\/d\/([\w-]{20,})/.exec(url);
+  if (!url) { props_().deleteProperty('META'); return { conectada: false }; }
+  if (!m) throw new Error('Pega el enlace completo de la hoja de Google (docs.google.com/spreadsheets/d/…)');
+  if (m[1] === INVICTA_ID) throw new Error('Esa es la hoja de Invicta. Meta tiene que escribir en una hoja aparte.');
+  var ss = metaAbre_(m[1]);
+  props_().setProperty('META', JSON.stringify({ id: m[1], nombre: ss.getName(), url: ss.getUrl(), activa: false, desde: todayKey_() }));
+  return metaLeads_();
+}
+/** { conectada, activa, nombre, url, desde, tablas: [{ cab: [encabezados], filas: [{ k: clave, v: [valores] }] }] }: solo las filas que el CRM no ha recogido. */
+function metaLeads_() {
+  var e = JSON.parse(props_().getProperty('META') || '{}');
+  if (!e.id) return { conectada: false };
+  var p = props_().getProperties(), vistas = {}, cache = CacheService.getScriptCache(), tablas = [];
+  Object.keys(p).forEach(function (k) { if (k.indexOf('MV_') === 0) p[k].split(',').forEach(function (x) { vistas[x] = 1; }); });
+  metaAbre_(e.id).getSheets().forEach(function (sh) {
+    var nf = sh.getLastRow(), nc = sh.getLastColumn();
+    if (nf < 1 || nc < 2) return;
+    var cab = sh.getRange(1, 1, 1, nc).getValues()[0].map(String);
+    if (!cab.some(function (h) { return /phone|tel[eé]fono|celular|whats ?app|e-?mail|correo/i.test(h); })) return; // no es una tabla de leads
+    var iId = cab.map(norm_).map(function (h) { return /^(lead|leadgen)?[ _]?id$/.test(h); }).indexOf(true), ini = Math.max(2, nf - META_FILAS_ + 1);
+    var filas = nf < 2 ? [] : sh.getRange(ini, 1, nf - ini + 1, nc).getValues().map(function (r) {
+      var v = r.map(function (x) { return x instanceof Date ? x.toISOString() : String(x === null || x === undefined ? '' : x); }), id = iId === -1 ? '' : r[iId];
+      // la clave es el ID del lead si viene como texto (un número tan largo pierde cifras); si no, una huella de la fila
+      return { v: v, k: typeof id === 'string' && id.trim() ? id.replace(/[^\w-]/g, '').substring(0, 80) : 'h' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(v))).substring(0, 24) };
+    }).filter(function (f) { return f.v.join('').trim() && !vistas[f.k]; });
+    if (e.activa && filas.length) { // con el CRM abierto en dos dispositivos, cada fila se la lleva uno solo
+      var turno = cache.getAll(filas.map(function (f) { return 'MT_' + f.k; })), aparta = {};
+      filas = filas.filter(function (f) { return !turno['MT_' + f.k]; });
+      filas.forEach(function (f) { aparta['MT_' + f.k] = '1'; });
+      if (filas.length) cache.putAll(aparta, META_TURNO_);
+    }
+    if (filas.length) tablas.push({ cab: cab, filas: filas });
+  });
+  return { conectada: true, activa: !!e.activa, nombre: e.nombre, url: e.url, desde: e.desde, tablas: tablas };
+}
+/** req = { ks: [claves de las filas que ya recogió el CRM], activar: true la primera vez }. Aunque después se borre el lead, esa fila no vuelve a entrar. */
+function metaListo_(req) {
+  var p = props_(), e = JSON.parse(p.getProperty('META') || '{}'), ks = (req.ks || []).map(function (k) { return String(k).replace(/[^\w-]/g, ''); }).filter(Boolean);
+  for (var i = 0; i < ks.length; i += 200) p.setProperty('MV_' + Date.now() + '_' + i, ks.slice(i, i + 200).join(',')); // una propiedad no admite más de 9 KB
+  if (req.activar && e.id) { e.activa = true; p.setProperty('META', JSON.stringify(e)); }
+  return { vistas: ks.length, activa: !!e.activa };
 }
 
 // ====== HOJA -> CRM ======

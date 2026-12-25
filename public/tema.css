@@ -954,3 +954,14 @@ small.ll-x{color:var(--bad)!important;font-weight:500;font-size:12px}
 .ci-e{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13.5px;color:#1e7d4f}.ci-c.no .ci-e{color:#a6192e}.ci-e .lnk{margin-left:auto}
 .ci-g{margin-top:10px;font-size:13.5px;color:var(--mut);min-height:46px;display:flex;align-items:center}.ci-x{margin-top:8px;font-size:13px;color:#a6192e}
 @media(max-width:560px){body.pub .pub-h{padding:14px 16px}.ci{padding-left:12px!important;padding-right:12px!important}}
+
+/* leads de Meta (meta.js) */
+.mt-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}#mtBody p{font-size:14px;line-height:1.5;margin:10px 0}#mtBody p.user{font-size:12.5px}
+.mt-p{margin:10px 0 14px;padding-left:20px;font-size:14px;line-height:1.5}.mt-p li{margin-bottom:6px}
+.mt-f{display:flex;gap:8px}.mt-f input{flex:1;min-width:0}#mtBody p.mt-x{color:#a6192e;font-size:13px}
+@media(max-width:560px){.mt-f,#mtBody .mact{flex-wrap:wrap}.mt-f input{flex:1 1 100%}}
+
+/* avisos de abajo: a lo ancho del texto, sin partirse en tres líneas ni taparse entre ellos en el celular */
+.toast,#liveBar{width:max-content}
+@media(min-width:761px){body:has(#liveBar) .toast{bottom:72px}}
+@media(max-width:760px){#liveBar{left:12px;transform:none;max-width:calc(100% - 96px);text-align:left}}

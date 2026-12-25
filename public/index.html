@@ -68,6 +68,7 @@
     <button class="btn" id="pullBtn" title="Trae al CRM las filas nuevas de las pestañas Agendamientos (por ejemplo las que agregue el dealer) y la Asistencia / Cierre">Traer de Invicta</button>
     <button class="btn" id="impBtn" title="Importar leads desde el CSV de la hoja">Importar CSV</button><input type="file" id="impFile" accept=".csv,.tsv,.txt,text/csv,text/plain" class="hide">
     <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
+    <button class="btn" id="metaBtn" onclick="metaAbrir()" title="Los leads de los formularios de Meta entran solos al CRM">Leads de Meta: conectar</button>
     <button class="btn" data-mgo="seq" title="Pasos de seguimiento, mensajes de WhatsApp, guiones de llamada y reglas automáticas">Secuencias y mensajes</button>
     <button class="btn" data-mgo="cli" title="Lo que ve la dueña del dealer y su enlace público">Vista clienta</button>
     <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
@@ -217,7 +218,7 @@ function load(todo){ // todo = botón «Recargar»: vuelve a leer también la bi
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
-    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
+    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();metaTrae();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=function(){load(true)}});
 }
 function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
@@ -1169,6 +1170,7 @@ function alertas(venc){
   var st=typeof sinTocar==='function'?S.leads.filter(sinTocar):[],nun=st.filter(function(l){return !String(l.ultimoContacto||'').trim()}).length;
   if(st.length)A.push({k:'st',c:'a',i:'clock',n:'Más de 3 días sin tocar',t:st.length+(st.length===1?' lead lleva':' leads llevan')+' más de 3 días sin tocar',s:(nun?nun+(nun===1?' nunca se ha contactado. ':' nunca se han contactado. '):'')+'Sin gestión reciente y sin un seguimiento programado.',L:st.sort(function(a,b){return leadScore(b).v-leadScore(a).v})});
   if(typeof alertasExtra==='function')A=A.concat(alertasExtra());
+  var mt=metaAlerta();if(mt)A.push(mt);
   var bk=[lsGet('bkp_last'),lsGet('bkp_auto')].filter(Boolean).sort().pop(); // el que descargaste o el automático
   if(!bk||bk<ymd(new Date(Date.now()-7*864e5)))A.push({k:'bk',c:'b',i:'copy',n:'Descargar respaldo',t:bk?'Hace más de una semana que no descargas un respaldo':'Aún no has descargado un respaldo de los leads',s:'Un CSV con todos los leads, por si acaso. Toma un segundo.',bk:1});
   S.alertas=A.sort(function(a,b){return 'rab'.indexOf(a.c)-'rab'.indexOf(b.c)}); // lo urgente primero
@@ -1178,7 +1180,7 @@ function alertas(venc){
 function alPinta(){
   var A=S.alertas||[],ab=A.filter(function(a){return a.k===S.alAb&&a.L})[0];
   if(!A.length)return '<div class="al-ok">'+svg('check')+'<span>Todo al día: no hay alertas.</span></div>';
-  return '<div class="al"><div class="al-f">'+A.map(function(a){return '<button type="button" class="al-i '+a.c+(a===ab?' on':'')+'" data-al="'+a.k+'" title="'+esc(a.t+'. '+a.s)+'" '+(a.bk?'data-albk="1"':'data-alv="'+a.k+'" aria-expanded="'+(a===ab)+'"')+'>'+svg(a.i)+(a.L?'<b>'+a.L.length+'</b>':'')+'<span>'+esc(a.n)+'</span></button>'}).join('')+'</div>'+
+  return '<div class="al"><div class="al-f">'+A.map(function(a){return '<button type="button" class="al-i '+a.c+(a===ab?' on':'')+'" data-al="'+a.k+'" title="'+esc(a.t+'. '+a.s)+'" '+(a.bk?'data-albk="1"':a.mt?'data-almt="1"':'data-alv="'+a.k+'" aria-expanded="'+(a===ab)+'"')+'>'+svg(a.i)+(a.L?'<b>'+a.L.length+'</b>':'')+'<span>'+esc(a.n)+'</span></button>'}).join('')+'</div>'+
     (ab?'<div class="al-l"><div class="al-h"><div><b>'+esc(ab.t)+'</b><small>'+esc(ab.s)+'</small></div><button type="button" class="lnk" data-alv="'+ab.k+'">Cerrar</button></div>'+
       ab.L.slice(0,12).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><span class="hm-dot'+(ab.c==='r'?' r':'')+'"></span><div><span>'+esc(l.nombre||'(sin nombre)')+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa||'')+
         (ab.k==='cm'?' · cita '+esc(horaCita(l.citaFecha)):ab.k==='ve'?' · seguimiento '+esc(fSeg(l.proximo)):l.ultimoContacto?' · último contacto '+esc(fSeg(l.ultimoContacto).toLowerCase()):' · nunca contactado')+'</small></div></div>'}).join('')+
@@ -1187,6 +1189,7 @@ function alPinta(){
 document.addEventListener('click',function(e){
   if(!e.target.closest)return;
   if(e.target.closest('[data-albk]')){$('bkpBtn').click();return}
+  if(e.target.closest('[data-almt]')){metaAbrir();return}
   var v=e.target.closest('[data-alv]');if(!v)return;
   var k=v.dataset.alv;S.alAb=S.alAb===k?'':k;v.closest('.al').outerHTML=alPinta();
   var b=document.querySelector('.al-f [data-alv="'+k+'"]');if(b){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest',inline:'nearest'})}
@@ -1670,16 +1673,16 @@ window.addEventListener('leadsvivos',function(e){
   if(abierto)toast('Otra persona actualizó el lead que tienes abierto. Ciérralo y ábrelo para ver lo último.');
   clearTimeout(S.liveT);S.liveT=setTimeout(liveRepinta,800);
 });
-function liveRepinta(){
+function liveRepinta(tx){ // tx = qué cambió, si no fue otra persona
   var a=document.activeElement;
   // no se repinta mientras escribes en la vista (buscador, gasto, etc.): se espera a que termines
-  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('main')&&!a.closest('#drawer')){clearTimeout(S.liveT);S.liveT=setTimeout(liveRepinta,3000);return}
+  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('main')&&!a.closest('#drawer')){clearTimeout(S.liveT);S.liveT=setTimeout(liveRepinta,3000,tx);return}
   // Leads y Agenda salen de la memoria (cero lecturas): se repintan solos. Inicio, Cola y Resumen leen el historial,
   // así que ahí solo se avisa y la persona decide cuándo actualizar.
   if(S.view==='list'||S.view==='agenda'){render();return}
   if(['home','cola','dash'].indexOf(S.view)!==-1){var b=$('liveBar');if(!b){b=document.createElement('button');b.id='liveBar';b.type='button';document.body.appendChild(b);
     b.onclick=function(){b.remove();render()}}
-    b.innerHTML=svg('refresh')+'<span>Otra persona hizo cambios. Toca para actualizar</span>'}
+    b.innerHTML=svg('refresh')+'<span>'+esc(tx||'Otra persona hizo cambios')+'. Toca para actualizar</span>'}
 }
 document.querySelector('nav').addEventListener('click',function(){var b=$('liveBar');if(b)b.remove()});
 window.addEventListener('datoscambiaron',function(){clearTimeout(S.pubD);S.pubD=setTimeout(function(){publicarVista(true)},30000)});
@@ -2171,6 +2174,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(pedirMot
 <script src="vista.js"></script>
 <script src="inventario.js"></script>
 <script src="kb.js"></script>
+<script src="meta.js"></script>
 <script src="bandeja.js"></script>
 <script type="module" src="app.js"></script>
 </body>
