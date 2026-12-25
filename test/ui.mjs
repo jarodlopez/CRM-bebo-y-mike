@@ -160,7 +160,7 @@ try {
   ok((await pg.innerText('.cq-run')).includes('Diciembre 2026'), 'la cola personalizada se retoma si se pierde el estado (recarga)');
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#mmBtn').then(() => pg.click('#bkpBtn'))]);
   const bk = fs.readFileSync(await dl.path(), 'utf8');
-  ok(/^\ufeffFecha de creación,Nombre,/.test(bk) && /Respaldo leads Bebo y Mike \d{4}-\d{2}-\d{2}\.csv/.test(dl.suggestedFilename()) && bk.split('\r\n').length > 2, 'respaldo CSV descargado con encabezados y leads');
+  ok(/^\ufeffFecha de creación,Nombre,/.test(bk) && /,Datos del CRM\r\n/.test(bk) && /Respaldo leads Bebo y Mike \d{4}-\d{2}-\d{2}\.csv/.test(dl.suggestedFilename()) && bk.split('\r\n').length > 2, 'respaldo CSV descargado con encabezados y leads');
   await pg.click('#cqStop'); await pg.waitForTimeout(300);
   await pg.click('#cqStart'); await pg.waitForSelector('#dTask:not(.hide)');
   ok((await pg.innerText('#dTask')).includes('TAREA 1 DE 2'), 'iniciar cola abre la tarea 1 de 2');
@@ -507,6 +507,15 @@ try {
   if (SH) { await shot('pc-alertas'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-alertas'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
   const [dl2] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-albk]')]);
   ok(/Respaldo leads/.test(dl2.suggestedFilename()) && await pg.locator('.al-i[data-al=bk]').count() === 0, 'Inicio: descargar el respaldo desde la alerta la quita');
+  // respaldo automático: una vez al día, sin pedir nada; mientras funcione, no se pide descargar el archivo
+  { const uno = (a) => pedidos.filter((x) => x.action === a).length, auto = () => pg.evaluate(() => { S.sinResp = false; localStorage.removeItem('bkp_auto'); respaldoAuto(); });
+    await pg.evaluate(() => { localStorage.removeItem('bkp_last'); renderHome(); }); await pg.waitForSelector('.al-i[data-al=bk]', { timeout: 8000 }); ok(await pg.locator('#bkpAuto.hide').count() === 1, 'respaldo automático: sin uno hecho, no hay enlace');
+    hoja.respaldoEstado = () => { throw new Error('Acción no permitida'); }; pedidos.length = 0; await auto(); await pg.waitForFunction(() => S.sinResp, null, { timeout: 8000 }); await pg.evaluate(() => respaldoAuto()); await pg.waitForTimeout(150);
+    ok(uno('respaldoEstado') === 1 && uno('respaldo') === 0 && await pg.isVisible('.al-i[data-al=bk]'), 'respaldo automático: con el Apps Script sin actualizar no insiste y se sigue pidiendo descargarlo');
+    let hecho = null; hoja.respaldoEstado = () => hecho || { hoy: 'H' }; hoja.respaldo = () => (hecho = { hoy: 'H', dia: 'H', url: 'https://docs.google.com/spreadsheets/d/x/edit' }); pedidos.length = 0; await auto(); await pg.waitForSelector('#bkpAuto:not(.hide)', { state: 'attached', timeout: 8000 });
+    const f = pedidos.find((x) => x.action === 'respaldo').filas; ok(f.length === (await pg.evaluate(() => S.leads.length)) + 1 && f[0][0] === 'Fecha de creación' && f[0].slice(-1)[0] === 'Datos del CRM' && await pg.locator('.al-i[data-al=bk]').count() === 0, 'respaldo automático: manda todos los leads y quita el aviso del Inicio');
+    await pg.evaluate(() => respaldoAuto()); await pg.waitForTimeout(150); ok(uno('respaldo') === 1 && uno('respaldoEstado') === 1, 'respaldo automático: una vez al día'); await auto(); await pg.waitForFunction(() => localStorage.getItem('bkp_auto'), null, { timeout: 8000 }); ok(uno('respaldo') === 1, 'respaldo automático: si otro dispositivo ya lo hizo hoy, no se repite');
+    await pg.click('#mmBtn'); ok(/Ver respaldo automático · hoy/.test(await pg.innerText('#mmPop')) && /^https:\/\/docs\.google/.test(await pg.getAttribute('#bkpAuto', 'href')), 'menú «Más»: enlace al respaldo automático'); if (SH) await shot('pc-menu-mas'); await pg.click('#vTitle'); }
   const aid = await pg.evaluate(async () => { const l = S.leads.find((x) => x.etapa !== 'Perdido'); const n = await api.updateLead(l.id, { citaFecha: today() + 'T10:30', asistencia: '' }); replaceLead(n); return l.id; });
   await pg.click('nav [data-v=agenda]'); await pg.waitForSelector('.ag-c[data-id="' + aid + '"]', { timeout: 8000 });
   ok(/10:30 am/.test(await pg.innerText('.ag-c[data-id="' + aid + '"]')) && await pg.locator('.ag-d.hoy .ag-c').count() >= 1, 'Agenda: la cita sale en el día de hoy con su hora');

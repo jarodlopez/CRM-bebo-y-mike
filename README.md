@@ -56,6 +56,8 @@ El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en
   - Lo marcado se escribe en Asistencia y Cierre - Pago, y llega solo al CRM (al abrirlo y cada 5 minutos). «No asistió» pasa el lead a Por reagendar con su tarea; «Compró» avisa para pasarlo a Ganado. No cuenta como gestión tuya.
   - Si después de marcar se reagenda la cita, la nueva vuelve a salir sin marcar. «Cambiar enlace» crea otro y el anterior deja de funcionar.
   - La clave y las marcas se guardan en las propiedades del Apps Script (hace falta la versión `v5` o superior).
+- **Respaldo automático:** la primera vez que se abre el CRM en el día, guarda una copia de todos los leads en «Respaldo CRM Bebo y Mike», un archivo privado de Google en el Drive de la cuenta que implementó el Apps Script. Una pestaña por día, se conservan las últimas 20. No consume lecturas ni toca el archivo de Invicta. Se abre desde «Más» → «Ver respaldo automático».
+  - Para recuperar leads borrados: en la pestaña de ese día, Archivo → Descargar → CSV, y luego «Importar CSV» en el CRM. Vuelven solo los que falten, completos (tareas, contadores e historial); los que ya están no cambian. La bitácora que alimenta los reportes no va en el respaldo: sigue en Firestore.
 - **Traer de Invicta:** incorpora al CRM las filas nuevas que agregue el dealer en «Agendamientos <Mes>» y trae Asistencia y Cierre - Pago. Las filas nuevas vuelven a la hoja con su CRM ID, sin duplicarse.
 Tras actualizar `apps-script/Code.gs` hay que volver a implementar (Administrar implementaciones → editar → nueva versión).
 

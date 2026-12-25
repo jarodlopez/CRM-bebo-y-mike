@@ -13,6 +13,7 @@
  *    solo en los días con actividad; los demás días no se tocan.
  *  - acciones 'citas' y 'marcarCita': la página del dealer (…/citas.html?k=<clave>) lista las citas y marca Asistencia y Cierre - Pago.
  *    Se entra con la clave del enlace, sin iniciar sesión; esa clave no sirve para nada más. El CRM recoge lo marcado con 'marcas'.
+ *  - action 'respaldo': guarda una copia diaria de todos los leads en un archivo aparte y privado. No toca este archivo.
  *
  * Implementación: Ejecutar como "Yo" · Acceso "Cualquier persona". La seguridad la da el token de Firebase + ALLOWED_EMAILS.
  */
@@ -69,7 +70,7 @@ function doPost(e) {
       var email = verifyToken_(req.token);
       if (ALLOWED_EMAILS.map(function (x) { return String(x).toLowerCase(); }).indexOf(email) === -1) throw new AuthError_('Tu correo no tiene acceso');
       actions = { ping: ping_, syncLeads: syncLeads_, pullLeads: pullLeads_, publicarFdl: publicarFdl_, borrarLeads: borrarLeads_, moverReactivacion: moverReactivacion_,
-        claveCitas: claveCitas_, marcas: marcas_ };
+        claveCitas: claveCitas_, marcas: marcas_, respaldoEstado: respaldoEstado_, respaldo: respaldo_ };
     }
     if (!actions.hasOwnProperty(req.action)) throw new Error('Acción no permitida');
     if (SOLO_LEE_[req.action]) return json_({ ok: true, result: actions[req.action](req) }); // no escribe en la hoja: no hace falta esperar turno
@@ -83,7 +84,7 @@ function doPost(e) {
 function ping_() { return { archivo: ss_().getName(), version: VERSION }; }
 
 var CON_CLAVE_ = { citas: citas_, marcarCita: marcarCita_ }; // las únicas que se usan sin iniciar sesión
-var SOLO_LEE_ = { ping: 1, marcas: 1, citas: 1 };
+var SOLO_LEE_ = { ping: 1, marcas: 1, citas: 1, respaldoEstado: 1 };
 
 // ====== UTILIDADES ======
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -200,9 +201,13 @@ function enLista_(v, lista, def) {
  */
 function put_(sh, row, col, nrows, ncols, vals) {
   var rng = sh.getRange(row, col, nrows, ncols);
+  vals = vals.map(function (r) { return r.map(texto_); });
   try { rng.setValues(vals); }
   catch (e) { rng.clearDataValidations(); rng.setValues(vals); }
 }
+
+/** Lo que escribe un cliente en un formulario nunca se guarda como fórmula: el apóstrofo hace que Sheets lo tome como texto. */
+function texto_(v) { return typeof v === 'string' && /^['=]/.test(v) ? "'" + v : v; }
 
 // ====== LEADS -> "Agendamientos <Mes>" ======
 function readTab_(sh) {
@@ -480,6 +485,35 @@ function marcarCita_(req) {
   Object.keys(todas).forEach(function (k) { if (todas[k].t.substring(0, 10) < viejas) p.deleteProperty('M_' + k); });
   p.setProperty('M_' + id, JSON.stringify(m));
   return { estado: v };
+}
+
+// ====== RESPALDO: una copia diaria de los leads en un archivo aparte ======
+var RESPALDOS_ = 20, CELDA_MAX_ = 49000; // días que se conservan · Sheets no acepta más de 50,000 caracteres por celda
+
+/** { hoy, dia, filas, url }: el último respaldo que se guardó (sin dia si todavía no hay). */
+function respaldoEstado_() { var e = JSON.parse(props_().getProperty('RESPALDO') || '{}'); e.hoy = todayKey_(); return e; }
+/**
+ * req.filas = [[encabezados], [lead], …]. Escribe la pestaña de hoy en «Respaldo CRM Bebo y Mike», un archivo privado en el Drive de la cuenta que implementó
+ * este script, y borra de ahí las de más de 20 días de trabajo. El archivo de Invicta no se toca.
+ */
+function respaldo_(req) {
+  var filas = req.filas || [], e = respaldoEstado_(), ss = null, inicial = null;
+  if (filas.length < 2) throw new Error('No hay leads para respaldar');
+  if (e.id) { try { ss = SpreadsheetApp.openById(e.id); } catch (x) { /* borraron el archivo: se crea otro */ } }
+  if (!ss) { ss = SpreadsheetApp.create('Respaldo CRM Bebo y Mike'); inicial = ss.getSheets()[0]; }
+  var n = filas[0].length, sh = ss.getSheetByName(e.hoy);
+  if (sh) sh.clear(); else sh = ss.insertSheet(e.hoy, 0);
+  if (sh.getMaxRows() < filas.length) sh.insertRowsAfter(sh.getMaxRows(), filas.length - sh.getMaxRows());
+  if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
+  sh.getRange(1, 1, filas.length, n).setNumberFormat('@').setValues(filas.map(function (r) {
+    return r.map(function (v) { v = String(v === null || v === undefined ? '' : v); return texto_(v.length > CELDA_MAX_ ? v.substring(0, CELDA_MAX_) + '… (recortado)' : v); });
+  }));
+  sh.setFrozenRows(1);
+  if (inicial) ss.deleteSheet(inicial); // la hoja en blanco con la que nace el archivo
+  ss.getSheets().filter(function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s.getName()); })
+    .sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; }).slice(RESPALDOS_).forEach(function (s) { ss.deleteSheet(s); });
+  props_().setProperty('RESPALDO', JSON.stringify({ id: ss.getId(), dia: e.hoy, filas: filas.length - 1, url: ss.getUrl() }));
+  return respaldoEstado_();
 }
 
 // ====== HOJA -> CRM ======

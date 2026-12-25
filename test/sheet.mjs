@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as fs from './fake_fs.js';
-import { createApi } from '../public/core.js';
+import { createApi, respaldoFilas } from '../public/core.js';
 import { createSheetSync } from '../public/sheet.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -19,14 +19,15 @@ class Sheet {
   getMaxRows() { return this.g.length; } getMaxColumns() { return this.g[0].length; }
   insertRowsAfter(_, n) { for (let i = 0; i < n; i++) this.g.push(Array(this.getMaxColumns()).fill('')); }
   insertColumnsAfter(_, n) { this.g.forEach((r) => { for (let i = 0; i < n; i++) r.push(''); }); }
-  hideColumns() {}
+  hideColumns() {} setFrozenRows() {}
+  clear() { this.g = this.g.map((r) => r.map(() => '')); return this; }
   copyTo(ss) { const s = new Sheet('Copia de ' + this.name, ss, this.g.length, this.getMaxColumns()); s.g = this.g.map((r) => r.slice()); s.dv = this.dv; s.strict = this.strict ? Object.assign({}, this.strict) : null; ss.sheets.push(s); return s; }
   getRange(r, c, nr = 1, nc = 1) {
     const s = this, cell = (i, j) => { while (s.g.length < r + i) s.g.push(Array(s.getMaxColumns()).fill('')); return [r - 1 + i, c - 1 + j]; };
     const self = {
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const [a, b] = cell(i, j); return s.g[a][b]; })),
       getValue: () => s.g[r - 1][c - 1],
-      setValues: (vs) => { if (s.strict) vs.forEach((row) => row.forEach((v, j) => { const col = c - 1 + j, ok = s.strict[col]; if (ok && String(v).trim() && ok.indexOf(v) === -1) throw new Error('The data you entered in cell violates the data validation rules'); })); vs.forEach((row, i) => row.forEach((v, j) => { const [a, b] = cell(i, j); s.g[a][b] = v; })); return self; },
+      setValues: (vs) => { if (s.strict) vs.forEach((row) => row.forEach((v, j) => { const col = c - 1 + j, ok = s.strict[col]; if (ok && String(v).trim() && ok.indexOf(v) === -1) throw new Error('The data you entered in cell violates the data validation rules'); })); vs.forEach((row, i) => row.forEach((v, j) => { const [a, b] = cell(i, j); s.g[a][b] = escrito(v); })); return self; },
       setValue: (v) => { s.g[r - 1][c - 1] = v; return self; },
       setFormula: (f) => { s.g[r - 1][c - 1] = f; return self; },
       clearDataValidations: () => { s.strict = null; return self; }, setFontWeight: () => self, setNumberFormat: () => self, copyTo: () => self,
@@ -35,6 +36,11 @@ class Sheet {
     return self;
   }
 }
+// como Sheets: un texto que empieza por = se vuelve fórmula, salvo que lleve un apóstrofo delante (que no se guarda)
+const escrito = (v) => (typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : v[0] === '=' ? '#FÓRMULA ' + v : v);
+const archivos = {}; // los que crea el script (el respaldo)
+const creaArchivo = (nombre) => { const id = 'arch' + (Object.keys(archivos).length + 1), a = { sheets: [], nombre, getId: () => id, getUrl: () => 'https://docs.google.com/spreadsheets/d/' + id + '/edit', getSheets() { return this.sheets.slice(); }, getSheetByName(n) { return this.sheets.find((s) => s.name === n) || null; },
+  insertSheet(n, i) { if (this.getSheetByName(n)) throw new Error('Ya existe'); const s = new Sheet(n, this, 1000, 26); this.sheets.splice(i, 0, s); return s; }, deleteSheet(s) { if (this.sheets.length < 2) throw new Error('No se puede borrar la única hoja'); this.sheets.splice(this.sheets.indexOf(s), 1); } }; a.sheets.push(new Sheet('Hoja 1', a, 1000, 26)); return (archivos[id] = a); };
 const ss = { sheets: [], getName: () => 'Reporte Invicta', getSheets() { return this.sheets; }, getSheetByName(n) { return this.sheets.find((s) => s.name === n) || null; } };
 const mk = (n) => { const s = new Sheet(n, ss); ss.sheets.push(s); return s; };
 const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -58,7 +64,7 @@ const fmt = (d, p) => p.replace('h:mma', (d.getHours() % 12 || 12) + ':' + pad(d
 let fetchCalls = 0;
 const PROPS = {}; // propiedades del script: la clave del enlace del dealer y lo que ha marcado
 Object.assign(globalThis, {
-  SpreadsheetApp: { openById: () => ss, DataValidationCriteria: { VALUE_IN_LIST: 'LIST', VALUE_IN_RANGE: 'RANGE' }, CopyPasteType: { PASTE_FORMAT: 1 } },
+  SpreadsheetApp: { openById: (id) => { if (id === INVICTA_ID) return ss; if (!archivos[id]) throw new Error('Falta el documento ' + id); return archivos[id]; }, create: creaArchivo, DataValidationCriteria: { VALUE_IN_LIST: 'LIST', VALUE_IN_RANGE: 'RANGE' }, CopyPasteType: { PASTE_FORMAT: 1 } },
   Session: { getScriptTimeZone: () => 'America/Managua' },
   Utilities: { formatDate: (d, tz, p) => fmt(d, p), base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'),
     computeDigest: (a, s) => crypto.createHash('sha256').update(s).digest(), DigestAlgorithm: { SHA_256: 1 }, getUuid: () => crypto.randomUUID() },
@@ -324,6 +330,29 @@ console.log('eliminar en la hoja OK');
   // cambiar el enlace: el anterior deja de funcionar
   const vieja0 = clave; clave = post({ token: tok, action: 'claveCitas', nueva: true }).result.clave; assert.notStrictEqual(clave, vieja0); assert.ok(pagina('citas').ok); assert.match(post({ action: 'citas', clave: vieja0 }).error, /ya no funciona/);
   console.log('enlace del dealer OK');
+}
+
+// ---- respaldo: una copia diaria en un archivo aparte ----
+{
+  const pide = (action, mas) => post(Object.assign({ token: 'tok:jlopez@invictabp.com', action }, mas)), leads = (await api.getBootstrap()).leads, filas = respaldoFilas(leads), n = filas[0].length, foto = JSON.stringify(ss.sheets.map((s) => [s.name, s.g]));
+  const lee = (s) => s.g.filter((r) => r.some((v) => v !== '')).map((r) => r.slice(0, n)), pestanas = (id) => archivos[id].sheets.map((s) => s.name);
+  assert.deepStrictEqual(pide('respaldoEstado').result, { hoy }); for (const a of ['respaldo', 'respaldoEstado']) assert.strictEqual(post({ action: a, filas, clave: JSON.parse(JSON.stringify(PROPS)).CLAVE_CITAS }).auth, true, 'sin sesión no se ve ni se guarda');
+  assert.match(pide('respaldo', { filas: filas.slice(0, 1) }).error, /No hay leads/); assert.strictEqual(Object.keys(archivos).length, 0);
+  let r = pide('respaldo', { filas }).result; assert.deepStrictEqual([r.dia, r.filas, r.url], [hoy, leads.length, 'https://docs.google.com/spreadsheets/d/' + r.id + '/edit']); assert.strictEqual(archivos[r.id].nombre, 'Respaldo CRM Bebo y Mike');
+  assert.deepStrictEqual(pestanas(r.id), [hoy], 'sin la hoja en blanco del principio'); assert.deepStrictEqual(lee(archivos[r.id].sheets[0]), filas); assert.strictEqual(pide('respaldoEstado').result.dia, hoy);
+  // el mismo día reemplaza la copia (sin dejar filas de la anterior); un texto enorme se recorta y uno que parece fórmula queda como texto
+  const raro = filas[1].slice(); raro[1] = '=IMPORTXML("https://x.example","//a")'; raro[2] = 'x'.repeat(60000); raro[3] = "'Tito'";
+  assert.strictEqual(pide('respaldo', { filas: [filas[0], raro] }).result.id, r.id); const l = lee(archivos[r.id].sheets[0]); assert.strictEqual(l.length, 2); assert.deepStrictEqual([l[1][1], l[1][3]], [raro[1], raro[3]]); assert.ok(l[1][2].length < 50000 && /recortado\)$/.test(l[1][2]));
+  // conserva los últimos 20 días y no toca otras pestañas que alguien haya agregado
+  archivos[r.id].insertSheet('Mis notas', 0); const real = globalThis.todayKey_;
+  try { for (let i = 1; i <= 24; i++) { const k = '2027-03-' + pad(i); globalThis.todayKey_ = () => k; pide('respaldo', { filas }); } } finally { globalThis.todayKey_ = real; }
+  const p = pestanas(r.id); assert.ok(p.length === 21 && p.includes('Mis notas') && p[0] === '2027-03-24' && p.includes('2027-03-05') && !p.includes('2027-03-04') && !p.includes(hoy));
+  // si borran el archivo, crea otro
+  delete archivos[r.id]; const r2 = pide('respaldo', { filas }).result; assert.ok(archivos[r2.id] && pestanas(r2.id).join() === hoy);
+  assert.strictEqual(JSON.stringify(ss.sheets.map((s) => [s.name, s.g])), foto, 'el archivo de Invicta no cambia');
+  // un nombre escrito como fórmula tampoco se ejecuta en la hoja de Invicta
+  const f = await api.createLead({ nombre: '=HYPERLINK("https://x.example","Premio")', whatsapp: '7875550199' }); sync.mark([f.id]); await sync.flush(false); assert.strictEqual(tab.g.find((x) => x[16] === f.id)[1], f.nombre);
+  console.log('respaldo OK');
 }
 
 // ---- falla de red / estado pendiente se conserva ----

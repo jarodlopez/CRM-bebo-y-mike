@@ -790,3 +790,20 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const s = (await a.aplicarMarcas({ [q.id]: { v: 'si', t: t2, b: 1 } }))[0]; assert.deepStrictEqual([s.asistencia, s.cierre], [SI, ''], 'corrigió «Compró» por «Asistió»');
   console.log('asistencia y marcas del dealer OK');
 }
+
+// --- respaldo: importarlo en una base vacía devuelve los mismos leads completos; donde ya están no cambia nada
+{
+  const { respaldoFilas } = await import('../public/core.js'), q = (v) => (/[",\n\r;]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v), aCsv = (F) => '\ufeff' + F.map((r) => r.map(q).join(',')).join('\r\n');
+  const nueva = async (n) => { const fs = await import('./fake_fs.js?' + n), a = createApi({ fs, db: {}, getEmail: () => 'yo@x.com' }); await a.getBootstrap(); return { fs, a, leads: async () => (await a.getBootstrap()).leads.slice().sort((x, y) => (x.id < y.id ? -1 : 1)) }; };
+  const A = await nueva('respA'), a = A.a, dK = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); };
+  const u = await a.createLead({ nombre: 'Uno "Comillas", Prueba', whatsapp: '7875550411', correo: 'uno@example.com' }); await a.registrarIntento(u.id, 'Llamada', 'No contestó'); await a.registrarIntento(u.id, 'WhatsApp', 'Respondió'); await a.addNote(u.id, 'dice; que, "sí"');
+  await a.updateLead(u.id, { etapa: 'Confirmación de cita', citaFecha: dK(1) + 'T10:00', pfCuando: 'Este mes', pfPronto: '$2,000', prioridad: 'Alta', etiquetas: 'ad_id.123, VIP' }); await a.addTarea(u.id, { tipo: 'WhatsApp', fecha: dK(1), hora: '09:30', nota: 'mandar fotos' });
+  const d = await a.createLead({ nombre: 'Dos Prueba', whatsapp: '7875550411' }); await a.createLead({ nombre: 'Dos Prueba', whatsapp: '7875550413' }); Object.assign(A.fs.store.data.leads[d.id], { cargado: dK(-40), reactivado: 'Sí', asisAnt: 'NO 🚫', etapaDesde: dK(-9) }); await a.getBootstrap();
+  const antes = await A.leads(), csv = aCsv(respaldoFilas(antes)); assert.strictEqual(antes.length, 3); assert.match(csv, /^\ufeffFecha de creación,Nombre,/); assert.match(csv, new RegExp(dK(1) + ' WhatsApp mandar fotos'));
+  const B = await nueva('respB'); let r = await B.a.importCsv(csv); assert.deepStrictEqual([r.importados, r.actualizados], [3, 0]); assert.deepStrictEqual(await B.leads(), antes, 'vuelven iguales, también los que comparten teléfono o nombre');
+  r = await a.importCsv(csv); assert.deepStrictEqual([r.importados, r.actualizados], [0, 0]); assert.deepStrictEqual(await A.leads(), antes);
+  await a.updateLead(d.id, { vehiculo: 'Mirage' }); await a.deleteLeads([u.id]); r = await a.importCsv(csv); assert.deepStrictEqual([r.importados, r.actualizados], [1, 0], 'solo vuelve el que se borró'); assert.strictEqual((await A.leads()).find((l) => l.id === d.id).vehiculo, 'Mirage', 'y no devuelve los demás a como estaban');
+  // una celda dañada o recortada no impide importar
+  const F = respaldoFilas(antes); F.slice(1).forEach((f) => { f[f.length - 1] = f[f.length - 1].slice(0, 9); }); const C = await nueva('respC'); r = await C.a.importCsv(aCsv(F)); assert.strictEqual(r.importados, 3); assert.strictEqual((await C.leads()).find((l) => l.id === u.id).intentos, 2);
+  console.log('respaldo OK');
+}

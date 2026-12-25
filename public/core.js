@@ -209,6 +209,27 @@ export const CSV_HEADERS = {
   'Reactivación': 'reactivado', 'Asistencia': 'asistencia', 'Cierre - Pago': 'cierre',
   'Cuándo compra': 'pfCuando', 'Forma de pago': 'pfPago', 'Crédito': 'pfCredito', 'Pronto': 'pfPronto', 'Mensualidad': 'pfMensual', 'Trade-in': 'pfTrade'
 };
+// respaldo: las columnas de arriba (con las que se puede volver a importar), tres para leer y, en «Datos del CRM», lo que no tiene columna propia
+const DATOS_CRM = 'Datos del CRM', RESTO = FIELDS.concat(NUMS).filter((k) => Object.values(CSV_HEADERS).indexOf(k) === -1);
+/** Todos los leads completos: [encabezados, …filas]. Importar el respaldo devuelve los leads que falten tal como estaban. */
+export function respaldoFilas(leads) {
+  const H = Object.keys(CSV_HEADERS);
+  return [H.concat('Cargado al CRM', 'Intentos', 'Tareas pendientes', DATOS_CRM)].concat(leads.map((l) => {
+    const x = {}, tareas = l.tareas || [];
+    RESTO.forEach((k) => { if (l[k]) x[k] = l[k]; });
+    if (tareas.length) x.tareas = tareas;
+    return H.map((h) => str(l[CSV_HEADERS[h]])).concat(str(l.cargado), str(l.intentos), tareas.filter((t) => !t.hecha).map((t) => str(t.fecha) + ' ' + str(t.tipo) + ' ' + str(t.nota)).join(' | '), JSON.stringify(x));
+  }));
+}
+/** «Datos del CRM» de una fila -> campos del lead ({} si el archivo no es un respaldo o la celda está dañada). */
+function datosCrm(t) {
+  const o = {}; let x = null;
+  try { x = JSON.parse(t); } catch (e) { /* no es un respaldo */ }
+  if (!x || typeof x !== 'object') return o;
+  RESTO.forEach((k) => { if (x[k]) o[k] = NUMS.indexOf(k) === -1 ? str(x[k]) : Number(x[k]) || 0; });
+  if (Array.isArray(x.tareas)) o.tareas = x.tareas.filter((t) => t && t.id);
+  return o;
+}
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 // ---------- fechas ----------
@@ -896,7 +917,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
       await loadLeads();
       const ops = [], ids = [];
       let importados = 0, actualizados = 0, omitidos = 0, vacios = 0;
-      const seen = new Set();
+      const seen = new Set(), iDatos = head.indexOf(DATOS_CRM);
       // ya existentes: por ID, por teléfono (últimos 10 dígitos), por correo o por nombre
       const idx = { tel: new Map(), mail: new Map(), name: new Map() };
       const indexar = (l) => {
@@ -915,7 +936,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const porNombre = idx.name.get(normName(g('nombre')));
         const t10 = tel10(g('telefono') || g('whatsapp')), m0 = g('correo').toLowerCase();
         const choca = porNombre && otraPersona(porNombre, t10, m0); // mismo nombre pero otro teléfono/correo = otra persona
-        const dup = cache.get(id) || idx.tel.get(t10) || idx.mail.get(m0) || (choca ? null : porNombre);
+        const dup = cache.get(id) || (iDatos !== -1 && g('id') ? null : idx.tel.get(t10) || idx.mail.get(m0) || (choca ? null : porNombre)); // en un respaldo manda el CRM ID: así vuelven también los que comparten teléfono o nombre
         if (dup) { // ya está en el CRM: se pone la fecha de creación real y se completa lo que le falte (no se pisa nada más)
           const p = {};
           if (g('fecha') && g('fecha') !== dup.fecha) p.fecha = g('fecha');
@@ -928,6 +949,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         d.etapa = normStage(d.etapa);
         d.cargado = dayKey(new Date()); // día en que se carga, aunque el lead sea de hace semanas
         d.intentos = (d.historial.match(/\] [^:\n]+: (Llamada|WhatsApp|Email): /g) || []).length;
+        if (iDatos !== -1) Object.assign(d, datosCrm(r[iDatos])); // viene de un respaldo: vuelve como estaba
         ops.push(['set', doc(db, 'leads', id), d]);
         const nuevo = toLead(id, d); cache.set(id, nuevo); indexar(nuevo);
         ids.push(id);

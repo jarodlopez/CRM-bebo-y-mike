@@ -71,6 +71,7 @@
     <button class="btn" data-mgo="seq" title="Pasos de seguimiento, mensajes de WhatsApp, guiones de llamada y reglas automáticas">Secuencias y mensajes</button>
     <button class="btn" data-mgo="cli" title="Lo que ve la dueña del dealer y su enlace público">Vista clienta</button>
     <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
+    <a class="btn hide" id="bkpAuto" target="_blank" rel="noopener" title="Copia diaria de todos los leads en un archivo privado de tu Google Drive">Ver respaldo automático</a>
   </div></div>
   <button class="btn p" id="newBtn">+ Nuevo lead</button>
 </header>
@@ -216,7 +217,7 @@ function load(todo){ // todo = botón «Recargar»: vuelve a leer también la bi
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
-    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();
+    buildFilters();render();marcaCarga();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=function(){load(true)}});
 }
 function marcaCarga(){var d=new Date(LOADED),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);$('reload').textContent='Recargar · '+S.leads.length+' leads · '+h}
@@ -1168,7 +1169,7 @@ function alertas(venc){
   var st=typeof sinTocar==='function'?S.leads.filter(sinTocar):[],nun=st.filter(function(l){return !String(l.ultimoContacto||'').trim()}).length;
   if(st.length)A.push({k:'st',c:'a',i:'clock',n:'Más de 3 días sin tocar',t:st.length+(st.length===1?' lead lleva':' leads llevan')+' más de 3 días sin tocar',s:(nun?nun+(nun===1?' nunca se ha contactado. ':' nunca se han contactado. '):'')+'Sin gestión reciente y sin un seguimiento programado.',L:st.sort(function(a,b){return leadScore(b).v-leadScore(a).v})});
   if(typeof alertasExtra==='function')A=A.concat(alertasExtra());
-  var bk=lsGet('bkp_last');
+  var bk=[lsGet('bkp_last'),lsGet('bkp_auto')].filter(Boolean).sort().pop(); // el que descargaste o el automático
   if(!bk||bk<ymd(new Date(Date.now()-7*864e5)))A.push({k:'bk',c:'b',i:'copy',n:'Descargar respaldo',t:bk?'Hace más de una semana que no descargas un respaldo':'Aún no has descargado un respaldo de los leads',s:'Un CSV con todos los leads, por si acaso. Toma un segundo.',bk:1});
   S.alertas=A.sort(function(a,b){return 'rab'.indexOf(a.c)-'rab'.indexOf(b.c)}); // lo urgente primero
   return alPinta();
@@ -2127,20 +2128,32 @@ $('sheet').addEventListener('click',function(e){
 $('mmPop').addEventListener('click',function(e){var b=e.target.closest('[data-mgo]');if(!b)return;var t=document.querySelector('nav button[data-v="'+b.dataset.mgo+'"]');if(t)t.click();$('mmPop').classList.add('hide')});
 $('mmBtn').onclick=function(e){e.stopPropagation();$('mmPop').classList.toggle('hide')};
 document.addEventListener('click',function(){$('mmPop').classList.add('hide')});
-var BKP_COLS=[['Fecha de creación','fecha'],['Nombre','nombre'],['Correo electrónico','correo'],['Origen','origen'],['Formulario','formulario'],['Canal','canal'],['Etapa','etapa'],['Propietario','propietario'],['Etiquetas','etiquetas'],['Teléfono','telefono'],['Número de teléfono secundario','telefono2'],['Número de WhatsApp','whatsapp'],['Prioridad','prioridad'],['Último contacto','ultimoContacto'],['Próximo seguimiento','proximo'],['Historial','historial'],['CRM ID','id'],['Vehículo de interés','vehiculo'],['Fecha y hora de la cita','citaFecha'],['Próxima acción','proxAccion'],['Reactivación','reactivado'],['Asistencia','asistencia'],['Cierre - Pago','cierre'],['Cargado al CRM','cargado'],['Intentos','intentos'],['Tareas pendientes',function(l){return (l.tareas||[]).filter(function(t){return !t.hecha}).map(function(t){return (t.fecha||'')+' '+(t.tipo||'')+' '+(t.nota||'')}).join(' | ')}]];
 function bkpCsv(leads){
   function q(v){v=v==null?'':String(v);return /[",\n\r;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
-  var rows=[BKP_COLS.map(function(c){return q(c[0])}).join(',')];
-  leads.forEach(function(l){rows.push(BKP_COLS.map(function(c){return q(typeof c[1]==='function'?c[1](l):l[c[1]])}).join(','))});
-  return '\ufeff'+rows.join('\r\n');
+  return '\ufeff'+respaldoFilas(leads).map(function(r){return r.map(q).join(',')}).join('\r\n');
+}
+/* respaldo automático: la primera vez que se abre el CRM en el día se guarda una copia de todos los leads en un archivo privado de Google.
+   Los leads ya están en memoria: no consume lecturas. */
+function respaldoAuto(){
+  if(!LOADED||document.hidden||S.sinResp||!S.leads.length||lsGet('bkp_auto')===today())return respaldoPinta();
+  window.api.respaldar(S.leads).then(function(r){if(!r.dia)return;lsSet('bkp_auto',today());lsSet('bkp_url',r.url||'');respaldoPinta();bkpListo()})
+    .catch(function(e){if(hojaVieja(e))S.sinResp=true}); // sin conexión: se intenta la próxima vez
+}
+function respaldoPinta(){
+  var d=lsGet('bkp_auto'),u=lsGet('bkp_url')||'',a=$('bkpAuto');if(!d||!/^https:/.test(u))return;
+  a.href=u;a.textContent='Ver respaldo automático · '+(d===today()?'hoy':fCorta(d));a.classList.remove('hide');
+}
+/* ya hay respaldo: se quita el aviso del Inicio */
+function bkpListo(){
+  S.alertas=(S.alertas||[]).filter(function(a){return a.k!=='bk'});
+  var al=document.querySelector('.al-i[data-al="bk"]');if(al)al.closest('.al').outerHTML=alPinta();
 }
 $('bkpBtn').onclick=function(){
   if(!S.leads.length){toast('No hay leads cargados');return}
   var b=new Blob([bkpCsv(S.leads)],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download='Respaldo leads Bebo y Mike '+ymd(new Date())+'.csv';
   document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
-  toast('Respaldo descargado: '+S.leads.length+' leads');lsSet('bkp_last',ymd(new Date()));
-  var al=document.querySelector('.al-i[data-al="bk"]');if(al)al.remove();
+  toast('Respaldo descargado: '+S.leads.length+' leads');lsSet('bkp_last',ymd(new Date()));bkpListo();
 };
 $('pasteBtn').onclick=function(){$('pasteData').value='';$('pasteInfo').textContent='';$('pasteModal').classList.remove('hide');$('pasteData').focus()};
 $('pasteCancel').onclick=function(){$('pasteModal').classList.add('hide')};

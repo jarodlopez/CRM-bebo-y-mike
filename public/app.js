@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendP
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc, getDocs, query, where, writeBatch, increment, onSnapshot }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { createApi, segPendiente, tareaViva, citaViva, topeLlamadas, llamadasSinResp, waPrimero, conWaPrimero, intentosDe, horasLlamada, otraHora, primerContacto, FRANJAS } from "./core.js";
+import { createApi, segPendiente, tareaViva, citaViva, topeLlamadas, llamadasSinResp, waPrimero, conWaPrimero, intentosDe, horasLlamada, otraHora, primerContacto, respaldoFilas, FRANJAS } from "./core.js";
 import { createSheetSync } from "./sheet.js";
 import { SHEET_URL } from "./hoja-url.js";
 
@@ -97,6 +97,8 @@ core.moverReactivacion = (dry) => sheet.moverReactivacion(dry);
 // Citas del dealer: la clave de su enlace (nueva = la anterior deja de funcionar) y lo que haya marcado desde ahí
 core.claveCitas = async (nueva) => (await sheet.accion('claveCitas', { nueva: !!nueva })).clave;
 core.traerMarcas = async () => core.aplicarMarcas((await sheet.accion('marcas')).marcas);
+// Respaldo automático: el script dice si ya hay uno de hoy; si no, se le mandan todos los leads (los que ya están en pantalla)
+core.respaldar = async (leads) => { const e = await sheet.accion('respaldoEstado'); return e.dia === e.hoy ? e : sheet.accion('respaldo', { filas: respaldoFilas(leads) }); };
 // Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
 const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id],
   bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0], traerMarcas: (r) => r.map((l) => l.id) };
@@ -104,7 +106,7 @@ const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: 
 // La interfaz llama a window.api.<función>(...) y recibe una promesa
 window.api = {};
 // las mismas reglas de la cola: qué seguimiento, tarea y cita siguen en pie, cuántas llamadas van sin respuesta y a qué hora conviene llamar
-Object.assign(window, { segPend: segPendiente, tareaViva, citaViva, topeLlamadas, llamadasSinResp, waPrimero, conWaPrimero, intentosDe, horasLlamada, otraHora, primerContacto, FRANJAS });
+Object.assign(window, { segPend: segPendiente, tareaViva, citaViva, topeLlamadas, llamadasSinResp, waPrimero, conWaPrimero, intentosDe, horasLlamada, otraHora, primerContacto, respaldoFilas, FRANJAS });
 Object.keys(core).forEach((k) => {
   window.api[k] = async (...args) => {
     try {
