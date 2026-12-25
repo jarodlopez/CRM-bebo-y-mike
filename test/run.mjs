@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, intentosDe, llamadasSinResp, horasLlamada, otraHora, primerContacto } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, waPrimero, intentosDe, llamadasSinResp, horasLlamada, otraHora, primerContacto } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -717,17 +717,21 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   { const base = CONFIG.SECUENCIA, wa = conWaPrimero(base); assert.deepStrictEqual(wa.slice(0, 2).map((x) => [x.canal, !!x.siNoResp, x.p || '']), [['WhatsApp', false, 'wa_primero'], ['Llamada', true, '']]); assert.deepStrictEqual(wa.slice(2), base.slice(2)); assert.strictEqual(base[0].canal, 'Llamada', 'la secuencia guardada no cambia');
     const mia = [{ dia: 0, canal: 'WhatsApp', t: 'Hola' }, { dia: 0, canal: 'Llamada', t: 'Llamar' }], solo = [{ dia: 0, canal: 'Llamada' }, { dia: 2, canal: 'WhatsApp' }]; assert.strictEqual(conWaPrimero(mia), mia); assert.strictEqual(conWaPrimero(solo), solo);
     assert.strictEqual(conWaPrimero([{ dia: 0, canal: 'Llamada' }, { dia: 0, canal: 'WhatsApp', p: 'wa_e_Nuevo' }])[0].p, 'wa_e_Nuevo', 'si elegiste otro mensaje, se usa ese'); }
+  { const hoyF = '0'.concat(new Date().getMonth() + 1).slice(-2) + '/01/' + new Date().getFullYear() + ' 9:00am', x = { fecha: hoyF, whatsapp: '7875550001', historial: '' }; assert.deepStrictEqual([x, Object.assign({ ultRespuesta: dK(0) }, x), Object.assign({ reintegro: dK(0) }, x), Object.assign({}, x, { whatsapp: '' })].map((l) => waPrimero(l)), [true, false, false, false], 'solo al nuevo que no ha respondido'); }
   // 2) tope: con 3 llamadas seguidas sin respuesta no se piden más, se sigue por WhatsApp
   { const c = JSON.parse(JSON.stringify(a.getSecuencias())); c.secuencias.push({ id: 'corta', nombre: 'Corta', pasos: [{ dia: 0, canal: 'WhatsApp', t: 'Hola' }, { dia: 0, canal: 'Llamada', t: 'Llamar' }] }); await a.setSecuencias(c); }
   const tres = (n) => [[n, 'WhatsApp', 'Sin respuesta'], [n, 'Llamada', 'No contestó'], [n, 'Llamada', 'Buzón de voz'], [n + 1, 'Llamada', 'No contestó']], todo = tres(-12).concat([[-9, 'WhatsApp', 'Sin respuesta'], [-5, 'WhatsApp', 'Sin respuesta']]);
   const t1 = await mk('T Paso', { cargado: dK(-7) }, tres(-7).concat([[-4, 'WhatsApp', 'Sin respuesta']])), t2 = await mk('T Seguimiento', { proximo: dK(0) }, todo), t3 = await mk('T Rescate', { cargado: dK(-6), secuencia: 'corta' }, tres(-6));
   const t4 = await mk('T Responde', {}, todo.concat([[-3, 'WhatsApp', 'Respondió']])), t5 = await mk('T Mi tarea', { tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(0), nota: 'quedamos en hablar', hecha: false, por: 'yo@x.com' }] }, todo);
   const t6 = await mk('T Dos', { proximo: dK(0) }, [[-12, 'WhatsApp', 'Sin respuesta'], [-12, 'Llamada', 'No contestó'], [-11, 'Llamada', 'No contestó'], [-9, 'WhatsApp', 'Sin respuesta'], [-7, 'WhatsApp', 'Sin respuesta'], [-5, 'WhatsApp', 'Sin respuesta']]);
+  const t7 = await mk('T Contestó', {}, [[-6, 'WhatsApp', 'Sin respuesta'], [-5, 'Llamada', 'Contestó']]);
   q = await cola();
   assert.deepStrictEqual(q(t1), ['pendiente', 'WhatsApp', 'WhatsApp', 'Día 7: WhatsApp de cierre o programar contacto futuro', 'wa_cierre'], 'la llamada del día 5 se salta');
   assert.deepStrictEqual(q(t2).slice(0, 4), ['pendiente', 'WhatsApp', 'WhatsApp', 'Seguimiento programado · ya van 3 llamadas sin respuesta']);
   assert.deepStrictEqual(q(t3).slice(0, 4), ['pendiente', 'WhatsApp', 'WhatsApp', 'Sin tocar hace 5 días · ya van 3 llamadas sin respuesta']);
   assert.deepStrictEqual(q(t4).slice(0, 3), ['pendiente', 'Llamar', 'Llamada'], 'si respondió, la cuenta vuelve a cero'); assert.strictEqual(llamadasSinResp(L()[t4]), 0);
+  assert.ok(q(t7)[0] === 'pendiente' && !/primer contacto/.test(q(t7)[3]) && q(t7)[4] !== 'wa_primero', 'a quien ya contestó no se le manda el mensaje de primer contacto: ' + q(t7));
+  assert.strictEqual(llamadasSinResp({ ultRespuesta: '2026-12-05', historial: ['15:00|No contestó', '11:00|Contestó', '10:00|No contestó', '09:00|Buzón de voz'].map((x) => '[05/12/2026 ' + x.split('|')[0] + '] yo@x.com: Llamada: ' + x.split('|')[1]).join('\n') }), 1, 'el mismo día en que contestó, solo cuentan las de después');
   assert.deepStrictEqual(q(t5).slice(0, 3), ['pendiente', 'Llamar', 'Llamada'], 'una llamada que anotaste tú se respeta');
   assert.deepStrictEqual(q(t6).slice(1, 3), ['Llamar', 'Llamada'], 'con 2 llamadas todavía se llama');
   await reglas({ topeLlamadas: false }); q = await cola(); assert.deepStrictEqual([q(t1).slice(1, 4), q(t2)[1], q(t3).slice(1, 4)], [['Llamar', 'Llamada', 'Día 5: Llamar'], 'Llamar', ['WhatsApp', 'WhatsApp', 'Sin tocar hace 5 días']], 'la regla se puede apagar'); await reglas({ topeLlamadas: true });
@@ -748,8 +752,8 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
     const r = primerContacto([
       L4(d, [['01', 'WhatsApp', 'Respondió']], { citaFecha: '2026-12-09T10:00' }), L4(d, [['01', 'WhatsApp', 'Sin respuesta'], ['02', 'Llamada', 'No contestó'], ['06', 'Llamada', 'Contestó']]),
       L4(d, [['01', 'Email', 'Respondió'], ['01', 'Llamada', 'No contestó'], ['02', 'Llamada', 'Buzón de voz'], ['03', 'WhatsApp', 'Respondió']], { etapa: 'Ganado' }),
-      L4(d, [['12', 'Llamada', 'Contestó']]), L4(d, []), L4('10/01/2026 9:00am', [['01', 'WhatsApp', 'Respondió']])], '2026-11-15', '2026-12-14');
-    assert.deepStrictEqual(r, { WhatsApp: { n: 2, resp: 1, cita: 1, ll: 1 }, Llamada: { n: 1, resp: 1, cita: 1, ll: 2 }, enPlazo: 1 }); }
+      L4(d, [['12', 'Llamada', 'Contestó']]), L4(d, [['11', 'WhatsApp', 'Respondió']]), L4(d, []), L4('10/01/2026 9:00am', [['01', 'WhatsApp', 'Respondió']])], '2026-11-15', '2026-12-14');
+    assert.deepStrictEqual(r, { WhatsApp: { n: 2, resp: 1, cita: 1, ll: 1 }, Llamada: { n: 1, resp: 1, cita: 1, ll: 2 }, enPlazo: 2 }); }
   console.log('tope de llamadas, WhatsApp primero, mejor hora y primer contacto OK');
 }
 
