@@ -102,6 +102,15 @@ export function tareaViva(l, t, hoy) {
   const ui = diaDe(l.ultIntento), mismo = str(l.ultResultado).indexOf(t.tipo + ':') === 0;
   return !(t.fecha < hoy && mismo && (t.nota === NOTA_AGENDAR ? ui > t.fecha : ui >= t.fecha));
 }
+/** Lo que se le pasó de fecha a un lead: su próximo seguimiento (si nadie lo ha contactado desde entonces) o una tarea sin hacer; lo más viejo primero. null = nada vencido.
+ *  Con una cita por delante, el seguimiento anterior ya cumplió su función. */
+export function vencidoDe(l, hoy) {
+  hoy = hoy || dayKey(new Date());
+  const cf = citaViva(l), px = cf > hoy || (cf === hoy && !str(l.asistencia).trim()) ? '' : segPendiente(l);
+  return (px && px < hoy ? [{ fecha: px, tipo: 'Seguimiento' }] : [])
+    .concat((l.tareas || []).filter((t) => t.fecha < hoy && tareaViva(l, t, hoy)).map((t) => ({ fecha: t.fecha, tipo: 'Tarea' })))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null;
+}
 /** Al registrar un contacto se cierran las tareas que ya tocaban: las de ese canal, o todas si el cliente respondió. Una tarea de hoy con hora que no ha llegado se queda. */
 function cerrarTareas(tareas, tipo, texto, ahora) {
   const hoy = dayKey(ahora), h = pad(ahora.getHours()) + ':' + pad(ahora.getMinutes()), resp = EFECTIVO.test(str(texto));
@@ -1181,7 +1190,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const fk = fechaToKey(l.fecha), nuevoMes = !fk || fk.substring(0, 7) === hoy.substring(0, 7); // registrado este mes = nuevo; antes = reactivación del mes
         const tarea = (l.tareas || []).filter((x) => x.fecha <= hoy && tareaViva(l, x, hoy)).sort((a, b) => (a.fecha + a.hora < b.fecha + b.hora ? -1 : 1))[0];
         const px = conCita ? '' : segPendiente(l); // con una cita por delante, el seguimiento anterior ya cumplió su función
-        const segVenc = !!px && px < hoy, vencido = segVenc || (!!tarea && tarea.fecha < hoy), paraHoy = px === hoy, futuro = px > hoy;
+        const segVenc = !!px && px < hoy, vence = vencidoDe(l, hoy), vencido = !!vence, paraHoy = px === hoy, futuro = px > hoy;
         const tocaDia = !sig ? '' : sig.hoy ? hoy : libre > sig.desdeDia ? libre : sig.desdeDia;
         let toca = !!sig && tocaDia <= hoy && !futuro && !conCita && !marcado;
         const atraso = toca ? diasEntre(tocaDia, hoy) : 0;
@@ -1224,9 +1233,10 @@ export function createApi({ fs, db, getEmail, onLive }) {
         }
         const grupo = exito ? 'exito' : toca ? (hechoHoy ? 'sinexito' : 'pendiente') : hechoHoy || gest === hoy ? 'completo' : 'aldia';
         return { id: l.id, nombre: l.nombre, etapa: l.etapa, propietario: l.propietario, telefono: l.whatsapp || l.telefono || l.telefono2,
-          proximo: px, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, paraHoy, citaFut, intentos: l.intentos, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
-          sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, pasos, detalle: detalleIntentos(delHoy) || (marcado ? 'Completado sin registrar contacto' : ''),
-          canal: toca ? canal : '', hora: toca && canal === 'Llamada' && grupo !== 'exito' ? otraHora(l, horas) : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' ? prio : 0, motivo, motivoTxt: motivo === 'cadencia' && (!sig || !sig.m.dia) ? 'Completar el primer contacto' : MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias).replace('{d}', sig ? sig.m.dia : '') : '',
+          proximo: px, ultimo: str(l.ultimoContacto), proxAccion: l.proxAccion, vencido, vence, paraHoy, citaFut, intentos: l.intentos, tipo: nuevoMes ? 'nuevo' : 'reactivacion', hoy: delHoy.length, grupo, fecha: l.fecha, ts: fechaTs(l.fecha),
+          sugerencia: grupo === 'exito' ? '' : sugerencia, paso, dia, atraso, tarde: vence ? diasEntre(vence.fecha, hoy) : paraHoy || tarea ? 0 : atraso, // días de atraso que se muestran: los de lo vencido; lo que es para hoy no va atrasado
+          pasos, detalle: detalleIntentos(delHoy) || (marcado ? 'Completado sin registrar contacto' : ''),
+          canal: toca ? canal : '', hora: toca && canal === 'Llamada' && grupo !== 'exito' ? otraHora(l, horas) : '', plantilla, frio: !!frio && grupo !== 'exito', prio: grupo === 'pendiente' ? prio : 0, motivo, motivoTxt: motivo === 'vencido' && vence.tipo === 'Tarea' ? 'Tarea vencida' : motivo === 'cadencia' && (!sig || !sig.m.dia) ? 'Completar el primer contacto' : MOTIVO_TXT[motivo] ? MOTIVO_TXT[motivo].replace('{n}', ultDias).replace('{d}', sig ? sig.m.dia : '') : '',
           extra: toca && grupo !== 'exito' && opc.length && !arr.some((a) => a.canal === 'Email') ? 'Tiene correo: también puedes enviarle un email (opcional)' : '' };
       });
       // regla: citas de mañana → recordatorio hoy (si nadie las ha contactado hoy)

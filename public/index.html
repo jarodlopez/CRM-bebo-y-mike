@@ -656,7 +656,7 @@ function tocaTxt(l){var ci=(S.colaItems||[]).filter(function(i){return i.id===l.
   if(ci.grupo==='exito')return 'Contacto logrado hoy ';
   if(ci.grupo==='completo'||l.colaHecha===today()||(ci.grupo==='pendiente'&&hoyDe(l)>0))return 'Lo de hoy ya está hecho';
   if(ci.grupo==='aldia')return 'Hoy no toca contactarlo'+(ci.paso?' · '+esc(ci.paso):'');
-  return '<b>'+(ci.grupo==='sinexito'?'Falta hoy:':'Hoy toca:')+'</b> '+esc(String(ci.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||ci.paso)+(ci.hora?' · '+esc(horaTxt(ci.hora)):'')+(ci.atraso>0?' <span class="due">· atrasado '+ci.atraso+(ci.atraso===1?' día':' días')+'</span>':'')}
+  return '<b>'+(ci.grupo==='sinexito'?'Falta hoy:':'Hoy toca:')+'</b> '+esc(String(ci.sugerencia||'').replace(/^[^A-Za-zÁ-ú]+/,'')||ci.paso)+(ci.hora?' · '+esc(horaTxt(ci.hora)):'')+(ci.tarde>0?' <span class="due">· atrasado '+ci.tarde+(ci.tarde===1?' día':' días')+'</span>':'')}
 /* franja en la que falta probar a llamar (la calcula la cola) */
 function horaTxt(h){return h?'prueba '+h.t+': '+h.ya+' no contestó':''}
 /* Un solo paso: «WhatsApp» y «Correo» abren el chat o el correo y enseguida preguntan cómo salió; «Copiar mensaje» también. Para anotar algo que ya hiciste, o que te respondieron, está el enlace de abajo. */
@@ -1067,7 +1067,7 @@ function paintCtl(){
   var nunca=open.filter(function(l){return !(l.intentos>0)&&l.etapa===S.stages[0]});
   var nuncaMes=nunca.filter(function(l){return ymd(new Date(l._t)).substring(0,7)===mk}).length;
   var pocos=open.filter(function(l){return l.intentos>0&&l.intentos<3&&ACT.indexOf(l.etapa)>-1}).length;
-  var venc=open.filter(function(l){return segPend(l)&&l.proximo<t&&!(citaViva(l)>=t)}).length;
+  var venc=open.filter(function(l){return vencidoDe(l,t)&&![l.ultIntento,l.colaHecha].some(function(x){return String(x||'').substring(0,10)===t})}).length; // la misma cuenta del Inicio
   var h='<div class="card" style="margin-bottom:14px"><h3>Hoy</h3>';
   if(!c){el.innerHTML=h+'<span class="user">Calculando…</span></div>';return}
   var hoy=c.hoy,mes=c.mes,dur=Math.max(1,c.fin-c.inicio);
@@ -1165,7 +1165,7 @@ function alertas(venc){
   var t=today(),m=agMas(t,1),A=[];
   var cm=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===m&&l.etapa!=='Perdido'&&l.etapa!=='Ganado'&&String(l.ultimoContacto||'').substring(0,10)!==t});
   if(cm.length)A.push({k:'cm',c:'a',i:'cal',n:'Citas de mañana sin confirmar',t:cm.length+(cm.length===1?' cita de mañana sin confirmar':' citas de mañana sin confirmar'),s:'Nadie los ha contactado hoy. Confírmalas antes de que acabe el día.',L:cm});
-  if(venc.length)A.push({k:'ve',c:'r',i:'flag',n:'Seguimientos vencidos',t:venc.length+(venc.length===1?' seguimiento vencido':' seguimientos vencidos'),s:'La fecha de próximo seguimiento ya pasó.',L:venc.map(function(i){return byId(i.id)||i})});
+  if(venc.length)A.push({k:'ve',c:'r',i:'flag',n:'Seguimientos vencidos',t:venc.length+(venc.length===1?' lead con seguimiento vencido':' leads con seguimiento vencido'),s:'Ya pasó la fecha de su próximo seguimiento o de una tarea, y sigue sin hacerse.',L:venc.map(function(i){return byId(i.id)||i})});
   // la misma cuenta que se ve en Leads («Sin tocar +3 días») y la misma regla de la cola
   var st=typeof sinTocar==='function'?S.leads.filter(sinTocar):[],nun=st.filter(function(l){return !String(l.ultimoContacto||'').trim()}).length;
   if(st.length)A.push({k:'st',c:'a',i:'clock',n:'Más de 3 días sin tocar',t:st.length+(st.length===1?' lead lleva':' leads llevan')+' más de 3 días sin tocar',s:(nun?nun+(nun===1?' nunca se ha contactado. ':' nunca se han contactado. '):'')+'Sin gestión reciente y sin un seguimiento programado.',L:st.sort(function(a,b){return leadScore(b).v-leadScore(a).v})});
@@ -1182,8 +1182,8 @@ function alPinta(){
   if(!A.length)return '<div class="al-ok">'+svg('check')+'<span>Todo al día: no hay alertas.</span></div>';
   return '<div class="al"><div class="al-f">'+A.map(function(a){return '<button type="button" class="al-i '+a.c+(a===ab?' on':'')+'" data-al="'+a.k+'" title="'+esc(a.t+'. '+a.s)+'" '+(a.bk?'data-albk="1"':a.mt?'data-almt="1"':'data-alv="'+a.k+'" aria-expanded="'+(a===ab)+'"')+'>'+svg(a.i)+(a.L?'<b>'+a.L.length+'</b>':'')+'<span>'+esc(a.n)+'</span></button>'}).join('')+'</div>'+
     (ab?'<div class="al-l"><div class="al-h"><div><b>'+esc(ab.t)+'</b><small>'+esc(ab.s)+'</small></div><button type="button" class="lnk" data-alv="'+ab.k+'">Cerrar</button></div>'+
-      ab.L.slice(0,12).map(function(l){return '<div class="hm-ag" data-open="'+esc(l.id)+'"><span class="hm-dot'+(ab.c==='r'?' r':'')+'"></span><div><span>'+esc(l.nombre||'(sin nombre)')+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa||'')+
-        (ab.k==='cm'?' · cita '+esc(horaCita(l.citaFecha)):ab.k==='ve'?' · seguimiento '+esc(fSeg(l.proximo)):l.ultimoContacto?' · último contacto '+esc(fSeg(l.ultimoContacto).toLowerCase()):' · nunca contactado')+'</small></div></div>'}).join('')+
+      ab.L.slice(0,12).map(function(l){var v=ab.k==='ve'&&vencidoDe(l);return '<div class="hm-ag" data-open="'+esc(l.id)+'"><span class="hm-dot'+(ab.c==='r'?' r':'')+'"></span><div><span>'+esc(l.nombre||'(sin nombre)')+'</span><small>'+esc(owner(l))+' · '+esc(l.etapa||'')+
+        (ab.k==='cm'?' · cita '+esc(horaCita(l.citaFecha)):ab.k==='ve'?(v?' · '+v.tipo.toLowerCase()+' '+esc(fSeg(v.fecha).toLowerCase()):''):l.ultimoContacto?' · último contacto '+esc(fSeg(l.ultimoContacto).toLowerCase()):' · nunca contactado')+'</small></div></div>'}).join('')+
       (ab.L.length>12?'<div class="dim" style="padding:6px 10px">y '+(ab.L.length-12)+' más</div>':'')+'</div>':'')+'</div>';
 }
 document.addEventListener('click',function(e){
@@ -1362,7 +1362,7 @@ function renderHome(){
     var t=today(),citas=S.leads.filter(function(l){return String(l.citaFecha||'').substring(0,10)===t&&l.etapa!=='Perdido'}).sort(function(a,b){return String(a.citaFecha).localeCompare(String(b.citaFecha))});
     var ml=getMeta('llam'),ll=(ctl&&ctl.hoy&&ctl.hoy.llamadas)||0;
     function kp(ico,n,tx,sub,go,cls,ve){return '<div class="cq-kpi '+(cls||'')+'" data-go="'+go+'"'+(ve?' data-ve="'+ve+'"':'')+' style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+tx+'</span><small class="hm-s">'+sub+'</small></div></div>'}
-    function card(i){var at=i.vencido&&i.proximo?Math.max(0,diasDesde(i.proximo)):i.atraso||0,n=i.intentos||0;
+    function card(i){var at=i.tarde||0,n=i.intentos||0;
       return '<div class="hm-c" data-open="'+esc(i.id)+'"><b class="hm-nm">'+esc(i.nombre||'(sin nombre)')+'</b>'+
       '<span class="mo '+((typeof MOTIVO_CLS!=='undefined'&&MOTIVO_CLS[i.motivo])||'')+'">'+esc(i.grupo==='exito'?i.etapa:i.motivoTxt||(i.tipo==='reactivacion'?'Reactivación':i.cita?'Cita mañana':i.etapa))+'</span>'+
       '<small'+(at>0&&i.grupo!=='exito'?' class="due"':'')+'>'+(at>0&&i.grupo!=='exito'?'Atrasado '+at+(at===1?' día':' días')+' · ':'')+(n?n+(n===1?' intento':' intentos'):i.ultimo?'Último contacto '+fSeg(i.ultimo).toLowerCase():'Nunca contactado')+'</small>'+
@@ -1371,7 +1371,7 @@ function renderHome(){
       (arr.length?arr.slice(0,6).map(card).join('')+(arr.length>6?'<button class="btn s" data-go="cola">y '+(arr.length-6)+' más en la cola</button>':''):'<div class="user">Nada por aquí</div>')+'</div>'}
     el.innerHTML='<div class="hm-hi"><small>'+fechaLarga()+'</small><h2>'+(pend.length?pend.length+(pend.length===1?' lead':' leads')+' por contactar hoy':'Sin leads pendientes hoy')+(citas.length?' · '+citas.length+(citas.length===1?' cita':' citas'):'')+'</h2></div>'+
       alertas(venc)+
-      '<div class="cq-kpis">'+kp('alert',venc.length,'Vencidos','Seguimientos que ya pasaron','cola','cp')+kp('clock',hoyL.length,'Por contactar hoy','En la cola del día','cola','sx')+
+      '<div class="cq-kpis">'+kp('alert',venc.length,'Vencidos','Se les pasó la fecha','cola','cp')+kp('clock',hoyL.length,'Por contactar hoy','En la cola del día','cola','sx')+
         kp('flag',citas.length,'Citas de hoy','Para confirmar y recibir','agenda','')+kp('phone',ll+' / '+ml,'Llamadas hoy','Meta del día · <button type="button" class="lnk" data-metall="1">cambiar</button>','dash','ex','metas')+'</div>'+
       '<div class="hm-grid"><div class="card"><div class="hm-top"><h3>Leads que requieren atención</h3><button class="btn s" data-go="cola">Abrir la cola</button></div>'+
         '<div class="hm-board">'+col('Vencidos','rj',venc)+col('Por contactar hoy','am',hoyL)+col('Con éxito hoy','vd',exi)+'</div></div>'+
@@ -1399,13 +1399,13 @@ function qrRow(i,gc){
         if(pasoTx&&pasoTx.toLowerCase()===sug.toLowerCase())pasoTx='';
         return '<div class="qr '+gc+(S.cq&&S.cq.done[i.id]?' fin':'')+'" data-id="'+esc(i.id)+'">'+
           '<div class="cq-n"><span class="av">'+esc(iniciales(i.nombre))+'</span><div>'+(typeof scoreHtml==='function'&&byId(i.id)?scoreHtml(byId(i.id),true)+' ':'')+'<b>'+esc(i.nombre)+'</b>'+(i.tipo==='reactivacion'?' <span class="chip">Reactivación</span>':'')+(i.cita?' <span class="chip cm">'+svg('cal')+'Cita mañana</span>':'')+(typeof motivoChip==='function'?motivoChip(i):'')+(i.frio&&i.motivo!=='rescate'?' <span class="chip fr" title="Lleva más de 3 días sin contacto">3+ días sin contacto</span>':'')+esperaChip(i)+
-            (i.vencido&&i.proximo?'<small class="due">'+svg('flag')+' Seguimiento: '+esc(fSeg(i.proximo))+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
+            (i.vence?'<small class="due">'+svg('flag')+' '+i.vence.tipo+': '+esc(fSeg(i.vence.fecha))+'</small>':(i.detalle?'<small>'+esc(i.detalle)+'</small>':''))+'</div></div>'+
           '<div class="cq-c">'+esc(fCorta(i.fecha,0,1))+((fPartes(i.fecha)||{}).h?'<small>'+esc(fPartes(i.fecha).h)+'</small>':'')+'</div>'+
           '<div class="cq-e"><span class="chip '+stageCls(i.etapa)+'">'+esc(i.etapa)+'</span></div>'+
           '<div class="cq-o">'+(i.propietario&&i.propietario!=='Unassigned'?esc(i.propietario):'<span class="dim">Sin asignar</span>')+'</div>'+
           '<div class="cq-t">'+qaCell(i)+'</div>'+
           '<div class="cq-u">'+ultCell(i)+'</div>'+
-          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(pasoTx?'<small>'+esc(pasoTx)+'</small>':'')+(i.hora?'<small class="cq-x">'+svg('clock')+esc(horaTxt(i.hora).replace(/^p/,'P'))+'</small>':'')+(i.extra?'<small class="cq-x">'+svg('mail')+esc(i.extra)+'</small>':'')+(i.atraso>0?'<small class="due">Atrasado '+i.atraso+(i.atraso===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
+          '<div class="cq-s">'+(sug?'<span class="pillx">'+(sIc?svg(sIc):'')+esc(sug)+'</span>':'')+(pasoTx?'<small>'+esc(pasoTx)+'</small>':'')+(i.hora?'<small class="cq-x">'+svg('clock')+esc(horaTxt(i.hora).replace(/^p/,'P'))+'</small>':'')+(i.extra?'<small class="cq-x">'+svg('mail')+esc(i.extra)+'</small>':'')+(i.tarde>0?'<small class="due">Atrasado '+i.tarde+(i.tarde===1?' día':' días')+'</small>':(!sug&&i.paso?'<small>'+esc(i.paso)+'</small>':''))+(i.proxAccion?'<small>'+esc(i.proxAccion)+'</small>':'')+'</div>'+
           '<div class="cq-go">'+svg('chev')+'</div></div>';
 }
 /* ---------- cola personalizada: se arma filtrando los leads que ya están en memoria (sin lecturas) ---------- */
@@ -1505,7 +1505,7 @@ function ccList(){
   var fila=function(id){
     var i=map[id]||{},l=byId(id);if(!l)return '';
     return qrRow({id:id,grupo:q.done[id]?'completo':'pendiente',nombre:l.nombre,tipo:esNuevoMes(l)?'nuevo':'reactivacion',fecha:l.fecha,etapa:l.etapa,propietario:l.propietario,telefono:phone(l),ultimo:l.ultimoContacto,
-      intentos:l.intentos||0,sugerencia:i.sugerencia||'',canal:i.canal||'',hora:i.hora||'',atraso:i.atraso||0,paso:i.paso||'',vencido:i.vencido,proximo:l.proximo,proxAccion:l.proxAccion,detalle:i.detalle||''},'');
+      intentos:l.intentos||0,sugerencia:i.sugerencia||'',canal:i.canal||'',hora:i.hora||'',tarde:i.tarde||0,paso:i.paso||'',vence:i.vence,proxAccion:l.proxAccion,detalle:i.detalle||''},'');
   };
   var falta=q.ids.filter(function(x){return !q.done[x]&&byId(x)}),hechos=q.ids.filter(function(x){return q.done[x]&&byId(x)}),rows=falta.map(fila).join('');
   return '<div class="cq-sec"><h3 class="qh"><span class="cq-ico sm">'+svg('flag')+'</span>Cola personalizada · '+esc(q.label)+'<em>'+falta.length+'</em></h3>'+

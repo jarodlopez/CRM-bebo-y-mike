@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
-import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, waPrimero, intentosDe, llamadasSinResp, horasLlamada, otraHora, primerContacto } from '../public/core.js';
+import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, waPrimero, vencidoDe, intentosDe, llamadasSinResp, horasLlamada, otraHora, primerContacto } from '../public/core.js';
 
 let email = 'jarod@gmail.com';
 const api = createApi({ fs, db: {}, getEmail: () => email });
@@ -634,6 +634,18 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   assert.deepStrictEqual([q(f9).grupo, q(f10).grupo], ['pendiente', 'aldia'], 'si la cita se cayó sí hay que llamarlo; con fecha nueva confirmada, no');
   [y1, y2, y3, y4].forEach((id) => assert.strictEqual(q(id).grupo, 'aldia', q(id).nombre + ' ' + JSON.stringify(q(id))));
   assert.deepStrictEqual([q(y5).grupo, q(y5).motivo], ['pendiente', 'hoy']); assert.deepStrictEqual([q(y6).grupo, q(y6).atraso], ['pendiente', 0]); assert.deepStrictEqual([q(y7).grupo, q(y7).motivo], ['pendiente', 'vencido']);
+  // lo vencido: el seguimiento o la tarea que ya pasó, con su propia fecha (no la de un seguimiento futuro ni la de la secuencia)
+  { const T = (n, m) => [Object.assign({ id: 't', tipo: 'Llamada', fecha: dK(n), hora: '', nota: '', hecha: false, por: 'yo@x.com' }, m)], S = (n) => ({ fecha: dK(n), tipo: 'Seguimiento' }), K = (n) => ({ fecha: dK(n), tipo: 'Tarea' }), v = (m) => vencidoDe(Object.assign({ etapa: 'Contactado' }, m), dK(0));
+    assert.deepStrictEqual([v({ proximo: dK(-3) }), v({ proximo: dK(-3), ultimoContacto: dK(-6) }), v({ tareas: T(-2) }), v({ tareas: T(-2), proximo: dK(5) }), v({ tareas: T(-2), proximo: dK(-4) }), v({ tareas: T(-4), proximo: dK(-2) }), v({ tareas: T(-1), proximo: dK(-3), citaFecha: dK(2) })],
+      [S(-3), S(-3), K(-2), K(-2), S(-4), K(-4), K(-1)]);
+    [{}, { proximo: dK(0) }, { proximo: dK(-3), ultIntento: dK(-3) }, { proximo: dK(-3), ultimoContacto: dK(-1) }, { proximo: dK(-3), citaFecha: dK(0) + 'T10:00' }, { proximo: dK(-3), citaFecha: dK(2) }, { tareas: T(0) }, { tareas: T(-2, { hecha: true }) }, { tareas: T(-2), ultIntento: dK(-2), ultResultado: 'Llamada: No contestó' }]
+      .forEach((m) => assert.strictEqual(v(m), null, JSON.stringify(m))); }
+  const z1 = await mk('Z Tarea vencida', { proximo: dK(3), tareas: [{ id: 't', tipo: 'Llamada', fecha: dK(-2), hora: '', nota: '', hecha: false, por: 'yo@x.com' }] }, [[-4, 'Llamada', 'No contestó']]), z2 = await mk('Z Para hoy', { proximo: dK(0) }), z3 = await mk('Z Secuencia', {}); await a.getBootstrap(); q = await cola();
+  assert.deepStrictEqual([q(y7).vence, q(y7).tarde], [{ fecha: dK(-1), tipo: 'Seguimiento' }, 1]);
+  assert.deepStrictEqual([q(z1).grupo, q(z1).vencido, q(z1).vence, q(z1).tarde, q(z1).motivoTxt], ['pendiente', true, { fecha: dK(-2), tipo: 'Tarea' }, 2, 'Tarea vencida']);
+  assert.deepStrictEqual([q(z2).motivo, q(z2).vence, q(z2).tarde, q(z2).atraso > 0], ['hoy', null, 0, true], 'lo que quedó para hoy no va atrasado');
+  assert.deepStrictEqual([q(z3).vence, q(z3).tarde], [null, q(z3).atraso]); assert.ok(q(z3).tarde > 0);
+  [z1, z2, z3].forEach((id) => { delete L()[id]; }); await a.getBootstrap(); q = await cola();
   // 3) al contactar o completar, sale de «por contactar»
   const nLog = () => Object.keys(fs.store.data.log).length, conteo = async () => (await a.getCola()).tipos.nuevo + (await a.getCola()).tipos.reactivacion;
   const antes = await conteo(), logs0 = nLog();
