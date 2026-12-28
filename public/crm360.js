@@ -161,8 +161,8 @@ document.addEventListener('click', function (e) {
   var l = byId(S.cur); if (!l) return;
   if (b.dataset.ruta) {
     var to = b.dataset.ruta; if (to === l.etapa) return;
-    if (!confirm('¿Mover a «' + to + '»?')) return;
-    saveLead(l.id, { etapa: to }, true).then(function (ok) { if (ok && to === 'Confirmación de cita' && !l.citaFecha) toast('Completa la fecha y hora de la cita'); });
+    if (!(to === 'Confirmación de cita' && !citaVigente(l)) && !confirm('¿Mover a «' + to + '»?')) return; // la ventana de la cita ya deja cancelar
+    saveLead(l.id, { etapa: to }, true); // al agendar, saveLead pide la fecha
     return;
   }
   var a = b.dataset.nba;

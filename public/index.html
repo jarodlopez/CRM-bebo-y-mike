@@ -180,6 +180,14 @@
   <input id="mpDet" maxlength="160" placeholder="Detalle (opcional)" aria-label="Detalle (opcional)">
   <div class="mact"><button class="btn" id="mpCancel" type="button">Cancelar</button><div class="sp"></div><button class="btn" id="mpSin" type="button">Sin motivo</button><button class="btn p" id="mpOk" type="button">Guardar</button></div>
 </div></div>
+<div class="modal hide" id="ciModal" role="dialog" aria-modal="true" aria-labelledby="ciT"><div class="mbox" style="width:min(440px,100%)">
+  <h3 id="ciT">¿Cuándo es la cita?</h3>
+  <p class="user" id="ciInfo"></p>
+  <div class="pills" id="ciDias"></div>
+  <label for="ciFecha">Fecha y hora</label><input type="datetime-local" id="ciFecha">
+  <label for="ciVeh">Vehículo de interés</label><input id="ciVeh" maxlength="80" placeholder="Opcional">
+  <div class="mact"><button class="btn" id="ciCancel" type="button">Cancelar</button><div class="sp"></div><button class="btn" id="ciSin" type="button">Sin fecha aún</button><button class="btn p" id="ciOk" type="button">Guardar cita</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -860,6 +868,26 @@ function pedirMotivo(quien){
     pinta();if(ops.firstChild)ops.firstChild.focus();
   });
 }
+/* al agendar se pide la fecha en el mismo paso y se guarda junto con la etapa. null = cancelar · {} = todavía sin fecha */
+function pedirCita(l){
+  return new Promise(function(ok){
+    var m=$('ciModal'),f=$('ciFecha'),v=$('ciVeh'),ds=$('ciDias'),veh=String(l.vehiculo||'');
+    $('ciInfo').textContent=(l.nombre||'Este lead')+' queda con cita.';
+    var dia=function(n){return agMas(today(),n)};
+    ds.innerHTML=[['Hoy',0],['Mañana',1],['En 2 días',2]].map(function(x){return '<button type="button" class="pill" data-d="'+dia(x[1])+'" aria-pressed="false">'+x[0]+'</button>'}).join('');
+    f.value='';v.value=veh;m.classList.remove('hide');
+    var pinta=function(){[].forEach.call(ds.children,function(b){var on=f.value.indexOf(b.dataset.d)===0;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});$('ciOk').disabled=!f.value};
+    var fin=function(r){m.classList.add('hide');ds.onclick=f.oninput=f.onkeydown=v.onkeydown=$('ciOk').onclick=$('ciSin').onclick=$('ciCancel').onclick=null;pedirCita.cancela=null;ok(r)};
+    var conVeh=function(p){var t=v.value.trim();if(t!==veh.trim())p.vehiculo=t;return p};
+    var da=function(){if(f.value)fin(conVeh({citaFecha:f.value}))};
+    ds.onclick=function(e){var b=e.target.closest('[data-d]');if(!b)return;f.value=b.dataset.d+'T'+(f.value.substring(11,16)||'10:00');pinta()};
+    f.oninput=pinta;f.onkeydown=v.onkeydown=function(e){if(e.key==='Enter')da()};
+    $('ciOk').onclick=da;$('ciSin').onclick=function(){fin(conVeh({}))};$('ciCancel').onclick=function(){fin(null)};pedirCita.cancela=function(){fin(null)};
+    pinta();ds.firstChild.focus();
+  });
+}
+/* ¿ya tiene una cita que sigue en pie? (de hoy en adelante y sin «No asistió» ni «Reagendar») */
+function citaVigente(l){return String(l.citaFecha||'').substring(0,10)>=today()&&!/^\s*(no|reagendar)/i.test(String(l.asistencia||''))}
 function openLead(id){
   var l=byId(id);if(!l)return;notaSoltar();
   var otro=S.cur!==id,sin=otro?{}:fichaCambios(),nota=!otro&&$('noteTxt')?$('noteTxt').value:'';S.cur=id; // el mismo lead se vuelve a pintar: lo escrito sin guardar se conserva
@@ -932,7 +960,7 @@ $('dBody').addEventListener('click',function(e){
   if(b.dataset.ag){
     var etapa=b.dataset.ag;
     var cid=S.cur;
-    saveLead(cid,{etapa:etapa},true).then(function(ok){if(!ok)return;if(etapa==='Confirmación de cita')toast('Agendado: completa vehículo de interés y fecha de la cita');else cqDone(cid)});
+    saveLead(cid,{etapa:etapa},true).then(function(ok){if(ok&&etapa!=='Confirmación de cita')cqDone(cid)});
     return;
   }
 });
@@ -980,9 +1008,12 @@ $('dBody').addEventListener('click',function(e){
   sel.value=(b.classList.contains('on')&&d.dataset.blank)?'':b.dataset.v;syncPills(d);
 });
 function refreshView(){render()}
-/* guarda un lead. Al pasar a Perdido pregunta el motivo (desde la ficha, la ruta o el pipeline). Resuelve true si se guardó y false si no */
+/* guarda un lead. Al pasar a Perdido pregunta el motivo y al agendar la fecha de la cita (desde la ficha, la ruta o el pipeline). Resuelve true si se guardó y false si no */
 function saveLead(id,patch,keepOpen){
   var l0=byId(id);
+  if(patch.etapa==='Confirmación de cita'&&l0&&l0.etapa!=='Confirmación de cita'&&!(patch.citaFecha&&patch.citaFecha!==l0.citaFecha)&&!citaVigente(l0))return pedirCita(patch.vehiculo?Object.assign({},l0,{vehiculo:patch.vehiculo}):l0).then(function(c){
+    if(c===null){toast('Sin cambios: sigue en «'+l0.etapa+'»');return false}
+    return guardaLead(id,Object.assign({},patch,c),keepOpen).then(function(ok){if(ok)toast(c.citaFecha?'Cita guardada':'Agendado sin fecha: ponla cuando la tengas');return ok})});
   if(patch.etapa==='Perdido'&&l0&&l0.etapa!=='Perdido')return pedirMotivo(l0.nombre).then(function(m){
     if(m===null){toast('Sin cambios: sigue en «'+l0.etapa+'»');return false}
     return (m?run('addNote',id,'Motivo de pérdida: '+m).then(replaceLead):Promise.resolve()).then(function(){return guardaLead(id,patch,keepOpen)},function(){return false})});
@@ -2254,7 +2285,7 @@ $('pasteOk').onclick=function(){
   var b=$('pasteOk');b.disabled=true;b.textContent='Cargando…';
   importar(t).then(function(){$('pasteModal').classList.add('hide')}).catch(function(e){alert('No se pudo cargar: '+(e&&e.message||e))}).then(function(){b.disabled=false;b.textContent='Cargar leads'});
 };
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(pedirMotivo.cancela){pedirMotivo.cancela();return}if(!$('beModal').classList.contains('hide')||!$('pasteModal').classList.contains('hide')){$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');return}$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');$('dClose').click()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(pedirCita.cancela){pedirCita.cancela();return}if(pedirMotivo.cancela){pedirMotivo.cancela();return}if(!$('beModal').classList.contains('hide')||!$('pasteModal').classList.contains('hide')){$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');return}$('pasteModal').classList.add('hide');$('beModal').classList.add('hide');$('dClose').click()}});
 </script>
 <script src="graficas.js"></script>
 <script src="marco.js"></script>

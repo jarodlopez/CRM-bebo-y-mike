@@ -113,6 +113,11 @@ try {
   { const r0 = await lecturas(pg); await pg.click('#dashFilters [data-preset="30"]'); await pg.waitForFunction(() => S.rsData && S.rsData.dias.length === 30); await pg.waitForTimeout(400); const n = await lecturas(pg) - r0; ok(n <= 3 && await pg.locator('#gDias .gb').count() === 0 && await pg.locator('#gDias svg path').count() >= 3, 'Resumen: 30 días se dibujan como curva, con ' + n + ' lecturas'); }
   ok(await pg.evaluate(() => { const v = Array.from({ length: 30 }, (x, i) => i % 5), d = document.createElement('div'); d.innerHTML = Graf.chispa(v); const c = (d.querySelectorAll('path')[1].getAttribute('d').match(/C/g) || []).length; return c === 9; }), 'línea pequeña: 30 días se juntan en 10 puntos');
   if (SH) await pg.screenshot({ path: path.join(SH, 'marco-resumen.png') });
+  // ---------- agendar desde la ruta de la ficha o el pipeline: la misma ventana ----------
+  { await pg.evaluate(() => openLead('u6')); await pg.waitForSelector('#drawer.open'); await pg.click('#dBody [data-ruta="Confirmación de cita"]'); await pg.waitForSelector('#ciModal:not(.hide)');
+    ok(await pg.evaluate(() => byId('u6').etapa) === 'Por agendar', 'ruta: «Cita» pregunta la fecha antes de mover'); await pg.click('#ciCancel'); await pg.click('#dClose');
+    await pg.evaluate(() => { window._r = saveLead('u5', { etapa: 'Confirmación de cita' }); }); await pg.click('#ciCancel'); ok(await pg.evaluate(() => _r) === false && await pg.evaluate(() => byId('u5').etapa) === 'Nuevo', 'pipeline: cancelar deja la tarjeta donde estaba');
+    await pg.evaluate(() => { window._r = saveLead('u4', { etapa: 'Confirmación de cita' }); }); ok(await pg.evaluate(() => _r) === true && await pg.isHidden('#ciModal'), 'con la cita ya puesta no vuelve a preguntar'); }
   await pg.context().close();
 
   // ---------- celular ----------

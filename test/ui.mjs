@@ -246,9 +246,18 @@ try {
   await pg.fill('#e_vehiculo', 'Hilux'); await pg.fill('#e_citaFecha', '2026-12-20T15:30'); await pg.click('#saveBtn');
   await pg.waitForFunction("document.querySelector('#e_vehiculo') && document.querySelector('#e_vehiculo').value==='Hilux'");
   await pg.waitForFunction("document.getElementById('toast').textContent==='Guardado'");
-  await pg.click('[data-ag="Confirmación de cita"]');
-  await pg.waitForFunction("document.querySelector('#e_etapa').value==='Confirmación de cita'");
-  ok(true, 'botón «Se agendó» cambia el estatus');
+  // al agendar se pide la fecha en el mismo paso y se guarda junto (la cita anterior ya pasó, así que pregunta)
+  { const id = await pg.evaluate(() => S.cur), de = () => pg.evaluate((id) => { const l = __fs.data.leads[id]; return [l.etapa, l.citaFecha, l.vehiculo]; }, id), antes = await de();
+    await pg.click('[data-ag="Confirmación de cita"]'); await pg.waitForSelector('#ciModal:not(.hide)');
+    ok(await pg.isDisabled('#ciOk') && await pg.inputValue('#ciVeh') === 'Hilux', 'agendar: pide fecha y trae el vehículo');
+    await pg.keyboard.press('Escape'); await pg.waitForSelector('#ciModal', { state: 'hidden' }); await pg.waitForTimeout(150);
+    ok(JSON.stringify(await de()) === JSON.stringify(antes) && await pg.locator('#drawer.open').count() === 1, 'agendar: Esc cancela y no cambia nada');
+    await pg.click('[data-ag="Confirmación de cita"]'); await pg.click('#ciDias .pill >> text=Mañana');
+    ok(/T10:00$/.test(await pg.inputValue('#ciFecha')), 'agendar: «Mañana» pone el día');
+    const cita = '2026-12-20T15:45'; await pg.fill('#ciFecha', cita); await pg.fill('#ciVeh', 'Outlander'); await shot('pc-cita');
+    await pg.click('#ciOk'); await pg.waitForFunction((id) => __fs.data.leads[id].etapa === 'Confirmación de cita', id);
+    ok(JSON.stringify(await de()) === JSON.stringify(['Confirmación de cita', cita, 'Outlander']), 'agendar: la etapa, la fecha y el vehículo se guardan juntos'); }
+  await pg.waitForFunction("document.querySelector('#e_etapa').value==='Confirmación de cita' && document.querySelector('#e_citaFecha').value");
   // la ficha guarda solo lo que se cambió en ella: la etapa que movió el CRM no se devuelve, y lo escrito sin guardar no se pierde
   { const id = await pg.evaluate(async () => { const n = await api.createLead({ nombre: 'Etapa Prueba', telefono: '7875550160' }); n._t = Date.now(); S.leads.unshift(n); openLead(n.id); return n.id; });
     const en = () => pg.evaluate((id) => { const l = __fs.data.leads[id]; return { et: l.etapa, ve: l.vehiculo || '', pa: l.proxAccion || '', se: l.secuencia || '', f: [$('e_etapa').value, $('e_vehiculo').value, $('e_proxAccion').value, $('noteTxt').value] }; }, id);
@@ -257,7 +266,7 @@ try {
     let x = await en(); ok(x.et === 'Contactado' && x.f.join() === 'Contactado,Outlander,,nota a medias', 'ficha: al responder pasa a Contactado y lo que estabas escribiendo sigue ahí ' + JSON.stringify(x));
     await pg.click('#saveBtn'); await pg.waitForFunction((id) => __fs.data.leads[id].vehiculo === 'Outlander', id); await pg.waitForTimeout(150);
     x = await en(); ok(x.et === 'Contactado' && x.f[0] === 'Contactado' && x.f[3] === 'nota a medias' && x.se === '', 'ficha: «Guardar cambios» no devuelve la etapa a Nuevo ' + JSON.stringify(x));
-    await pg.fill('#e_proxAccion', 'enviar números'); await pg.click('[data-ag="Confirmación de cita"]'); await pg.waitForFunction((id) => __fs.data.leads[id].etapa === 'Confirmación de cita', id); await pg.waitForTimeout(150);
+    await pg.fill('#e_proxAccion', 'enviar números'); await pg.click('[data-ag="Confirmación de cita"]'); await pg.click('#ciSin'); await pg.waitForFunction((id) => __fs.data.leads[id].etapa === 'Confirmación de cita', id); await pg.waitForTimeout(150);
     x = await en(); ok(x.f[2] === 'enviar números' && x.pa === '' && x.f[0] === 'Confirmación de cita', 'ficha: un botón rápido no borra lo que falta por guardar');
     await pg.click('#noteBtn'); await pg.waitForFunction((id) => /nota a medias/.test(__fs.data.leads[id].historial), id); await pg.waitForTimeout(150);
     x = await en(); ok(x.f[3] === '' && x.f[2] === 'enviar números', 'ficha: guardar la nota la limpia y conserva lo demás');
@@ -291,7 +300,7 @@ try {
   await pg.click('nav [data-v=rep]'); await pg.selectOption('#repType', 'cierre'); await pg.selectOption('#repWho', 'all'); await pg.click('#repGen');
   await pg.waitForFunction("document.getElementById('repTxt').value.length>50");
   const t = await pg.inputValue('#repTxt');
-  ok(t.includes('AGENDAMIENTOS DEL DÍA') && t.includes('Hilux') && t.includes('20-12-2026 3:30 PM'), 'cierre de gestión con agendamiento, vehículo y fecha de cita');
+  ok(t.includes('AGENDAMIENTOS DEL DÍA') && t.includes('Outlander') && t.includes('20-12-2026 3:45 PM'), 'cierre de gestión con agendamiento, vehículo y fecha de cita');
   const pdfH = await pg.evaluate((x) => reportePdfHtml(x, 'Reporte'), t);
   ok(/Bebo &amp; Mike/.test(pdfH) && pdfH.includes('logo-bm.png') && pdfH.includes('#E10600') && !/kodialabs/i.test(pdfH) && !!(await pg.$('#repPdf')), 'PDF del reporte: logo de Bebo y Mike, rojo y negro, sin Kodialabs');
   ok(!/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/u.test(pdfH.replace(/<style>[\s\S]*?<\/style>/, '')), 'el PDF no lleva emojis');
