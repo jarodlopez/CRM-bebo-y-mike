@@ -215,7 +215,7 @@ try {
     await pg.click('[data-res="Sin respuesta"]'); await pg.waitForSelector('#attRes [data-fup="1"]'); const r1 = await reg();
     ok(r1[0] === r0[0] + 1 && r1[1] === r0[1] + 1 && r1[2] === 'WhatsApp: Sin respuesta', 'ficha: se registra una sola vez y con el resultado de siempre ' + JSON.stringify([r0, r1]));
     await pg.click('#att [data-copy=tplTxt]'); ok(await pg.isVisible('#attRes [data-res="Sin respuesta"]') && JSON.stringify(await reg()) === JSON.stringify(r1), 'ficha: «Copiar mensaje» también pregunta y no registra nada hasta que elijas');
-    await pg.click('#att .lnk[data-att=WhatsApp]'); ok(await pg.isVisible('#attRes [data-res="Respondió"]'), 'ficha: se puede anotar un WhatsApp sin abrir el chat'); await pg.evaluate(() => { $('attRes').innerHTML = ''; }); }
+    { let abiertas = 0; const cuenta = () => abiertas++; pg.on('popup', cuenta); await pg.evaluate(() => { $('attRes').innerHTML = ''; }); await pg.click('#att button[data-att=WhatsApp]'); await pg.waitForTimeout(400); pg.off('popup', cuenta); ok(!abiertas && await pg.isVisible('#attRes [data-res="Respondió"]') && await pg.locator('#att a.btn').count() === 0, 'ficha: «Envié WhatsApp» anota la gestión sin abrir el chat'); } await pg.evaluate(() => { $('attRes').innerHTML = ''; }); }
   { await pg.waitForSelector('#dBody .rt .rt-s.cur');
     ok(await pg.isVisible('#dBody .rt-s.cur') && /\d+/.test(await pg.innerText('#dBody .sc-row .sc')), 'la ficha muestra la ruta de etapas y la puntuación del lead');
     ok((await pg.$$('#hist .tl-i')).length >= 1 && /Llamada/.test(await pg.innerText('#hist .tl')), 'el historial se ve como línea de tiempo');

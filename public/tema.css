@@ -472,7 +472,7 @@ table.sq-t{font-size:13px}table.sq-t th{position:static;padding:8px}table.sq-t t
 .sug{border:1px solid var(--line);border-radius:12px;margin-top:4px;overflow:hidden;background:#fff}.sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line2);background:none;padding:9px 12px;cursor:pointer}.sug button:hover{background:var(--card2)}
 /* contacto de hoy */
 .att-h{display:flex;justify-content:space-between;align-items:baseline}.att-h b{font:700 14.5px var(--display);letter-spacing:-.01em}.att-n{font-size:12.5px;font-weight:600;color:var(--mut)}.att-s b{color:var(--ink)}
-.att .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.att .row2 .btn{flex:1 1 auto}.att-y{margin-top:10px;font-size:12.5px}.att-y .lnk.on{color:var(--ink);font-weight:600}
+.att .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.att .row2 .btn{flex:1 1 auto}.att-y{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:12.5px}.att-y .lnk.on{color:var(--ink);font-weight:600}
 .btn.ch.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .res{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center}.res:empty{display:none}
 /* tareas */

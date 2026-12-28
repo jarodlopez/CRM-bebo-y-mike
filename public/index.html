@@ -689,10 +689,12 @@ function attHtml(l){var h=hoyDe(l),t=tocaTxt(l),ph=telUrl(phone(l));
   '<div class="user att-s" id="attToca"'+(t?'':' style="display:none"')+'>'+t+'</div>'+
   (l.ultResultado?'<div class="user att-s">Último: '+esc(l.ultResultado)+'</div>':'')+
   '<div class="row2"><button class="btn ch" data-att="Llamada">'+svgi('phone')+'Llamé</button>'+
-    (ph?'<a class="btn ch" id="waLink" data-ch="WhatsApp" target="_blank" href="'+waHref(l)+'" title="Abre el chat con el mensaje listo y después pregunta cómo salió">'+svgi('wa')+'WhatsApp</a>':'')+
-    (l.correo?'<a class="btn ch" data-ch="Email" href="mailto:'+esc(l.correo)+'" title="Abre tu correo y después pregunta cómo salió">'+svgi('mail')+'Correo</a>':'')+
+    (ph?'<button class="btn ch" data-att="WhatsApp" title="Anota la gestión; no abre el chat">'+svgi('wa')+'Envié WhatsApp</button>':'')+
+    (l.correo?'<button class="btn ch" data-att="Email" title="Anota la gestión; no abre el correo">'+svgi('mail')+'Envié email</button>':'')+
     (ph?'<button class="btn ch" data-copy="tplTxt">'+svg('copy')+'Copiar mensaje</button>':'')+'</div>'+
-  (ph?'<div class="att-y"><button type="button" class="lnk" data-att="WhatsApp">Anotar un WhatsApp sin abrir el chat</button></div>':'')+'<div class="res" id="attRes"></div></div>';
+  '<div class="res" id="attRes"></div>'+
+  /* abrir el chat o el correo va aparte: los botones de arriba solo anotan */
+  (ph||l.correo?'<div class="att-y">'+(ph?'<a class="lnk" id="waLink" data-ch="WhatsApp" target="_blank" href="'+waHref(l)+'">Abrir el chat de WhatsApp</a>':'')+(l.correo?'<a class="lnk" data-ch="Email" href="mailto:'+esc(l.correo)+'">Escribir correo</a>':'')+'</div>':'')+'</div>';
 }
 function waHref(l){return 'https://wa.me/'+telUrl(phone(l))+'?text='+encodeURIComponent(waTexto(waActual(l),l))}
 /* cómo se lee en el botón; lo que se guarda no cambia */
