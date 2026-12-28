@@ -118,6 +118,9 @@ try {
     ok(await pg.evaluate(() => byId('u6').etapa) === 'Por agendar', 'ruta: «Cita» pregunta la fecha antes de mover'); await pg.click('#ciCancel'); await pg.click('#dClose');
     await pg.evaluate(() => { window._r = saveLead('u5', { etapa: 'Confirmación de cita' }); }); await pg.click('#ciCancel'); ok(await pg.evaluate(() => _r) === false && await pg.evaluate(() => byId('u5').etapa) === 'Nuevo', 'pipeline: cancelar deja la tarjeta donde estaba');
     await pg.evaluate(() => { window._r = saveLead('u4', { etapa: 'Confirmación de cita' }); }); ok(await pg.evaluate(() => _r) === true && await pg.isHidden('#ciModal'), 'con la cita ya puesta no vuelve a preguntar'); }
+  // ---------- lead sin nombre: el saludo no dice «Hola Sin» y editarlo no rompe la plantilla ----------
+  { const r = await pg.evaluate(() => { const s = { nombre: 'Sin nombre' }, c = { nombre: 'Carmen Ejemplo' }, t = ['Hola {nombre} 👋 Soy yo.', 'Saludos, {nombre}. Espero.', 'Saludos, ¿hablo con {nombre}? Soy yo.']; return t.map((x) => [waTexto(x, s), waPlantilla(waTexto(x, s), s) === x, waTexto(x, c).includes('Carmen')]); });
+    ok(JSON.stringify(r.map((x) => x[0])) === JSON.stringify(['Hola 👋 Soy yo.', 'Saludos. Espero.', 'Saludos, ¿con quién tengo el gusto? Soy yo.']) && r.every((x) => x[1] && x[2]), 'sin nombre: saludo sin «Sin» y la plantilla conserva {nombre} ' + JSON.stringify(r)); }
   await pg.context().close();
 
   // ---------- celular ----------

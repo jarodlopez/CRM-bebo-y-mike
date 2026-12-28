@@ -758,10 +758,14 @@ function callGet(l){return lsGet(callKey(l))||plShared(callKey(l))||CALL_E[l.eta
 function citaTxt(l){var v=String(l.citaFecha||'');var m=v.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);if(!m)return v?' del '+v:'';
   var h=m[4]?' a las '+(((+m[4])%12)||12)+':'+m[5]+(+m[4]<12?' am':' pm'):'';return ' del '+m[3]+'/'+m[2]+h}
 function waTexto(t,l){var n=String(l.nombre||'').trim().split(/\s+/)[0]||'';
+  if(window.sinNombre&&sinNombre(l)){n='';t=t.replace(/¿hablo con \{nombre\}\?/g,'¿con quién tengo el gusto?').replace(/^\{nombre\}[,:]? */,'').replace(/,? *\{nombre\}/g,'')} // sin nombre: «Hola 👋», nunca «Hola Sin»
   return t.replace(/\{nombre\}/g,n).replace(/\{asesor\}/g,lsGet('rep_name')||'Jarod').replace(/ de \{equipo\} \(\{cliente\}\)/g,' de {cliente}').replace(/\{equipo\}/g,'Bebo & Mike Mitsubishi').replace(/\{cliente\}/g,'Bebo & Mike Mitsubishi').replace(/\{cita\}/g,citaTxt(l)).replace(/\{vehiculo\}/g,String(l.vehiculo||'').trim()||'nuestros vehículos').replace(/\{mes\}/g,mesNom())}
 function mesNom(){return ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][new Date().getMonth()]}
 function waPlantilla(v,l){var n=String(l&&l.nombre||'').trim().split(/\s+/)[0],as=lsGet('rep_name')||'Jarod';
-  if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');v=v.split('este '+mesNom()).join('este {mes}');return v.split('Bebo & Mike Mitsubishi').join('{cliente}').split('Bebo & Mike').join('{cliente}')}
+  // en un lead sin nombre no hay qué cambiar por {nombre}: se vuelve a poner en el saludo para que la plantilla no lo pierda con los demás
+  if(window.sinNombre&&sinNombre(l)){v=v.replace('¿con quién tengo el gusto?','¿hablo con {nombre}?');
+    if(v.indexOf('{nombre}')<0)v=v.replace(/^Hola/,'Hola {nombre}').replace(/^Saludos(?=[.,!])/,'Saludos, {nombre}')}
+  else if(n.length>1)v=v.split(n).join('{nombre}');if(as.length>1)v=v.split(as).join('{asesor}');var c=citaTxt(l);if(c)v=v.split(c).join('{cita}');v=v.split('este '+mesNom()).join('este {mes}');return v.split('Bebo & Mike Mitsubishi').join('{cliente}').split('Bebo & Mike').join('{cliente}')}
 /* ---------- tareas manuales del lead (solo base de datos; no viajan a la hoja) ---------- */
 function tkFecha(f){return (f<today()?'Vencida · ':'')+fSeg(f)}
 function tkLista(l){return (l.tareas||[]).slice().sort(function(a,b){return (a.hecha-b.hecha)||((a.fecha+a.hora)<(b.fecha+b.hora)?-1:1)})}

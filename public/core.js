@@ -351,7 +351,7 @@ export function nombreRep(l) {
   const t = String((l && (l.whatsapp || l.telefono || l.telefono2)) || '').trim(), d = t.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
   return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : t || 'Sin nombre';
 }
-if (typeof window !== 'undefined') window.nombreRep = nombreRep; // para el mensaje del grupo (crm360.js)
+if (typeof window !== 'undefined') Object.assign(window, { nombreRep, sinNombre }); // para el mensaje del grupo (crm360.js) y el saludo de WhatsApp
 
 export function fmtCita(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v || ''));
