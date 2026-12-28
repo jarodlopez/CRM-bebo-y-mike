@@ -340,6 +340,19 @@ export const normStage = (s) => {
   return s === 'No agendó' ? 'Perdido' : s;
 };
 /** "2026-12-10T15:30" -> "10-12-2026 3:30 PM" */
+/** ¿Se quedó sin nombre? Vacío o lo que se escribe cuando el cliente no lo da («Sin nombre», «s/n», «desconocido»…). */
+export function sinNombre(l) {
+  const n = String((l && l.nombre) || '').trim().toLowerCase().replace(/[().]/g, '').replace(/\s+/g, ' ');
+  return /^(|sin nombres?( \d+)?|sin nombre .*|s\/n|n\/a|no dio( su)? nombre|desconocid[oa]|-+|\?+)$/.test(n);
+}
+/** El nombre como sale en los mensajes que se mandan: si no hay, el teléfono (787) 555-0101. Lo guardado no cambia. */
+export function nombreRep(l) {
+  if (!sinNombre(l)) return l.nombre;
+  const t = String((l && (l.whatsapp || l.telefono || l.telefono2)) || '').trim(), d = t.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : t || 'Sin nombre';
+}
+if (typeof window !== 'undefined') window.nombreRep = nombreRep; // para el mensaje del grupo (crm360.js)
+
 export function fmtCita(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v || ''));
   if (!m) return String(v || '');
@@ -1116,7 +1129,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         if (AGENDADAS.indexOf(l.etapa) === -1) return false;
         const m = l.citaFecha ? l.citaFecha.substring(0, 7) : (f.agendDia[l.id] || dayKey(new Date())).substring(0, 7);
         return m === f.mes;
-      }).map((l) => ({ id: l.id, prospecto: l.nombre, canal: l.canal || CONFIG.OPCIONES.canal[0], fuente: l.formulario || CONFIG.OPCIONES.fuente[0],
+      }).map((l) => ({ id: l.id, prospecto: nombreRep(l), canal: l.canal || CONFIG.OPCIONES.canal[0], fuente: l.formulario || CONFIG.OPCIONES.fuente[0],
         agendamiento: 'SI ✅', asistencia: l.asistencia, cierre: l.cierre, vendedor: l.propietario === 'Unassigned' ? '' : l.propietario, notas: str(l.historial).split('\n')[0] }));
       const si = (v) => /^SI/i.test(v || '');
       const asist = filas.filter((r) => si(r.asistencia)).length;
@@ -1690,7 +1703,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
     else {
       vivo.forEach((id, i) => {
         const l = leadById.get(id), tel = l.whatsapp || l.telefono || l.telefono2;
-        out.push((i + 1) + '. Nombre: ' + l.nombre, '   Teléfono: ' + (tel || VACIO), '   Vehículo de interés: ' + (l.vehiculo || VACIO),
+        out.push((i + 1) + '. Nombre: ' + nombreRep(l), '   Teléfono: ' + (tel || VACIO), '   Vehículo de interés: ' + (l.vehiculo || VACIO),
           '   Fecha y hora de la cita: ' + (l.citaFecha ? fmtCita(l.citaFecha) : VACIO),
           '   Vendedor asignado: ' + (l.propietario && l.propietario !== 'Unassigned' ? l.propietario : 'Sin asignar'), '');
       });
@@ -1715,16 +1728,16 @@ export function createApi({ fs, db, getEmail, onLive }) {
     else {
       const asist = citasHoy.filter((l) => /^s[ií]/.test(normName(l.asistencia))).length, noAs = citasHoy.filter((l) => /^no/.test(normName(l.asistencia))).length;
       out.push('Citas del día: ' + citasHoy.length + ' · Asistieron: ' + asist + ' · No asistieron: ' + noAs + ' · Por definir: ' + (citasHoy.length - asist - noAs), '');
-      citasHoy.forEach((l, i) => out.push((i + 1) + '. ' + hAmPm(l) + ' – ' + l.nombre + ' (' + (l.whatsapp || l.telefono || l.telefono2 || VACIO) + ')', '   Vendedor: ' + vend(l) + ' · Estado: ' + estadoCita(l), ''));
+      citasHoy.forEach((l, i) => out.push((i + 1) + '. ' + hAmPm(l) + ' – ' + nombreRep(l) + (sinNombre(l) ? '' : ' (' + (l.whatsapp || l.telefono || l.telefono2 || VACIO) + ')'), '   Vendedor: ' + vend(l) + ' · Estado: ' + estadoCita(l), ''));
     }
     if (citasMan.length) {
       out.push('⏭️ *Citas de mañana (' + dmy(addDays(day, 1)) + ') por confirmar*');
-      citasMan.forEach((l) => out.push('- ' + hAmPm(l) + ' – ' + l.nombre + ' · ' + vend(l) + ' · ' + (exitoDe(l.id) ? 'Confirmó hoy' : (intentos[l.id] || []).length ? 'Se intentó confirmar, sin respuesta' : 'Pendiente de confirmar')));
+      citasMan.forEach((l) => out.push('- ' + hAmPm(l) + ' – ' + nombreRep(l) + ' · ' + vend(l) + ' · ' + (exitoDe(l.id) ? 'Confirmó hoy' : (intentos[l.id] || []).length ? 'Se intentó confirmar, sin respuesta' : 'Pendiente de confirmar')));
       out.push('');
     }
     // una línea por lead, redactada para gerencia: qué se hizo, cómo respondió, comentario y estatus
     const marca = (id) => (esNuevoMes(id) ? '' : ' (reactivación)');
-    const nombreDe = (id) => (leadById.get(id) ? leadById.get(id).nombre : id);
+    const nombreDe = (id) => (leadById.get(id) ? nombreRep(leadById.get(id)) : id);
     const FRASE = { Llamada: { 'Contestó': 'contestó la llamada', 'Responde llamada': 'contestó la llamada', 'Buzón de voz': 'buzón de voz', 'No contestó': 'no contestó la llamada', 'Pidió agendar': 'pidió agendar', 'Llamada realizada': 'se llamó' },
       WhatsApp: { 'Respondió': 'respondió por WhatsApp', 'Sin respuesta': 'se envió WhatsApp, sin respuesta', 'Pidió agendar': 'pidió agendar por WhatsApp' },
       Email: { 'Respondió': 'respondió por correo', 'Sin respuesta': 'se envió correo, sin respuesta', 'Pidió agendar': 'pidió agendar por correo' } };
@@ -1781,7 +1794,7 @@ export function createApi({ fs, db, getEmail, onLive }) {
         const perdido = perdidosIds().indexOf(id) !== -1, mm = MOT.exec(str(l.historial));
         const motivo = perdido ? (mm ? mm[1].replace(/[.\s]+$/, '') : '') : '';
         const com = comentarioDe(id).split(' / ').filter((x) => !/^Motivo de pérdida:/i.test(x)).join(' / ');
-        return { f, fecha: f ? dmy(f) : '', fechaHora: f ? dmy(f) + ((/\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha)) || [''])[0] ? ' ' + /\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha))[0] : '') : str(l.fecha), origen: str(l.origen), canal: str(l.canal), nombre: l.nombre, tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : (perdido ? 'Cierre del negocio (perdido)' : tocados[id] ? 'Sin llamada ni mensaje' : 'Sin gestión aún'), nuevoHoy: fechaToKey(l.fecha) === day,
+        return { f, fecha: f ? dmy(f) : '', fechaHora: f ? dmy(f) + ((/\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha)) || [''])[0] ? ' ' + /\d{1,2}:\d{2}\s*[ap]m/i.exec(str(l.fecha))[0] : '') : str(l.fecha), origen: str(l.origen), canal: str(l.canal), nombre: nombreRep(l), tipo: esNuevoMes(id) ? 'Nuevo' : 'Reactivación', gestion: que.length ? cap(que.join(', ')) : (perdido ? 'Cierre del negocio (perdido)' : tocados[id] ? 'Sin llamada ni mensaje' : 'Sin gestión aún'), nuevoHoy: fechaToKey(l.fecha) === day,
           respondio: !!exitoDe(id), etapa: l.etapa, perdido, motivo: perdido ? (motivo || (com ? '' : 'No registrado')) : '', comentario: com,
           proximo: l.proximo ? dmy(l.proximo) : '', proxAccion: str(l.proxAccion) };
       }).sort((x, y) => (x.f || '9999').localeCompare(y.f || '9999') || x.nombre.localeCompare(y.nombre));

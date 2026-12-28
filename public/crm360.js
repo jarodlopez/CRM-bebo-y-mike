@@ -511,7 +511,7 @@ function msgGrupo(l) {
   var ag = l.etapa === 'Confirmación de cita';
   var com = ultNota(l) || l.proxAccion || (l.ultResultado ? String(l.ultResultado) : '');
   return [(ag ? '✅ *Lead agendado*' : '📅 *Lead por agendar*'),
-    '*Cliente:* ' + (l.nombre || '—'),
+    '*Cliente:* ' + (window.nombreRep ? nombreRep(l) : l.nombre || '—'),
     '*Teléfono:* ' + (phone(l) || '—'),
     '*Responsable:* ' + owner(l),
     '*Fecha de la cita:* ' + (l.citaFecha ? citaFmt(l.citaFecha) : 'Por definir'),

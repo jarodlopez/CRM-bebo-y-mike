@@ -891,3 +891,20 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const ayer = new Date(Date.now() - 864e5 * .9); r = await a.importDeMeta([{ cab: CAB, filas: [f('l210', new Date(), 'Cinco Meta Prueba', 'p:+17875550520', '')] }, { cab: CAB, filas: [f('l209', ayer, 'Cinco Meta Prueba', 'p:+17875550520', '')] }]); assert.deepStrictEqual([r.ids, r.ya, docs()['meta-l209'].fecha], [['meta-l209'], 1, fechaFmt(ayer)]);
   console.log('leads de Meta OK');
 }
+
+// ---------- leads sin nombre: en lo que se manda sale el teléfono ----------
+{
+  const { nombreRep } = await import('../public/core.js');
+  assert.deepStrictEqual(['', 'Sin nombre', 'sin nombre 2', 'S/N', 'Sinai Prueba'].map((nombre) => nombreRep({ nombre, telefono: '+17875550561' })), ['(787) 555-0561', '(787) 555-0561', '(787) 555-0561', '(787) 555-0561', 'Sinai Prueba']);
+  assert.strictEqual(nombreRep({ nombre: '' }), 'Sin nombre');
+  const fs2 = await import('./fake_fs.js?sinnombre'), a = createApi({ fs: fs2, db: {}, getEmail: () => 'yo@x.com' }); await a.getBootstrap();
+  const x = await a.createLead({ nombre: 'Sin nombre', whatsapp: '7875550562' }), y = await a.createLead({ nombre: '', telefono: '7875550563' });
+  await a.registrarIntento(x.id, 'Llamada', 'Contestó'); await a.registrarIntento(y.id, 'WhatsApp', 'Sin respuesta');
+  const t = await a.getReport('cierre', undefined, { usuario: 'all' }), pdf = (await a.getUltimoDetalle()).filas.map((f) => f.nombre).sort();
+  assert.match(t, /- \(787\) 555-0562: Contestó la llamada/); assert.match(t, /- \(787\) 555-0563: Se envió WhatsApp/); assert.ok(!/sin nombre/i.test(t), t);
+  assert.deepStrictEqual(pdf, ['(787) 555-0562', '(787) 555-0563']); assert.strictEqual(fs2.store.data.leads[x.id].nombre, 'Sin nombre', 'lo guardado no cambia');
+  await a.updateLead(x.id, { etapa: 'Confirmación de cita', citaFecha: dayKey(new Date()) + 'T15:00' });
+  assert.deepStrictEqual((await a.getInvicta(dayKey(new Date()).substring(0, 7))).filas.map((f) => f.prospecto), ['(787) 555-0562'], 'Reporte Invicta');
+  assert.match(await a.getReport('cierre', undefined, { usuario: 'all' }), /1\. Nombre: \(787\) 555-0562/);
+  console.log('leads sin nombre OK');
+}
