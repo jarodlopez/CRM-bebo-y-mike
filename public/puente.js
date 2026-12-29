@@ -22,7 +22,6 @@
   function aplicar(n) {
     var a = leads();
     for (var i = 0; i < a.length; i++) if (a[i].id === n.id) { n._t = a[i]._t; if (n.intentos === undefined) n.intentos = a[i].intentos || 0; a[i] = n; break; }
-    try { window.dispatchEvent(new Event('datoscambiaron')); } catch (e) {}
     return resumen(n);
   }
   var OPS = {
@@ -88,7 +87,6 @@
       return window.api.createLead({ nombre: String(m.nombre || '').trim(), telefono: tel ? '+' + tel : '', whatsapp: tel ? '+' + tel : '', canal: 'WhatsApp', origen: 'Orgánica', notas: 'Creado desde WhatsApp Web' }).then(function (n) {
         if (window.parseDate) n._t = window.parseDate(n.fecha);
         leads().unshift(n);
-        try { window.dispatchEvent(new Event('datoscambiaron')); } catch (e) {}
         return { leads: [resumen(n)], opciones: opciones() };
       });
     }

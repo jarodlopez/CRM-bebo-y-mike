@@ -50,7 +50,6 @@
     <div class="grp"><div class="gt">Herramientas</div>
       <button data-v="guia" class="mx" title="Guion de llamada, preguntas, objeciones, WhatsApp e inventario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V4.5M9 7h7"/></svg><span>Guía</span></button>
       <button data-v="seq" class="mx nx" title="Secuencias"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3M7 18h4a3 3 0 0 0 3-3v0a3 3 0 0 1 3-3"/></svg><span>Secuencias</span></button>
-      <button data-v="cli" class="mx nx" title="Vista clienta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vista clienta</span></button>
     </div>
   </nav>
   <button type="button" class="bk-link" id="bkBtn" title="Leads que manda la hoja de Google, para cargarlos al CRM"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg><span>Respaldo de la hoja</span><em class="nb" data-nb="bandeja"></em></button>
@@ -77,7 +76,6 @@
     <button class="btn" id="pasteBtn" title="Pegar una tabla copiada de Excel o Google Sheets">Pegar datos</button>
     <button class="btn" id="metaBtn" onclick="metaAbrir()" title="Los leads de los formularios de Meta entran solos al CRM">Leads de Meta: conectar</button>
     <hr class="mm-l"><button class="btn" data-mgo="seq" title="Pasos de seguimiento, mensajes de WhatsApp, guiones de llamada y reglas automáticas">Secuencias y mensajes</button>
-    <button class="btn" data-mgo="cli" title="Lo que ve la dueña del dealer y su enlace público">Vista clienta</button>
     <button class="btn" id="bkpBtn" title="Descarga todos los leads que ya están en pantalla como CSV (no consume lecturas)">Descargar respaldo (CSV)</button>
     <a class="btn hide" id="bkpAuto" target="_blank" rel="noopener" title="Copia diaria de todos los leads en un archivo privado de tu Google Drive">Ver respaldo automático</a>
   </div></div>
@@ -118,7 +116,6 @@
   <section id="v-agenda" class="hide"><div id="agBody"></div></section>
   <section id="v-seq" class="hide"><div id="seqBody"></div></section>
   <section id="v-react" class="hide"><div id="reactBody"></div></section>
-  <section id="v-cli" class="hide"><div id="cliBody"></div></section>
 
   <section id="v-inv" class="hide">
     <div class="filters">
@@ -228,14 +225,14 @@ function uniq(k,fn){var o={};S.leads.forEach(function(l){var v=fn?fn(l):l[k];if(
 var LOADED=0,DIA='';
 function load(todo){ // todo = botón «Recargar»: vuelve a leer también la bitácora de días pasados
   $('loading').classList.remove('hide');$('loading').textContent='Cargando leads…';
-  ['home','guia','bandeja','dash','list','cola','agenda','seq','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.add('hide')});
+  ['home','guia','bandeja','dash','list','cola','agenda','seq','react','rep','inv'].forEach(function(v){$('v-'+v).classList.add('hide')});
   run('getBootstrap',{todo:todo===true}).then(function(d){
     S.leads=d.leads.map(function(l){l._t=parseDate(l.fecha);return l});
     S.stages=d.stages;S.owners=d.owners;S.priorities=d.priorities;S.presets=d.presets||{};S.op=d.opciones||{};S.resultados=d.resultados||{};S.resAgendar=d.resAgendar;S.maxInt=d.maxIntentos||3;S.seq=d.secuencias||null;S.aj=d.ajustes||{gastos:{},metas:{}};S.motivos=d.motivosPerdida||[];S.perfil=d.perfil||[];
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
-    buildFilters();marcaCarga();render();perfil();if(S.view!=='home')alCalcula(vencMem());campana();badgeBandeja();badgeReact();publicarVista();Llamar.retomar();marcasDealer();metaTrae();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
+    buildFilters();marcaCarga();render();perfil();if(S.view!=='home')alCalcula(vencMem());campana();badgeBandeja();badgeReact();quitaVistaPublica();Llamar.retomar();marcasDealer();metaTrae();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=function(){load(true)}});
 }
 function marcaCarga(){var d=new Date(LOADED),h=((d.getHours()%12)||12)+':'+('0'+d.getMinutes()).slice(-2)+(d.getHours()<12?' am':' pm'),b=$('reload');b.querySelector('span').textContent=S.leads.length+' leads · '+h;b.setAttribute('aria-label','Recargar: '+S.leads.length+' leads, leídos a las '+h)}
@@ -339,9 +336,9 @@ function filtered(ignoreStage){
 // ---------- vistas ----------
 function render(){
   if(S.view==='pipe'){S.view='list';S.lmode='pipe'}
-  ['home','guia','bandeja','dash','list','cola','agenda','seq','react','rep','inv','cli'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
+  ['home','guia','bandeja','dash','list','cola','agenda','seq','react','rep','inv'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==S.view)});
   titulo();if(render.v!==S.view){render.v=S.view;window.scrollTo(0,0)} // otra vista empieza arriba; la misma se queda donde estaba
-  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')return renderCola();else if(S.view==='agenda')renderAgenda();else if(S.view==='seq')renderSeq();else if(S.view==='react')renderReact();else if(S.view==='cli')renderCli();else renderLeads();
+  if(S.view==='home')renderHome();else if(S.view==='guia')renderGuia();else if(S.view==='bandeja')renderBandeja();else if(S.view==='dash')renderDash();else if(S.view==='rep')renderRep();else if(S.view==='inv')renderInv();else if(S.view==='cola')return renderCola();else if(S.view==='agenda')renderAgenda();else if(S.view==='seq')renderSeq();else if(S.view==='react')renderReact();else renderLeads();
 }
 $('bkBtn').addEventListener('click',function(){S.view='bandeja';render()});
 document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(b){S.view=b.dataset.v;render()}});
@@ -1768,15 +1765,11 @@ $('colaBody').addEventListener('click',function(e){
 });
 
 
-// ---------- vista de la clienta (misma pantalla que ve ella en el enlace público) ----------
-function dAdd(k,n){var p=k.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
-function linkPublico(tok){return location.origin+'/operacion.html?k='+tok}
-function publicarVista(force){ // deja al día el resumen que lee la página pública (sin teléfonos ni correos)
-  if(!force&&S.pubT&&Date.now()-S.pubT<600000)return Promise.resolve();
-  S.pubT=Date.now();
-  return window.api.publicarVistaPublica().then(function(r){S.pubTok=r.token;return r}).catch(function(){S.pubT=0});
+// La vista pública sin iniciar sesión se quitó: si queda publicada la copia que leía, se borra al abrir el CRM (los leads no se tocan)
+function quitaVistaPublica(){
+  window.api.borrarVistaPublica().then(function(r){if(r.borrados)toast('Vista pública eliminada: se borró la copia de los leads que se veía sin iniciar sesión')})
+    .catch(function(){toast('No se pudo borrar la copia de la vista pública. Se intenta de nuevo al abrir el CRM')});
 }
-// con el CRM abierto, cada cambio vuelve a publicar el resumen (a los 30 s) para que la página pública siga al día
 /* cambios en vivo hechos por otra persona: se actualiza la memoria y se repinta la vista sin tocar el lead que tengas abierto */
 window.addEventListener('leadsvivos',function(e){
   var ch=e.detail||[],n=0,abierto=0;
@@ -1803,29 +1796,6 @@ function liveRepinta(tx){ // tx = qué cambió, si no fue otra persona
     b.innerHTML=svg('refresh')+'<span>'+esc(tx||'Otra persona hizo cambios')+'. Toca para actualizar</span>'}
 }
 document.querySelector('nav').addEventListener('click',function(){var b=$('liveBar');if(b)b.remove()});
-window.addEventListener('datoscambiaron',function(){clearTimeout(S.pubD);S.pubD=setTimeout(function(){publicarVista(true)},30000)});
-function linkBox(){
-  return '<div class="cl-link"><div><b>Enlace público</b><span>Cualquiera con este enlace ve esta pantalla, sin iniciar sesión. No muestra teléfonos ni correos y los nombres van abreviados.</span></div>'+
-    '<input id="pubUrl" readonly value="'+esc(S.pubTok?linkPublico(S.pubTok):'Generando enlace…')+'"><button class="btn s p" id="pubCopy">Copiar enlace</button><a class="btn s" id="pubOpen" target="_blank" href="'+esc(S.pubTok?linkPublico(S.pubTok):'#')+'">Abrir</a><button class="btn s bad" id="pubReg" title="Crea un enlace nuevo; el anterior deja de funcionar">Cambiar enlace</button></div>';
-}
-function renderCli(){
-  var el=$('cliBody');if(!S.cp)S.cp='mes';
-  var t=today(),map={hoy:t,'7':dAdd(t,-6),'30':dAdd(t,-29),mes:t.substring(0,8)+'01'},tok=S.cliTok=(S.cliTok||0)+1;
-  if(!S.cliHtml)el.innerHTML=linkBox()+Vista.bar(S.cp,'',true)+'<div class="user">Cargando…</div>';
-  var pub=S.pubTok?Promise.resolve():window.api.vistaPublicaToken().then(function(r){S.pubTok=r.token}).catch(function(){});
-  return pub.then(function(){return run('getResumenCliente',map[S.cp],t)}).then(function(r){
-    if(tok!==S.cliTok)return;
-    var n=new Date();
-    S.cliHtml=1;el.innerHTML=linkBox()+Vista.bar(S.cp,'Actualizado '+n.getHours()+':'+('0'+n.getMinutes()).slice(-2)+':'+('0'+n.getSeconds()).slice(-2),true)+Vista.html(r);
-  });
-}
-$('cliBody').addEventListener('click',function(e){
-  var b=e.target.closest('button');if(!b)return;
-  if(b.dataset.p){S.cp=b.dataset.p;renderCli()}
-  else if(b.id==='cliRef'){b.disabled=true;b.textContent='Actualizando…';publicarVista(true).then(function(){S.cliHtml=0;return renderCli()}).then(function(){toast('Vista actualizada')},function(){toast('No se pudo actualizar')})}
-  else if(b.id==='pubCopy'){var u=$('pubUrl').value;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast('Enlace copiado')},function(){$('pubUrl').select();document.execCommand('copy');toast('Enlace copiado')})}
-  else if(b.id==='pubReg'){if(confirm('Se crea un enlace nuevo y el anterior deja de funcionar. ¿Continuar?'))window.api.regenerarVistaPublica().then(function(r){S.pubTok=r.token;S.pubT=Date.now();toast('Enlace nuevo creado');renderCli()})}
-});
 
 // ---------- nuevo lead ----------
 // "Enviado el sábado, 19 de diciembre de 2026 14:37." o "Submitted on Saturday, December 19, 2026 2:37 PM" -> "2026-12-19T14:37"
@@ -2298,7 +2268,6 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(pedirCit
 <script src="llamar.js"></script>
 <script src="crm360.js"></script>
 <script src="puente.js"></script>
-<script src="vista.js"></script>
 <script src="inventario.js"></script>
 <script src="kb.js"></script>
 <script src="meta.js"></script>

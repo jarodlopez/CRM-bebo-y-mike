@@ -69,13 +69,6 @@ El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en
 - **Traer de Invicta:** incorpora al CRM las filas nuevas que agregue el dealer en «Agendamientos <Mes>» y trae Asistencia y Cierre - Pago. Las filas nuevas vuelven a la hoja con su CRM ID, sin duplicarse.
 Tras actualizar `apps-script/Code.gs` hay que volver a implementar (Administrar implementaciones → editar → nueva versión).
 
-
-## Vista de lectura para la dueña del dealer (enlace público, sin iniciar sesión)
-La pantalla **Operación** (números del periodo, embudo, canales, actividad por día, lo que dicen los clientes y citas recientes) se abre con un enlace, sin usuario ni contraseña.
-
-- En el CRM: menú **Vista clienta** → «Copiar enlace». «Cambiar enlace» crea uno nuevo y el anterior deja de funcionar.
-- El enlace es `…/operacion.html?k=<clave>`. La clave es larga y aleatoria: quien tenga el enlace ve la pantalla; nadie puede listar ni leer los leads.
-- Pestaña **Leads** (solo lectura): nombre, teléfono, canal, estatus y fecha de recibido, con búsqueda, filtro por estatus y botones para copiar. No incluye correos ni historial, y no se puede editar ni asignar nada desde ahí. Los comentarios de la pestaña Resultados llevan nombres abreviados («Rita A.»).
-- Los números se actualizan cada vez que tú abres el CRM (y cada 10 minutos mientras está abierto). Si el CRM no se abre, la página pública muestra la hora de la última actualización.
-- Hay que publicar `firestore.rules` (Firestore → Reglas) una vez: agrega la lectura pública del documento `publico/<clave>`.
-- «Lo que dicen los clientes» sale de las **notas** del lead (Notas e historial) y de las respuestas registradas con comentario.
+## Sin vista pública de leads
+La vista que se abría con un enlace sin iniciar sesión se quitó por seguridad. Al abrir el CRM se borra sola la copia de los leads que leía (colección `publico` de Firestore); los leads no se tocan.
+Para dejarlo cerrado del todo, publica `firestore.rules` (Firestore → Reglas): ya no permite leer nada sin iniciar sesión.

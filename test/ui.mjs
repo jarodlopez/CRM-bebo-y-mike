@@ -91,7 +91,7 @@ try {
   const fab = await pg.evaluate(() => { const r = document.getElementById('newBtn').getBoundingClientRect(); return Math.round(r.width) === 56 && r.bottom < document.querySelector('.side').getBoundingClientRect().top; });
   ok(fab, 'móvil: «Nuevo lead» es un botón flotante sobre la barra');
   await pg.click('#tabMore'); await pg.waitForSelector('#sheet:not(.hide) .sh-in');
-  ok(/Resumen/.test(await pg.innerText('#sheet')) && /Vista clienta/.test(await pg.innerText('#sheet')) && /Cerrar sesión/.test(await pg.innerText('#sheet')), 'móvil: la hoja «Más» reúne Resumen, Vista clienta, Guía y Cerrar sesión');
+  ok(/Resumen/.test(await pg.innerText('#sheet')) && /Secuencias/.test(await pg.innerText('#sheet')) && !/Vista c/.test(await pg.innerText('#sheet')) && /Cerrar sesión/.test(await pg.innerText('#sheet')), 'móvil: la hoja «Más» reúne Resumen, Secuencias, Guía y Cerrar sesión');
   await pg.click('#sheet [data-go=dash]'); await pg.waitForTimeout(300);
   ok(/Resumen/.test(await pg.innerText('#tTitle')) && await pg.isHidden('#sheet'), 'móvil: elegir una opción de «Más» cambia de vista y cierra la hoja');
   await pg.click('nav [data-v=list]'); await pg.waitForSelector('tr.row');
@@ -369,7 +369,7 @@ try {
   await pg.fill('#rfQ', ''); await pg.selectOption('#rfM', '');
   await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^rx/.test(l.id)); render(); });
   // ---- prioridad, alertas de escalamiento, embudo, previsión, vistas guardadas y menú ----
-  ok(await pg.evaluate(() => ['seq', 'cli'].every((v) => getComputedStyle(document.querySelector('nav [data-v=' + v + ']')).display === 'none') && getComputedStyle(document.querySelector('nav [data-v=guia]')).display !== 'none' && document.querySelectorAll('#mmPop [data-mgo]').length === 2), 'Secuencias y Vista clienta quedan en «Más»; la Guía (con el inventario) sigue en el menú lateral');
+  ok(await pg.evaluate(() => ['seq'].every((v) => getComputedStyle(document.querySelector('nav [data-v=' + v + ']')).display === 'none') && getComputedStyle(document.querySelector('nav [data-v=guia]')).display !== 'none' && document.querySelectorAll('#mmPop [data-mgo]').length === 1 && !document.querySelector('[data-v=cli],#v-cli')), 'Secuencias queda en «Más» y la vista pública ya no está; la Guía (con el inventario) sigue en el menú lateral');
   await pg.evaluate(() => { const t = today(), hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
     S.leads.push(
       { id: 'zz1', nombre: 'Carmen Rivera Prueba', etapa: 'Confirmación de cita', citaFecha: t + 'T15:00', ultRespuesta: hace(5), ultimoContacto: hace(4), vehiculo: 'SUV', historial: '[1/12/2026 10:00] a: Llamada: Contestó', intentos: 1, cargado: hace(6), etapaDesde: hace(4), fecha: '12/01/2026 9:00am', _t: Date.now() - 6 * 864e5, propietario: 'Mike', tareas: [] },
@@ -737,42 +737,11 @@ try {
   ok(na[0] === 'Por reagendar' && na[1] >= 1, 'regla: «No asistió» pasa a Por reagendar con tarea de llamada');
   await pg.click('#mmBtn'); await pg.click('[data-mgo=seq]'); await pg.waitForSelector('#sqFab'); await pg.click('#sqFab');
   await pg.waitForFunction(() => S.seq && S.seq.secuencias.length === 1 && !S.seq.plantillas.wa_recordatorio, null, { timeout: 8000 }); ok(true, 'Secuencias: volver a la de fábrica');
-  await pg.click('#mmBtn'); await pg.click('[data-mgo=cli]'); await pg.waitForSelector('.cl-k');
-  ok((await pg.locator('.cl-k').count()) === 7, 'vista clienta: 7 indicadores (con llamadas y WhatsApp aparte)');
-  const cb = await pg.textContent('#cliBody'); ok(cb.includes('del lead a la venta') && cb.includes('Lo que dicen los clientes'), 'vista clienta: embudo y comentarios');
-  await pg.click('[data-p=hoy]'); await pg.waitForFunction("document.querySelector('[data-p=hoy]').classList.contains('on')");
-  await pg.click('[data-p=mes]'); await pg.waitForFunction("document.querySelector('[data-p=mes]').classList.contains('on')");
-  if (SH) { await pg.setViewportSize({ width: 1400, height: 1100 }); await pg.waitForTimeout(400); await shot('clienta'); await pg.setViewportSize({ width: 1400, height: 900 }); }
-  const antes = await pg.evaluate(() => Object.values(globalThis.__fs.data.publico || {})[0]?.publicado);
-  await pg.waitForTimeout(1100); await pg.click('#cliRef');
-  await pg.waitForFunction((a) => (Object.values(globalThis.__fs.data.publico || {})[0] || {}).publicado !== a, antes, { timeout: 8000 });
-  ok(true, 'el botón Actualizar de la vista vuelve a publicar el resumen');
-  const url = await pg.inputValue('#pubUrl'); ok(/\/operacion\.html\?k=[0-9a-f]{32}$/.test(url), 'vista clienta: enlace público generado');
-  const key = url.split('k=')[1];
-  // la página pública no pide iniciar sesión y muestra el resumen publicado
-  const pub = await browser.newPage({ viewport: { width: 1200, height: 900 } });
-  pub.on('pageerror', (e) => errs.push(String(e)));
-  await pub.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' }));
-  const pubData = await pg.evaluate(() => globalThis.__fs.data.publico); ok(pubData && pubData[key], 'se publicó el resumen con la clave del enlace');
-  for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-firestore.js', FS + '\nstore.data.publico = ' + JSON.stringify(pubData) + ';\n']]) await pub.route('**/' + n, (r) => r.fulfill({ body, contentType: 'text/javascript' }));
-  await pub.goto('http://127.0.0.1:3113/operacion.html?k=' + key, { waitUntil: 'commit' });
-  await pub.waitForSelector('.cl-k', { timeout: 8000 });
-  ok((await pub.locator('.cl-k').count()) === 7 && (await pub.textContent('#pubBody')).includes('Lo que dicen los clientes'), 'página pública: se ve sin iniciar sesión');
-  await pub.click('[data-tab=leads]'); await pub.waitForSelector('.cl-t tbody tr');
-  const filas = await pub.locator('.cl-t tbody tr').count(); ok(filas >= 1, 'página pública: lista de leads (' + filas + ')');
-  ok((await pub.textContent('.cl-t')).includes('Teléfono') && !(await pub.textContent('.cl-t')).includes('@'), 'página pública: nombre, teléfono, canal y estatus, sin correo');
-  await pub.fill('#lfQ', 'ana'); await pub.waitForFunction(() => document.querySelectorAll('.cl-t tbody tr').length === 1);
-  await pub.click('[data-h]'); await pub.waitForSelector('.cl-hr .cl-ev');
-  ok((await pub.textContent('.cl-hr')).includes('Llamada') && (await pub.textContent('.cl-hr')).includes('Buzón de voz'), 'página pública: historial del lead como línea de tiempo');
-  if (SH) await pub.screenshot({ path: path.join(SH, 'publica-historial.png') });
-  await pub.click('[data-h]'); await pub.waitForFunction(() => !document.querySelector('.cl-hr'));
-  await pub.fill('#lfQ', 'luis'); await pub.waitForFunction(() => document.querySelectorAll('.cl-t tbody tr').length === 1);
-  ok((await pub.inputValue('#lfQ')) === 'luis', 'página pública: la búsqueda conserva el cursor');
-  await pub.click('[data-cp="0"]'); await pub.waitForSelector('.toast'); ok(true, 'página pública: copiar un lead');
-  ok((await pub.locator('input,select,textarea').count()) === 1 && (await pub.locator('[data-e]').count()) >= 2, 'página pública: solo lectura (solo el campo de búsqueda)');
-
-  if (SH) { await pub.waitForTimeout(300); await pub.screenshot({ path: path.join(SH, 'publica.png') }); }
-  await pub.close(); await pg.bringToFront();
+  // la copia pública que hubiera quedado de la vista anterior se borra sola al cargar, y los leads siguen igual
+  const nl = await pg.evaluate(() => { const D = globalThis.__fs.data; D.publico = { k1: { json: '{}' }, k1_l0: { json: '[]' } }; return Object.keys(D.leads).length; });
+  await pg.evaluate(() => load(true)); await pg.waitForFunction(() => !Object.keys(globalThis.__fs.data.publico || {}).length, null, { timeout: 8000 });
+  await pg.waitForFunction(() => /Vista pública eliminada/.test(document.body.innerText)); ok(await pg.evaluate((n) => Object.keys(globalThis.__fs.data.leads).length === n, nl), 'la copia pública que quedara de antes se borra al abrir y avisa; los leads no cambian');
+  ok((await Promise.all(['operacion.html', 'operacion.js', 'vista.js'].map((f) => pg.evaluate((u) => fetch(u, { cache: 'no-store' }).then((r) => r.status), 'http://127.0.0.1:3113/' + f)))).every((s) => s === 404), 'la página pública ya no existe');
   await pg.click('#meBtn'); await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)'); ok(await pg.isVisible('#lgEmail'), 'cuenta: «Cerrar sesión» vuelve a la entrada');
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
 } finally { if (browser) await browser.close(); srv.kill(); }

@@ -123,7 +123,6 @@ Object.keys(core).forEach((k) => {
       const ids = MARCA[k] ? MARCA[k](r, args) : [];
       if (ids.length) sheet.mark(ids);
       if (k === 'deleteLeads') sheet.borrar(r.ids);
-      if (ids.length || ['importCsv', 'deleteLeads', 'reactivarLeads', 'traerHoja', 'bandejaCargar'].indexOf(k) !== -1) window.dispatchEvent(new Event('datoscambiaron'));
       // la interfaz recibe copias: si modificara los objetos de la caché de core.js, updateLead no vería el cambio de estatus y no lo registraría
       return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
     } catch (e) {

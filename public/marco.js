@@ -9,7 +9,6 @@ var SUBT = {
   guia: 'Guion, preguntas, objeciones, mensajes e inventario',
   react: 'Leads que dejaron de responder y vale la pena retomar',
   seq: 'Pasos de seguimiento, mensajes y reglas del equipo',
-  cli: 'Lo que ve la dueña del dealer y su enlace público',
   bandeja: 'Leads que mandó la hoja de Google, para cargarlos al CRM'
 };
 function vistaNom(v) { var b = v === 'bandeja' ? $('bkBtn') : document.querySelector('nav button[data-v="' + v + '"]'), s = b && b.querySelector('span'); return s ? s.textContent : ''; }
