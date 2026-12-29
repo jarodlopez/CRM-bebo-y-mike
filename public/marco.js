@@ -7,8 +7,7 @@ var SUBT = {
   rep: 'Inicio, cierre y reporte semanal para enviar',
   guia: 'Guion, preguntas, objeciones, mensajes y datos del negocio',
   react: 'Leads que dejaron de responder y vale la pena retomar',
-  seq: 'Pasos de seguimiento, mensajes y reglas del equipo',
-  cli: 'Resultados en modo lectura, con un enlace para compartir'
+  seq: 'Pasos de seguimiento, mensajes y reglas del equipo'
 };
 function vistaNom(v) { var b = document.querySelector('nav button[data-v="' + v + '"]'), s = b && b.querySelector('span'); return s ? s.textContent : ''; }
 function titulo() {

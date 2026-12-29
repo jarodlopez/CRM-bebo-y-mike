@@ -17,7 +17,7 @@ async function abrir(opts) {
   await pg.goto(URL0, { waitUntil: 'commit' }); await pg.waitForSelector('#loading.hide', { state: 'attached' }); await pg.waitForSelector('#homeBody .kc');
   return pg;
 }
-const VISTAS = ['home', 'list', 'cola', 'agenda', 'react', 'dash', 'rep', 'guia', 'seq', 'cli'];
+const VISTAS = ['home', 'list', 'cola', 'agenda', 'react', 'dash', 'rep', 'guia', 'seq'];
 const recorre = async (pg, cada) => { for (const v of VISTAS) { await pg.evaluate((x) => document.querySelector('nav [data-v=' + x + ']').click(), v); await pg.waitForTimeout(300); await cada(v); } };
 // palabras de un tipo de negocio en particular (o datos sin llenar) que no pueden salir en la plantilla
 const PROPIO = /dealer|veh[ií]culo|trade-in|undefined|\bNaN\b|google sheets?|\bhoja de\b|formulario de meta/i;
@@ -41,10 +41,6 @@ try {
   await pg.reload(); await pg.waitForSelector('#homeBody .kc');
   ok(await pg.evaluate(([i, n]) => byId(i).intentos === n && S.leads.some((l) => l.nombre === 'Lead De Prueba' && l.canal === 'Referido'), [id, n]), 'demostración: lo que cambias sigue ahí al recargar');
   await pg.click('#demoBtn'); await pg.waitForFunction(() => window.S && window.api && S.leads && S.leads.length && !S.leads.some((l) => l.nombre === 'Lead De Prueba')); ok(true, 'demostración: «Volver a los leads de ejemplo» la deja como al principio');
-  // el enlace de la vista compartida también funciona en la demostración
-  await pg.waitForSelector('#loading.hide', { state: 'attached' }); await pg.waitForSelector('#homeBody .kc'); await pg.evaluate(() => document.querySelector('nav [data-v=cli]').click()); await pg.waitForFunction(() => /k=[0-9a-f]{32}/.test((document.getElementById('pubUrl') || {}).value || ''));
-  await pg.waitForFunction(() => { const k = /k=(\w+)/.exec(document.getElementById('pubUrl').value)[1]; return !!(JSON.parse(localStorage.getItem('crm_demo_1')).publico || {})[k]; });
-  { const pub = await pg.context().newPage(); pub.on('pageerror', (e) => errs.push(String(e))); await pub.goto(await pg.inputValue('#pubUrl')); await pub.waitForSelector('.cl-k'); ok(!PROPIO.test(await pub.innerText('body')), 'demostración: el enlace compartido abre'); await pub.close(); }
   await pg.context().close();
   // celular
   const m = await abrir({ ...devices['Pixel 7'] });

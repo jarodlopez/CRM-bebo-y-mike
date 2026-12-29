@@ -59,7 +59,7 @@ function semilla() {
     l.historial = hist.join('\n'); leads[id] = l;
   });
   leads.demo14.tareas = [{ id: 'dt1', tipo: 'Llamada', fecha: dia(hoy), hora: '', nota: 'Confirmar si recibió la información', hecha: false, por: USUARIO }];
-  return { leads, log, config: {}, publico: {}, kb: {} };
+  return { leads, log, config: {}, kb: {} };
 }
 function guarda() { try { localStorage.setItem(CLAVE, JSON.stringify(data)); } catch (e) { /* sin espacio o bloqueado: queda en memoria */ } }
 function carga() {

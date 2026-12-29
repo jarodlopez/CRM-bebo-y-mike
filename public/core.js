@@ -524,13 +524,6 @@ export function createApi({ fs, db, getEmail, onLive }) {
     } catch (e) { /* sin config: se queda con la secuencia por defecto */ }
   }
   const grupos = (l, antes) => { const g = !antes && waPrimero(l, seqCfg.reglas) ? seqWa : seqGrupos; return g[l.secuencia] || g.base; }; // antes = se le llamó antes de escribirle
-  async function tokenVista(crear) {
-    const snap = await getDocs(query(collection(db, 'config')));
-    const d = snap.docs.find((x) => x.id === 'vista');
-    let tok = d && d.data().token;
-    if (!tok && crear) { tok = nuevoToken(); await commit([['set', doc(db, 'config', 'vista'), { token: tok }]]); }
-    return tok || '';
-  }
   const logOp = (id, nombre, action, detail, extra) => ['set', doc(logCol()), Object.assign({
     ts: nextTs(), day: dayKey(new Date()), user: me(), id: String(id), lead: str(nombre), action, detail: str(detail)
   }, extra || {})];
@@ -1082,103 +1075,6 @@ export function createApi({ fs, db, getEmail, onLive }) {
       const cuenta = { pendiente: 0, sinexito: 0, exito: 0, completo: 0, aldia: 0 }, tipos = { nuevo: 0, reactivacion: 0, cita: 0 };
       items.forEach((i) => { cuenta[i.grupo]++; if (i.grupo === 'pendiente') { tipos[i.tipo]++; if (i.cita && i.tipo !== 'cita') tipos.cita++; } });
       return { fecha: hoy, cuenta, tipos, items, cadencia: seqGrupos.base };
-    },
-
-    /**
-     * Vista de lectura para la gerencia o el cliente: números del periodo (sin teléfonos ni correos) y lo que dicen los clientes.
-     * Solo lee (no escribe nada), así que funciona con una cuenta de solo lectura.
-     */
-    async getResumenCliente(desde, hasta, opts) {
-      await ensureLeads(); // la caché se mantiene al día con cada cambio; recargar todo en cada consulta hacía lenta la vista
-      const hoy = dayKey(new Date());
-      desde = desde || hoy.substring(0, 8) + '01'; hasta = hasta || hoy;
-      const logs = opts && opts.logs ? opts.logs.filter((x) => x.day >= desde && x.day <= hasta) : await logsBetween(desde, hasta); // opts.logs: bitácora ya leída (publicar los 4 periodos con una sola lectura)
-      const leadsAll = Array.from(cache.values());
-      // «Recibido» = el día en que el lead entró al CRM (se lo entregaron al equipo), aunque se haya creado semanas antes; sin ese dato se usa la fecha de creación
-      const entrada = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
-      const cohorte = leadsAll.filter((l) => { const k = entrada(l); return k && k >= desde && k <= hasta; });
-      // «Nuevo» = registrado el mismo mes en que entró al equipo; si se registró en un mes anterior se trabaja como Reactivación
-      const esNuevo = (l) => { const f = fechaToKey(l.fecha), e = entrada(l); return !f || !e || f.substring(0, 7) === e.substring(0, 7); };
-      const cohN = cohorte.filter(esNuevo), cohR = cohorte.filter((l) => !esNuevo(l));
-      const si = (v) => /^s[ií]/i.test(str(v).trim());
-      const contactado = (l) => !!l.ultRespuesta || /(Responde llamada|Contestó|Respondió|Pidió agendar)/i.test(l.historial);
-      const conCita = (l) => AGENDADAS.indexOf(l.etapa) !== -1 || !!str(l.citaFecha).trim() || !!str(l.asistencia).trim();
-      const mkEmbudo = (arr, label) => [
-        { k: 'leads', label: label, n: arr.length },
-        { k: 'contactados', label: 'Contactados', n: arr.filter(contactado).length },
-        { k: 'citas', label: 'Con cita agendada', n: arr.filter(conCita).length },
-        { k: 'asistieron', label: 'Asistieron a la cita', n: arr.filter((l) => si(l.asistencia)).length },
-        { k: 'cierres', label: 'Cierres', n: arr.filter((l) => l.etapa === 'Ganado').length }
-      ];
-      // Reactivación = leads de meses anteriores que entraron en el periodo o que se trabajaron en él (con gestión registrada)
-      const lid = {}; leadsAll.forEach((l) => { lid[l.id] = l; });
-      const tocados = {}; logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && lid[x.id] && !esNuevo(lid[x.id])) tocados[x.id] = lid[x.id]; });
-      const reactSet = {}; cohR.forEach((l) => { reactSet[l.id] = l; }); Object.keys(tocados).forEach((id) => { reactSet[id] = tocados[id]; });
-      const embudo = mkEmbudo(cohN, 'Leads nuevos'), embudoReact = mkEmbudo(Object.keys(reactSet).map((id) => reactSet[id]), 'Leads en reactivación');
-      const agg = newAgg(), aggN = newAgg(), aggR = newAgg();
-      logs.forEach((x) => { addAgg(agg, x); const l = lid[x.id]; if (l) addAgg(esNuevo(l) ? aggN : aggR, x); });
-      const act = finAgg(agg), actN = finAgg(aggN), actR = finAgg(aggR);
-      // por día
-      const dias = [], idx = {};
-      for (let k = desde, n = 0; k <= hasta && n < 62; k = addDays(k, 1), n++) { idx[k] = { day: k, leads: 0, react: 0, gestiones: 0 }; dias.push(idx[k]); }
-      cohN.forEach((l) => { const d = idx[entrada(l)]; if (d) d.leads++; });
-      cohR.forEach((l) => { const d = idx[entrada(l)]; if (d) d.react++; });
-      logs.forEach((x) => { if (TIPOS.indexOf(x.action) !== -1 && idx[x.day]) idx[x.day].gestiones++; });
-      // por canal
-      const can = {};
-      cohN.forEach((l) => { const c = str(l.canal).trim() || 'Sin canal'; const o = can[c] = can[c] || { canal: c, leads: 0, citas: 0 }; o.leads++; if (conCita(l)) o.citas++; });
-      const canales = Object.keys(can).map((c) => can[c]).sort((a, b) => b.leads - a.leads);
-      // pipeline actual
-      const etapas = CONFIG.STAGES.map((e) => ({ etapa: e, n: leadsAll.filter((l) => l.etapa === e).length }));
-      // lo que dicen los clientes: notas del equipo y respuestas con comentario
-      const comentarios = [], citas = [];
-      logs.slice().reverse().forEach((x) => {
-        if (x.action === 'Nota' && str(x.detail).trim()) comentarios.push({ day: x.day, lead: x.lead, tipo: 'Nota', texto: x.detail, user: x.user });
-        else if (TIPOS.indexOf(x.action) !== -1) {
-          const i = str(x.detail).indexOf('. ');
-          if (i > 0 && EFECTIVO.test(x.detail)) comentarios.push({ day: x.day, lead: x.lead, tipo: x.action, texto: x.detail.substring(i + 2), user: x.user });
-        } else if (x.action === 'Cambio de etapa' && /→ Cita agendada$/.test(x.detail)) citas.push({ day: x.day, lead: x.lead });
-      });
-      const corto = (n) => { const p = str(n).trim().split(/\s+/); return (p[0] || '—') + (p[1] ? ' ' + p[1][0].toUpperCase() + '.' : ''); }; // en la vista pública solo nombre e inicial
-      const pub = opts && opts.publico;
-      const fin = (arr) => arr.map((c) => (pub ? Object.assign({}, c, { lead: corto(c.lead), user: undefined }) : c));
-      return { desde, hasta, embudo, reactivacion: { embudo: embudoReact, actividad: actR, recibidos: cohR.length }, actividadNuevos: actN, recibidos: { total: cohorte.length, nuevos: cohN.length, reactivacion: cohR.length }, actividad: act, dias, canales, etapas, comentarios: fin(comentarios.slice(0, 40)), citas: fin(citas.slice(0, 20)), totalLeads: leadsAll.length };
-    },
-
-    /** Enlace público de la vista de lectura: la clave va en el enlace (no hay que iniciar sesión). */
-    async vistaPublicaToken() { return { token: await tokenVista(true) }; },
-    async regenerarVistaPublica() {
-      const viejo = await tokenVista(false), nuevo = nuevoToken();
-      const ops = [['set', doc(db, 'config', 'vista'), { token: nuevo }]];
-      if (viejo) (await getDocs(query(collection(db, 'publico')))).docs.forEach((d) => { if (d.id === viejo || d.id.indexOf(viejo + '_l') === 0) ops.push(['delete', doc(db, 'publico', d.id)]); });
-      await commit(ops);
-      return { token: nuevo, publicado: (await api.publicarVistaPublica()).publicado };
-    },
-    /** Guarda lo que la página pública lee sin iniciar sesión: el resumen (nombres abreviados) y la lista de leads con teléfono e historial. */
-    async publicarVistaPublica() {
-      await loadLeads(); // una sola lectura completa (por si otra persona cambió algo) y de ahí salen los 4 periodos
-      const token = await tokenVista(true), hoy = dayKey(new Date());
-      const rangos = { hoy: hoy, '7': addDays(hoy, -6), '30': addDays(hoy, -29), mes: hoy.substring(0, 8) + '01' };
-      const periodos = {};
-      const logs = await logsBetween(Object.keys(rangos).map((k) => rangos[k]).sort()[0], hoy);
-      for (const k of Object.keys(rangos)) periodos[k] = await api.getResumenCliente(rangos[k], hoy, { publico: true, logs });
-      // lista de solo lectura: nombre, teléfono, canal, etapa e historial (sin correo), lo más reciente primero
-      const ent = (l) => (/^\d{4}-\d{2}-\d{2}/.test(str(l.cargado)) ? str(l.cargado).substring(0, 10) : fechaToKey(l.fecha));
-      // historial de notas y gestiones (lo más reciente primero, máx. 10 líneas de 200 caracteres por lead)
-      const hist = (txt) => str(txt).split('\n').filter((x) => x.trim()).slice(0, 10).map((x) => {
-        const m = /^\[([^\]]+)\]\s*([^:]+):\s*([\s\S]*)$/.exec(x);
-        return m ? { d: m[1], u: m[2].trim(), x: m[3].substring(0, 200) } : { d: '', u: '', x: x.substring(0, 200) };
-      });
-      const leads = Array.from(cache.values()).sort((a, b) => (ent(b) < ent(a) ? -1 : ent(b) > ent(a) ? 1 : 0)).slice(0, 3000)
-        .map((l) => { const f = fechaToKey(l.fecha), e = ent(l);
-          return { n: str(l.nombre), t: str(l.whatsapp || l.telefono || l.telefono2), c: str(l.canal), e: str(l.etapa), d: e, k: !f || !e || f.substring(0, 7) === e.substring(0, 7) ? 'n' : 'r', h: hist(l.historial) }; });
-      const publicado = new Date().toISOString(), CH = 150, prefijo = token + '_l'; // los leads van en trozos para no pasar el límite de tamaño de un documento
-      const trozos = []; for (let i = 0; i < leads.length; i += CH) trozos.push(leads.slice(i, i + CH));
-      const ops = trozos.map((c, i) => ['set', doc(db, 'publico', prefijo + i), { json: JSON.stringify(c), publicado }]);
-      (await getDocs(query(collection(db, 'publico')))).docs.forEach((d) => { if (d.id.indexOf(prefijo) === 0 && +d.id.slice(prefijo.length) >= trozos.length) ops.push(['delete', doc(db, 'publico', d.id)]); });
-      ops.push(['set', doc(db, 'publico', token), { json: JSON.stringify({ publicado, cliente: CONFIG.CLIENT_NAME, periodos, trozos: trozos.length, totalLeads: leads.length }), publicado }]);
-      await commit(ops);
-      return { token, publicado };
     },
 
     async getSemanal(dateStr, opts) { const d = await datosSemanal(dayOr(dateStr), opts || {}); d.texto = textoSemanal(d); return d; },

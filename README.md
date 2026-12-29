@@ -1,6 +1,6 @@
 # CRM de leads (plantilla)
 
-CRM para cualquier negocio que recibe leads y los trabaja por llamada, WhatsApp y email: cola del día, agenda de citas, ficha del lead, reactivación, resumen, reportes y vista compartida. Funciona en computadora y celular.
+CRM para cualquier negocio que recibe leads y los trabaja por llamada, WhatsApp y email: cola del día, agenda de citas, ficha del lead, reactivación, resumen y reportes. Funciona en computadora y celular.
 
 Es un sitio estático (HTML, CSS y JavaScript, sin compilar) con login de Firebase y datos en Firestore. No tiene servidor propio.
 
@@ -37,8 +37,8 @@ Etapas: Nuevo → Intentando contacto → Contactado → Por agendar → Cita ag
 - **Reactivación**: un lead sin respuesta en 8 días sale del pipeline y queda en su propia lista.
 - **Resumen**: gestiones, respuesta, citas y ventas contra el periodo anterior; costo por lead y por cita en cada canal si anotas el gasto.
 - **Reportes**: inicio, cierre y semanal, listos para WhatsApp o en PDF.
-- **Vista compartida** («Más»): un enlace de solo lectura, sin iniciar sesión. Muestra los resultados y también la lista de leads con **nombre, teléfono, etapa e historial**: compártelo solo con quien deba verla. «Cambiar enlace» apaga el anterior.
 - **Respaldo**: «Más» → «Descargar respaldo» baja un CSV completo que se puede volver a importar. El Inicio lo recuerda.
+- **Sin enlaces públicos**: todo pide iniciar sesión, y las reglas de Firestore solo dejan leer a los correos de la lista.
 - **Llamar con un toque**: solo en el celular, con un enlace `tel:`. El intento se guarda cuando eliges el resultado.
 
 ## Archivos
@@ -54,7 +54,6 @@ Etapas: Nuevo → Intentando contacto → Contactado → Por agendar → Cita ag
 | `public/graficas.js` | Gráficas en SVG |
 | `public/llamar.js` | Llamada con un toque en el celular |
 | `public/kb.js` | Guía |
-| `public/vista.js`, `operacion.html`, `operacion.js` | Vista compartida |
 | `public/tema.css` | Toda la visual |
 | `extension/`, `public/puente.js` | Extensión de Chrome para WhatsApp Web (opcional) |
 

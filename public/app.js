@@ -17,13 +17,11 @@ function conecta(fs, db, getEmail) {
   // contenido de la guía de llamada: un solo documento kb/guia, guardado como texto JSON
   window.kbLoad = async () => { const d = await fs.getDoc(fs.doc(db, 'kb', 'guia')); return d.exists() ? JSON.parse(d.data().json) : null; };
   window.kbSave = (k) => fs.setDoc(fs.doc(db, 'kb', 'guia'), { json: JSON.stringify(k), actualizado: new Date().toISOString() });
-  const CAMBIAN = ['updateLead', 'addNote', 'logActivity', 'registrarIntento', 'createLead', 'bulkUpdate', 'bulkLog', 'importCsv', 'deleteLeads', 'reactivarLeads'];
   window.api = {};
   Object.keys(core).forEach((k) => {
     window.api[k] = async (...args) => {
       try {
         const r = await core[k](...args);
-        if (CAMBIAN.indexOf(k) !== -1) window.dispatchEvent(new Event('datoscambiaron'));
         // la interfaz recibe copias: si modificara los objetos de la caché de core.js, updateLead no vería el cambio de estatus y no lo registraría
         return r && typeof r === 'object' ? JSON.parse(JSON.stringify(r)) : r;
       } catch (e) {

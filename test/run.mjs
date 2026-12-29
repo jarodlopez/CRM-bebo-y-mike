@@ -278,7 +278,7 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   console.log('nombres parecidos OK');
 }
 
-// --- vista de lectura (compartida)
+// --- cola: el nuevo del mes va antes que los que se cargaron hoy pero se crearon hace tiempo
 {
   Object.keys(fs.store.data).forEach((k) => delete fs.store.data[k]); // base limpia para contar bien
   const a3 = createApi({ fs, db: {}, getEmail: () => email });
@@ -287,49 +287,20 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
   const b3 = await a3.getBootstrap(); const ra = b3.leads.find((l) => l.nombre === 'Rita A'), rb = b3.leads.find((l) => l.nombre === 'Rita B');
   await a3.logActivity(ra.id, 'WhatsApp', 'Respondió', 'quiere ver el Plan básico el sábado', { etapa: 'Cita agendada' }); await a3.updateLead(ra.id, { etapa: 'Ganado' }); // un cierre es la etapa Ganado
   await a3.addNote(rb.id, 'Dice que lo piensa, le preocupa el precio');
-  // los 3 leads se crearon en 2020 pero se cargaron hoy: cuentan como recibidos hoy (no como del 2020)
-  const old = await a3.getResumenCliente('2020-01-05', '2020-01-05'); assert.strictEqual(old.embudo[0].n, 0);
-  const rc = await a3.getResumenCliente(hoy, hoy);
-  // creados en 2020 y cargados hoy: no son leads nuevos del mes, se trabajan como Reactivación
-  assert.deepStrictEqual(rc.embudo.map((x) => x.n), [0, 0, 0, 0, 0]);
-  assert.deepStrictEqual(rc.reactivacion.embudo.map((x) => x.n), [3, 1, 1, 1, 1]); // contactados 1 (respondió por WhatsApp)
-  assert.ok(rc.reactivacion.actividad.whatsapp >= 1 && rc.actividad.whatsapp === rc.actividadNuevos.whatsapp + rc.reactivacion.actividad.whatsapp, 'gestiones separadas: nuevos + reactivación = total');
-  assert.deepStrictEqual(rc.recibidos, { total: 3, nuevos: 0, reactivacion: 3 });
-  assert.strictEqual(rc.dias.length, 1); assert.deepStrictEqual([rc.dias[0].leads, rc.dias[0].react], [0, 3]);
-  // un lead creado hoy sí es nuevo del mes: va al embudo principal y a los canales
   const nuevoHoy = await a3.createLead({ nombre: 'Rita Nueva', whatsapp: '5059', canal: 'Facebook' });
-  const rc2 = await a3.getResumenCliente(hoy, hoy);
-  assert.deepStrictEqual(rc2.embudo.map((x) => x.n).slice(0, 2), [1, 0]); assert.deepStrictEqual(rc2.recibidos, { total: 4, nuevos: 1, reactivacion: 3 });
-  assert.strictEqual(rc2.canales[0].canal, 'Facebook'); assert.strictEqual(rc2.canales[0].leads, 1); assert.deepStrictEqual([rc2.dias[0].leads, rc2.dias[0].react], [1, 3]);
   // en la cola, el nuevo del mes va antes que los de meses anteriores
   const colaT = await a3.getCola(); assert.strictEqual(colaT.items[0].id, nuevoHoy.id); assert.strictEqual(colaT.items[0].tipo, 'nuevo'); assert.strictEqual(colaT.items[1].tipo, 'reactivacion');
   assert.deepStrictEqual(colaT.tipos, { nuevo: 1, reactivacion: 1, cita: 0 }); // Rita A ya está en cita y con Rita B ya se habló hoy (hay nota): no se vuelven a pedir
   assert.strictEqual(colaT.items.find((x) => x.id === rb.id).grupo, 'completo');
   await a3.deleteLeads([nuevoHoy.id]);
-  assert.ok(rc.actividad.whatsapp >= 1);
-  assert.ok(rc.comentarios.some((c) => /Plan básico/.test(c.texto)) && rc.comentarios.some((c) => /preocupa el precio/.test(c.texto)), JSON.stringify(rc.comentarios));
-  assert.ok(rc.citas.some((c) => c.lead === 'Rita A'));
-  assert.ok(!JSON.stringify([old, rc]).includes('5051') && !JSON.stringify([old, rc]).includes('@x.com'), 'no expone teléfonos ni correos');
-  console.log('vista compartida OK');
+  console.log('cola: nuevos primero OK');
 }
 
-// --- enlace público (sin iniciar sesión)
+// --- las reglas de Firestore no dejan leer nada sin iniciar sesión
 {
-  const a4 = createApi({ fs, db: {}, getEmail: () => email });
-  const t1 = (await a4.vistaPublicaToken()).token; assert.match(t1, /^[0-9a-f]{32}$/);
-  assert.strictEqual((await a4.vistaPublicaToken()).token, t1); // estable
-  const pubd = await a4.publicarVistaPublica(); assert.strictEqual(pubd.token, t1);
-  const raw = fs.store.data.publico[t1]; assert.ok(raw && raw.json);
-  const snap = JSON.parse(raw.json); snap.leads = []; for (let i = 0; i < snap.trozos; i++) snap.leads = snap.leads.concat(JSON.parse(fs.store.data.publico[t1 + '_l' + i].json)); assert.deepStrictEqual(Object.keys(snap.periodos).sort(), ['30', '7', 'hoy', 'mes']);
-  assert.ok(snap.periodos.hoy.comentarios.every((c) => !/Rita A\b(?!\.)/.test(c.lead) && c.user === undefined), 'nombres abreviados y sin usuario');
-  assert.ok(snap.periodos.hoy.comentarios.some((c) => c.lead === 'Rita B.' || c.lead === 'Rita A.'), JSON.stringify(snap.periodos.hoy.comentarios));
-  assert.ok(!raw.json.includes('@x.com') && !JSON.stringify(snap.leads).includes('@x.com'), 'el público no incluye correos');
-  const rb2 = snap.leads.find((l) => l.n === 'Rita B'); assert.ok(rb2.h.some((x) => /preocupa el precio/.test(x.x) && x.u && x.d), 'el historial de notas va en el lead: ' + JSON.stringify(rb2.h));
-  const ra = snap.leads.find((l) => l.n === 'Rita A'); assert.deepStrictEqual([ra.t, ra.c, ra.e], ['5051', 'Facebook', 'Por agendar'].map((x, i) => i === 2 ? ra.e : x)); assert.ok(!('correo' in ra) && !('historial' in ra));
-  assert.ok(!JSON.stringify(snap.periodos).includes('5051'), 'los teléfonos solo van en la lista de leads, no en los periodos');
-  const t2 = (await a4.regenerarVistaPublica()).token; assert.notStrictEqual(t2, t1);
-  assert.ok(!fs.store.data.publico[t1] && !fs.store.data.publico[t1 + '_l0'] && fs.store.data.publico[t2] && fs.store.data.publico[t2 + '_l0'], 'al regenerar el enlace viejo (y sus trozos) deja de funcionar');
-  console.log('enlace público OK');
+  const reglas = (await import('node:fs')).readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8').replace(/\/\/.*/g, '');
+  const permisos = reglas.match(/allow [^;]+;/g); assert.ok(permisos.length && permisos.every((x) => /: if (admin|equipo)\(\);$/.test(x)) && /request\.auth != null/.test(reglas), permisos.join(' '));
+  console.log('reglas sin acceso público OK');
 }
 
 // --- tareas manuales: solo base de datos (nada a la hoja), sin lecturas extra
@@ -671,8 +642,8 @@ console.log('lotes OK, leads:', ids.length, '| TODO OK');
 {
   const a = createApi({ fs, db: {}, getEmail: () => 'cuenta@x.com' }), hoy = dayKey(new Date()), mes = hoy.substring(0, 7);
   await a.getBootstrap();
-  const foto = async () => { const c = await a.getControl('', 'all'), s = await a.getSemanal(hoy, { usuario: 'all' }), v = await a.getResumenCliente(hoy, hoy);
-    return JSON.stringify({ hoy: c.hoy, mes: c.mes, sem: s.texto, cierre: await a.getReport('cierre', hoy, { usuario: 'all' }), vista: [v.actividad, v.recibidos, v.embudo, v.reactivacion] }); };
+  const foto = async () => { const c = await a.getControl('', 'all'), s = await a.getSemanal(hoy, { usuario: 'all' });
+    return JSON.stringify({ hoy: c.hoy, mes: c.mes, sem: s.texto, cierre: await a.getReport('cierre', hoy, { usuario: 'all' }) }); };
   const antes = await foto();
   const l = await a.createLead({ nombre: 'Borra Prueba', whatsapp: '7875550190', canal: 'Facebook' });
   await a.registrarIntento(l.id, 'Llamada', 'Contestó'); await a.updateLead(l.id, { etapa: 'Cita agendada', citaFecha: hoy + 'T23:00' }); await a.addNote(l.id, 'nota que se va');
