@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Quienes usan el CRM (leen y escriben todo). Cambia estos correos por los de tu equipo y publica las reglas.
+    function equipo() {
+      return request.auth != null
+        && request.auth.token.email in ['tu-correo@ejemplo.com'];
+    }
+    // Enlace público de la Vista compartida: un solo documento por clave (no se puede listar).
+    match /publico/{clave} {
+      allow get: if true;
+      allow write: if equipo();
+    }
+    match /{document=**} {
+      allow read, write: if equipo();
+    }
+  }
+}

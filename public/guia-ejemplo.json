@@ -1,0 +1,26 @@
+{
+  "guion": [
+    ["Apertura", "Saludos, ¿hablo con [NOMBRE]? Le habla [ASESOR], de [NEGOCIO]. Le llamo porque pidió información sobre [INTERÉS]. ¿Tiene un minuto?"],
+    ["Conocer la necesidad", "Para orientarle mejor: ¿qué está buscando resolver con [INTERÉS]? ¿Para cuándo lo necesita?"],
+    ["Proponer la cita", "Lo mejor es verlo juntos con calma. ¿Le queda mejor mañana en la mañana o en la tarde?"],
+    ["Cierre", "Perfecto, [NOMBRE]. Le confirmo por WhatsApp la fecha, la hora y lo que necesita tener a mano. ¡Gracias por su tiempo!"]
+  ],
+  "preguntas": [
+    ["Necesidad", "¿Qué está usando hoy?|¿Qué le gustaría mejorar?|¿Qué es lo más importante para usted?"],
+    ["Decisión", "¿Para cuándo lo necesita?|¿Quién más participa en la decisión?|¿Está comparando con otras opciones?"]
+  ],
+  "obj": [
+    ["Está muy caro", "Le entiendo. ¿Con qué lo está comparando? Así le explico qué incluye y vemos la opción que mejor le conviene."],
+    ["Lo voy a pensar", "Claro que sí. ¿Qué le falta saber para decidir? Si quiere, le llamo el jueves y lo repasamos."],
+    ["Solo mándeme la información", "Con gusto se la envío por WhatsApp. Para mandarle lo que le sirve: ¿qué es lo que más le interesa de [INTERÉS]?"],
+    ["No tengo tiempo ahora", "No hay problema. ¿A qué hora le puedo llamar hoy o mañana?"]
+  ],
+  "wa": [
+    ["Después de la llamada", "Hola, [NOMBRE]. Gracias por atenderme. Le comparto la información de [INTERÉS] que conversamos. Cualquier duda, me escribe por aquí."],
+    ["Confirmar la cita", "Hola, [NOMBRE]. Le confirmo su cita en [NEGOCIO]. Si necesita cambiarla, me avisa y la movemos."]
+  ],
+  "datos": [
+    ["Horario y dirección", "Escriba aquí el horario, la dirección y cómo llegar."],
+    ["Precios y condiciones", "Escriba aquí lo que el equipo tiene que tener a mano durante la llamada."]
+  ]
+}
