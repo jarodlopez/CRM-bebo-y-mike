@@ -283,12 +283,7 @@ function dateHtml(dash){
     '<button class="btn s" data-preset="today">Hoy</button><button class="btn s" data-preset="7">7 días</button><button class="btn s" data-preset="30">30 días</button>'+(dash?'<button class="btn s" data-preset="week">Esta semana</button><button class="btn s" data-preset="month">Este mes</button>':'');
 }
 function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
-function inRange(l){
-  var f=S.fl;
-  if(f.from&&l._t<new Date(f.from+'T00:00:00').getTime())return false;
-  if(f.to&&l._t>new Date(f.to+'T23:59:59').getTime())return false;
-  return true;
-}
+function inRange(l){return enRango(leadDia(l),S.fl.from,S.fl.to)}
 document.addEventListener('click',function(e){
   if(e.target.id==='rsPdf'&&S.rsData){S.sem=S.rsData;pdfSemanal('Reporte semanal '+S.rsData.hasta.split('-').reverse().join('-'));return}
   var p=e.target.dataset&&e.target.dataset.preset;if(!p)return;
@@ -308,9 +303,17 @@ function buildFilters(){
   S.owners.forEach(function(o){$('bulkOwner').add(new Option(o,o))});
   S.stages.forEach(function(o){$('bulkStage').add(new Option(o,o))});
 }
-document.addEventListener('input',function(e){var f=e.target.dataset&&e.target.dataset.f;if(!f)return;S.fl[f]=e.target.value;S.page=0;
-  if(f==='q'){clearTimeout(window._q);window._q=setTimeout(render,200)}else{buildFiltersKeep();render()}});
-function buildFiltersKeep(){$('listFilters').innerHTML=filtersHtml('list',S.lmode!=='pipe');$('dashFilters').innerHTML=dateHtml(1)+'<button class="btn s" data-clear>Limpiar</button>'}
+document.addEventListener('input',function(e){var f=e.target.dataset&&e.target.dataset.f;if(!f)return;if(fechaAMedias(e.target))return;S.fl[f]=e.target.value;S.page=0;
+  if(f==='from'||f==='to'){buildFiltersKeep(e.target);render()}
+  else if(f==='q'){clearTimeout(window._q);window._q=setTimeout(render,200)}else{buildFiltersKeep();render()}});
+/* el = campo de fecha que se está escribiendo: su grupo de filtros no se rehace, porque se perdería lo que falta por escribir */
+function buildFiltersKeep(el){var a=$('listFilters'),b=$('dashFilters');if(!a.contains(el||null))a.innerHTML=filtersHtml('list',S.lmode!=='pipe');if(!b.contains(el||null))b.innerHTML=dateHtml(1)+'<button class="btn s" data-clear>Limpiar</button>'}
+/* al escribir el año, el navegador avisa con 0002, 0020, 0202…: se espera a que esté completo */
+function fechaAMedias(x){return x.type==='date'&&!!x.value&&x.value<'1900'}
+function enRango(k,a,b){if(a&&b&&a>b){var x=a;a=b;b=x}return !a&&!b||!!k&&(!a||k>=a)&&(!b||k<=b)}
+function rangoTxt(a,b){if(a&&b&&a>b){var x=a;a=b;b=x}return a&&b?(a===b?fCorta(a):fCorta(a)+' a '+fCorta(b)):a?'desde '+fCorta(a):b?'hasta '+fCorta(b):''}
+/* día en que se creó el lead (AAAA-MM-DD) */
+function leadDia(l){var p=fPartes(l.fecha);return p?p.y+'-'+('0'+p.m).slice(-2)+'-'+('0'+p.d).slice(-2):''}
 document.addEventListener('click',function(e){if(e.target.dataset&&e.target.dataset.clear!==undefined){S.fl={q:'',etapa:'',canal:'',owner:'',origen:'',ad:'',due:'',tipo:'',from:'',to:'',smart:''};S.page=0;buildFilters();render()}});
 
 // «nuevo» = registrado este mes; antes de este mes se trabaja como Reactivación (igual que en la hoja y en la cola)
@@ -577,7 +580,7 @@ function eliminar(ids,etq){
     buildFilters();render();
   });
 }
-$('bulkCola').onclick=function(){var ids=Object.keys(S.sel);if(ids.length&&typeof aCola==='function')aCola(ids,'Selección',false)};
+$('bulkCola').onclick=function(){var ids=Object.keys(S.sel);if(ids.length&&typeof aCola==='function')aCola(ids,'Selección',false,{react:true})};
 $('bulkDel').onclick=function(){var ids=Object.keys(S.sel);eliminar(ids,ids.length+' leads seleccionados')};
 $('dBody').addEventListener('click',function(e){if(e.target.closest('#delBtn')&&S.cur){var l=byId(S.cur);eliminar([S.cur],'a «'+(l&&l.nombre||'este lead')+'»')}});
 $('bulkApply').onclick=function(){bulkGo()};
@@ -1063,55 +1066,96 @@ function motivoDe(l){
   return (l.ultRespuesta||/(Responde llamada|Respondió|Contestó|Pidió agendar|Pidió que lo llamen)/i.test(String(l.ultResultado)))?'Contactado':'No contacto';
 }
 var MOT_CLS={'Cita':'st3','Contactado':'st1','No contacto':'st6'};
-function renderReact(){
-  var todos=S.leads.filter(function(l){return l.etapa===REACT}),cnt={'Cita':0,'Contactado':0,'No contacto':0};
-  todos.forEach(function(l){cnt[motivoDe(l)]++});
-  var f=S.rf=S.rf||{m:'',q:'',o:lsGet('rf_o')||'score',n:''},q=f.q.toLowerCase(),sc={};
-  todos.forEach(function(l){sc[l.id]=typeof leadScore==='function'?leadScore(l):{v:0,nivel:''}});
-  var ncnt={'Caliente':0,'Tibio':0,'Frío':0};todos.forEach(function(l){if(ncnt[sc[l.id].nivel]!=null)ncnt[sc[l.id].nivel]++});
-  var ug=function(l){return typeof ultGest==='function'?ultGest(l):''},cmpS=function(a,b){return sc[b.id].v-sc[a.id].v};
-  var ORD={score:cmpS,gnew:function(a,b){return ug(b).localeCompare(ug(a))||cmpS(a,b)},gold:function(a,b){var x=ug(a),y=ug(b);return (x?1:0)-(y?1:0)||x.localeCompare(y)||cmpS(a,b)},
+/* fechas por las que se puede filtrar: [nombre, día del lead] */
+var RF_F={creado:['Creado',leadDia],paso:['Pasó aquí',function(l){return String(l.reactivacionFecha||'').substring(0,10)}],gest:['Última gestión',function(l){return ultGest(l)}],carg:['Cargado',function(l){return String(l.cargado||'').substring(0,10)}]};
+function rf(){var f=S.rf=S.rf||{m:'',q:'',o:lsGet('rf_o')||'score',n:''};f.c=RF_F[f.c]?f.c:'creado';f.from=f.from||'';f.to=f.to||'';return f}
+function enReact(){return S.leads.filter(function(l){return l.etapa===REACT})}
+/* los leads en Reactivación, en el orden elegido. todos = sin aplicar los filtros */
+function reactFilas(todos){
+  var f=rf(),q=f.q.toLowerCase(),sc={},ls=enReact();
+  ls.forEach(function(l){sc[l.id]=leadScore(l)});
+  var cmpS=function(a,b){return sc[b.id].v-sc[a.id].v};
+  var ORD={score:cmpS,gnew:function(a,b){return ultGest(b).localeCompare(ultGest(a))||cmpS(a,b)},gold:function(a,b){var x=ultGest(a),y=ultGest(b);return (x?1:0)-(y?1:0)||x.localeCompare(y)||cmpS(a,b)},
     react:function(a,b){return String(b.reactivacionFecha||'').localeCompare(String(a.reactivacionFecha||''))||cmpS(a,b)},carg:function(a,b){return String(a.cargado||'9').localeCompare(String(b.cargado||'9'))||cmpS(a,b)},
     int:function(a,b){return (a.intentos||0)-(b.intentos||0)||cmpS(a,b)}};
-  var rows=todos.filter(function(l){return (!f.m||motivoDe(l)===f.m)&&(!f.n||sc[l.id].nivel===f.n)&&(!q||[l.nombre,l.telefono,l.whatsapp,l.correo,l.ultResultado].join(' ').toLowerCase().indexOf(q)>=0)})
-    .sort(ORD[f.o]||cmpS);
+  return ls.filter(function(l){return todos||((!f.m||motivoDe(l)===f.m)&&(!f.n||sc[l.id].nivel===f.n)&&enRango(RF_F[f.c][1](l),f.from,f.to)&&(!q||[l.nombre,l.telefono,l.whatsapp,l.correo,l.ultResultado].join(' ').toLowerCase().indexOf(q)>=0))}).sort(ORD[f.o]||cmpS);
+}
+/* a quién se le aplican los botones: los marcados (aunque sean de otro filtro) o, si no hay marcas, toda la lista */
+function reactElegidos(filas){var m=Object.keys(S.rsel).length?reactFilas(true).filter(function(l){return S.rsel[l.id]}):[];return {marcas:m.length,ids:(m.length?m:filas||reactFilas()).map(function(l){return l.id})}}
+function reactBarra(filas){
+  var el=$('rfBar');if(!el)return;
+  filas=filas||reactFilas();var n=filas.length,x=reactElegidos(filas),k=x.ids.length;
+  el.innerHTML='<div class="rf-n"><b>'+n+'</b> en la lista'+(x.marcas?' · <b>'+x.marcas+'</b> marcado'+(x.marcas===1?'':'s'):'')+'</div>'+
+    '<div class="rf-m">Marcar los primeros <input type="number" min="1" max="500" id="rfTop" value="'+(S.rfTop||30)+'"><button class="btn s" id="rfTopB"'+(n?'':' disabled')+'>Marcar</button>'+(x.marcas?'<button class="btn s" id="reactNone">Quitar marcas</button>':'')+'</div>'+
+    '<div class="rf-a"><button class="btn" id="reactSel"'+(x.marcas?'':' disabled')+' title="Los marcados vuelven a Nuevo, sin entrar a la cola">Solo reactivar</button><button class="btn" id="rfYa"'+(k?'':' disabled')+'>Trabajarlos ahora</button><button class="btn p" id="rfCola"'+(k?'':' disabled')+'>Agregar '+(x.marcas?k:k===1?'1':'los '+k)+' a la cola</button></div>'+
+    '<small>Al entrar a la cola se reactivan: vuelven a Nuevo, con su seguimiento desde hoy.</small>';
+  var all=$('rfAll');if(all){var mk=filas.filter(function(l){return S.rsel[l.id]}).length;all.checked=!!mk&&mk===n;all.indeterminate=!!mk&&mk<n}
+}
+/* la lista y los botones; los filtros no se tocan para no cortar lo que se está escribiendo */
+function reactLista(){
+  var el=$('rfTab');if(!el)return;
+  var f=rf(),rows=reactFilas(),qf=$('rfNoF');if(qf)qf.classList.toggle('hide',!f.from&&!f.to);
+  el.innerHTML=!rows.length?'<div class="cq-empty">No hay leads en reactivación con ese filtro.</div>':
+    '<div class="tw"><table><thead><tr><th><input type="checkbox" id="rfAll" title="Marcar todos los de la lista"></th><th class="rso" data-ro="score">Puntos'+(f.o==='score'?' ▼':'')+'</th><th>Nombre</th><th>Motivo</th><th class="rso" data-ro="'+(f.o==='gnew'?'gold':'gnew')+'">Última gestión'+(f.o==='gnew'?' ▼':f.o==='gold'?' ▲':'')+'</th><th>Teléfono</th><th>Creado</th><th>Cargado</th><th>Pasó aquí</th><th>Intentos</th><th>Propietario</th><th></th></tr></thead><tbody>'+
+    rows.slice(0,300).map(function(l){var m=motivoDe(l);return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td>'+scoreHtml(l)+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b>'+Llamar.boton(l)+'</td><td><span class="chip '+MOT_CLS[m]+'">'+m+'</span></td><td>'+ultGestCell(l)+'<br>'+(l.ultResultado?'<small>'+esc(l.ultResultado)+'</small>':'')+'</td><td>'+esc(phone(l))+'</td><td>'+esc(fCorta(l.fecha,0,1))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+esc(fCorta(l.reactivacionFecha))+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
+    (rows.length>300?'<div class="user">Se muestran 300 de '+rows.length+'; los botones cuentan todos.</div>':'');
+  reactBarra(rows);
+}
+function renderReact(){
+  var todos=enReact(),cnt={'Cita':0,'Contactado':0,'No contacto':0},ncnt={'Caliente':0,'Tibio':0,'Frío':0},f=rf();
+  todos.forEach(function(l){cnt[motivoDe(l)]++;var n=leadScore(l).nivel;if(ncnt[n]!=null)ncnt[n]++});
   var enRiesgo=S.leads.filter(porPasar).length;
   var kp=function(ico,n,t,cls,m){return '<div class="cq-kpi '+(cls||'')+'" data-m="'+esc(m||'')+'" style="cursor:pointer"><span class="cq-ico">'+svg(ico)+'</span><div><b>'+n+'</b><span>'+t+'</span></div></div>'};
-  var h='<div class="cq-kpis">'+kp('clock',todos.length,'En cola de reactivación','','')+kp('flag',cnt['Cita'],'Tuvieron cita','ex','Cita')+kp('ban',cnt['No contacto'],'No contacto','cp','No contacto')+kp('phone',cnt['Contactado'],'Contactados sin avance','sx','Contactado')+
+  $('reactBody').innerHTML='<div class="cq-kpis">'+kp('clock',todos.length,'En cola de reactivación','','')+kp('flag',cnt['Cita'],'Tuvieron cita','ex','Cita')+kp('ban',cnt['No contacto'],'No contacto','cp','No contacto')+kp('phone',cnt['Contactado'],'Contactados sin avance','sx','Contactado')+
     '<div class="cq-kpi sx" id="rfPasan" style="cursor:pointer" title="Ver cuáles son"><span class="cq-ico">'+svg('alert')+'</span><div><b>'+enRiesgo+'</b><span>Por pasar aquí en 2 días</span></div></div></div>'+
     '<details class="cq-ord"><summary>¿Cuándo pasa un lead a Reactivación?</summary><p>Cuando lleva más de '+DIAS_REACT+' días en el CRM sin responder y está entre Nuevo y Por reagendar. Los días cuentan desde que se cargó o desde su última respuesta. <b>No pasa</b> si tiene un seguimiento, una cita o una tarea con fecha (hay 2 días más de margen después de esa fecha).</p><p>El motivo dice hasta dónde llegó: <b>Cita</b> (tuvo cita), <b>Contactado</b> (respondió pero no avanzó) o <b>No contacto</b> (nunca respondió). Al reactivarlo vuelve a Nuevo y el plazo empieza otra vez.</p></details>'+
-    '<div class="filters"><input type="search" id="rfQ" placeholder="Buscar nombre, teléfono, última gestión…" value="'+esc(f.q)+'">'+
+    '<div class="filters rf-f"><input type="search" id="rfQ" placeholder="Buscar nombre, teléfono, última gestión…" value="'+esc(f.q)+'">'+
     '<select id="rfM"><option value="">Motivo: todos</option>'+['Cita','No contacto','Contactado'].map(function(m){return '<option'+(f.m===m?' selected':'')+' value="'+m+'">'+m+' ('+cnt[m]+')</option>'}).join('')+'</select>'+
     '<select id="rfN"><option value="">Puntuación: todas</option>'+['Caliente','Tibio','Frío'].map(function(n){return '<option'+(f.n===n?' selected':'')+' value="'+n+'">'+n+' ('+ncnt[n]+')</option>'}).join('')+'</select>'+
     '<select id="rfO" title="Orden de la lista">'+[['score','Ordenar: mayor puntuación'],['gnew','Ordenar: última gestión más reciente'],['gold','Ordenar: última gestión más vieja'],['react','Ordenar: pasó a reactivación más reciente'],['carg','Ordenar: cargado hace más tiempo'],['int','Ordenar: menos intentos']].map(function(o){return '<option value="'+o[0]+'"'+(f.o===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'+
-    '<button class="btn p" id="reactSel">Reactivar seleccionados</button><button class="btn" id="reactAll">Seleccionar los de la lista</button><button class="btn" id="reactNone">Quitar selección</button></div>';
-  if(!rows.length){$('reactBody').innerHTML=h+'<div class="cq-empty">No hay leads en reactivación con ese filtro.</div>';return}
-  h+='<div class="tw"><table><thead><tr><th></th><th class="rso" data-ro="score">Puntos'+(f.o==='score'?' ▼':'')+'</th><th>Nombre</th><th>Motivo</th><th class="rso" data-ro="'+(f.o==='gnew'?'gold':'gnew')+'">Última gestión'+(f.o==='gnew'?' ▼':f.o==='gold'?' ▲':'')+'</th><th>Teléfono</th><th>Creado</th><th>Cargado</th><th>Pasó aquí</th><th>Intentos</th><th>Propietario</th><th></th></tr></thead><tbody>'+
-    rows.slice(0,300).map(function(l){var m=motivoDe(l);return '<tr class="row" data-id="'+esc(l.id)+'"><td><input type="checkbox" class="rcb"'+(S.rsel[l.id]?' checked':'')+'></td><td>'+(typeof scoreHtml==='function'?scoreHtml(l):'')+'</td><td><b>'+esc(l.nombre||'(sin nombre)')+'</b>'+Llamar.boton(l)+'</td><td><span class="chip '+MOT_CLS[m]+'">'+m+'</span></td><td>'+(typeof ultGestCell==='function'?ultGestCell(l)+'<br>':'')+(l.ultResultado?'<small>'+esc(l.ultResultado)+'</small>':'')+'</td><td>'+esc(phone(l))+'</td><td>'+esc(fCorta(l.fecha,0,1))+'</td><td>'+esc(fCorta(l.cargado))+'</td><td>'+esc(fCorta(l.reactivacionFecha))+'</td><td>'+(l.intentos||0)+'</td><td>'+esc(owner(l))+'</td><td><button class="btn s" data-reac="'+esc(l.id)+'">Reactivar</button></td></tr>'}).join('')+'</tbody></table></div>'+
-    (rows.length>300?'<div class="user">Se muestran 300 de '+rows.length+'.</div>':'');
-  $('reactBody').innerHTML=h;
+    '<span class="rf-d"><select id="rfC" title="Qué fecha se compara">'+Object.keys(RF_F).map(function(k){return '<option value="'+k+'"'+(f.c===k?' selected':'')+'>Fecha: '+RF_F[k][0].toLowerCase()+'</option>'}).join('')+'</select><input type="date" id="rfFrom" title="Desde" aria-label="Desde" value="'+esc(f.from)+'"><span class="user">a</span><input type="date" id="rfTo" title="Hasta" aria-label="Hasta" value="'+esc(f.to)+'"><button class="btn s" id="rfNoF">Quitar fechas</button></span></div>'+
+    '<div id="rfBar" class="rf-b"></div><div id="rfTab"></div>';
+  reactLista();
 }
 S.rsel={};
-function reactivar(ids){
+/* callado = lo pide otra acción (entrar a la cola), que ya avisa y repinta */
+function reactivar(ids,callado){
   if(!ids.length){toast('Selecciona leads');return}
   return run('reactivarLeads',ids).then(function(r){
     var set={};r.ids.forEach(function(i){set[i]=1});
-    S.leads.forEach(function(l){if(set[l.id]){l.etapa=S.stages[0];l.etapaDesde=today();l.reintegro=today();l.reactivado='Sí';l.reactivacionFecha=''}});
-    S.rsel={};S.ctlT=0;toast(r.reactivados+' lead'+(r.reactivados===1?'':'s')+' vuelve'+(r.reactivados===1?'':'n')+' al pipeline');render();
+    S.leads.forEach(function(l){if(set[l.id]){l.etapa=S.stages[0];l.etapaDesde=today();l.reintegro=today();l.reactivado='Sí';l.reactivacionFecha='';l.reactivacionMotivo=''}});
+    S.rsel={};S.ctlT=0;S.colaItems=null;S.colaCarga=0;badgeReact();
+    if(!callado){toast(r.reactivados+' lead'+(r.reactivados===1?'':'s')+' vuelve'+(r.reactivados===1?'':'n')+' al pipeline');render()}
+    return r;
   });
 }
-$('v-react').addEventListener('change',function(e){if(e.target.id==='rfM'){S.rf.m=e.target.value;renderReact()}else if(e.target.id==='rfN'){S.rf.n=e.target.value;renderReact()}else if(e.target.id==='rfO'){S.rf.o=e.target.value;lsSet('rf_o',S.rf.o);renderReact()}});
-$('v-react').addEventListener('input',function(e){if(e.target.id==='rfQ'){S.rf.q=e.target.value;var p=e.target.selectionStart;renderReact();var n=$('rfQ');n.focus();n.setSelectionRange(p,p)}});
+function reactACola(b,abrir){
+  var f=rf(),x=reactElegidos();if(!x.ids.length)return;
+  b.disabled=true;
+  aCola(x.ids,'Reactivación'+(!x.marcas&&(f.from||f.to)?' · '+RF_F[f.c][0].toLowerCase()+' '+rangoTxt(f.from,f.to):''),abrir,{react:true,orden:true}).then(function(ok){if(!ok)reactBarra()});
+}
+$('v-react').addEventListener('change',function(e){
+  var i=e.target.id,f=rf(),k={rfM:'m',rfN:'n',rfO:'o',rfC:'c',rfFrom:'from',rfTo:'to'}[i];
+  if(i==='rfTop'){S.rfTop=Math.max(1,Math.min(500,Math.round(+e.target.value)||30));return}
+  if(i==='rfAll'){reactFilas().forEach(function(l){if(e.target.checked)S.rsel[l.id]=1;else delete S.rsel[l.id]});reactLista();return}
+  if(!k||fechaAMedias(e.target))return;
+  f[k]=e.target.value;if(k==='o')lsSet('rf_o',f.o);
+  reactLista();
+});
+$('v-react').addEventListener('input',function(e){if(e.target.id==='rfQ'){rf().q=e.target.value;reactLista()}});
 $('v-react').addEventListener('click',function(e){
-  var ro=e.target.closest&&e.target.closest('[data-ro]');if(ro){S.rf.o=ro.dataset.ro;lsSet('rf_o',S.rf.o);renderReact();return}
+  var ro=e.target.closest&&e.target.closest('[data-ro]');if(ro){rf().o=ro.dataset.ro;lsSet('rf_o',S.rf.o);renderReact();return}
   var b=e.target.closest('button');
   if(b&&b.dataset.reac){reactivar([b.dataset.reac]);return}
-  if(b&&b.id==='reactSel'){reactivar(Object.keys(S.rsel));return}
-  if(b&&b.id==='reactAll'){document.querySelectorAll('#reactBody tr.row').forEach(function(r){S.rsel[r.dataset.id]=1});renderReact();return}
+  if(b&&b.id==='rfCola'){reactACola(b,false);return}
+  if(b&&b.id==='rfYa'){reactACola(b,true);return}
+  if(b&&b.id==='rfTopB'){var n=S.rfTop||30,k=0;reactFilas().forEach(function(l){if(k<n&&!S.rsel[l.id]){S.rsel[l.id]=1;k++}});reactLista();return}
+  if(b&&b.id==='rfNoF'){rf().from='';S.rf.to='';renderReact();return}
+  if(b&&b.id==='reactSel'){reactivar(reactElegidos().ids);return}
   if(e.target.closest('#rfPasan')){S.view='list';aplicarVista({smart:'pasan'});return}
-  var kk=e.target.closest('.cq-kpi[data-m]');if(kk){S.rf=S.rf||{m:'',q:''};S.rf.m=kk.dataset.m;renderReact();return}
-  if(b&&b.id==='reactNone'){S.rsel={};renderReact();return}
-  if(e.target.classList.contains('rcb')){var id=e.target.closest('tr').dataset.id;if(e.target.checked)S.rsel[id]=1;else delete S.rsel[id];return}
+  var kk=e.target.closest('.cq-kpi[data-m]');if(kk){rf().m=kk.dataset.m;renderReact();return}
+  if(b&&b.id==='reactNone'){S.rsel={};reactLista();return}
+  if(e.target.classList.contains('rcb')){var id=e.target.closest('tr').dataset.id;if(e.target.checked)S.rsel[id]=1;else delete S.rsel[id];reactBarra();return}
   var tr=e.target.closest('tr.row');if(tr&&!e.target.closest('button,input'))openLead(tr.dataset.id);
 });
 var ACT=['Nuevo','Intentando contacto','Contactado','Por agendar','Por reagendar'];
@@ -1529,7 +1573,7 @@ function qrRow(i,gc){
           '<div class="cq-go">'+svg('chev')+'</div></div>';
 }
 /* ---------- cola personalizada: se arma filtrando los leads que ya están en memoria (sin lecturas) ---------- */
-S.cc={mes:'',tipo:'',etapa:'',owner:'',ges:'libre',open:false,sel:{},n:10};
+S.cc={mes:'',from:'',to:'',tipo:'',etapa:'',owner:'',ges:'libre',open:false,sel:{},n:10};
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function leadMes(l){var m=/(\d+)\/(\d+)\/(\d{4})/.exec(String(l.fecha||''));return m?m[3]+'-'+('0'+m[1]).slice(-2):''}
 function mesTxt(k){var a=k.split('-');return MESES[+a[1]-1].charAt(0).toUpperCase()+MESES[+a[1]-1].slice(1)+' '+a[0]}
@@ -1544,6 +1588,7 @@ function ccLeads(){
     if(f.ges==='libre'&&f.etapa!=='Confirmación de cita'&&ccOcupado(l))return false;
     if(f.etapa){if(l.etapa!==f.etapa)return false}else if(l.etapa==='Ganado'||l.etapa==='Perdido')return false;
     if(f.mes&&leadMes(l)!==f.mes)return false;
+    if((f.from||f.to)&&!enRango(leadDia(l),f.from,f.to))return false;
     if(f.tipo&&(f.tipo==='nuevo')!==esNuevoMes(l))return false;
     if(f.owner&&owner(l)!==f.owner)return false;
     if(f.ges==='sin'&&l.ultimoContacto)return false;
@@ -1553,7 +1598,7 @@ function ccLeads(){
 }
 function ccLabel(){
   var f=S.cc,p=[];
-  p.push(f.mes?mesTxt(f.mes):'Todos los meses');
+  p.push(f.mes?mesTxt(f.mes):f.from||f.to?'Creados '+rangoTxt(f.from,f.to):'Todos los meses');
   if(f.tipo)p.push(f.tipo==='nuevo'?'nuevos del mes':'reactivación');
   if(f.etapa)p.push(f.etapa);
   if(f.owner)p.push(f.owner);
@@ -1569,6 +1614,7 @@ function renderCC(){
   b.innerHTML='<div class="cc"><div class="cc-h"><button type="button" class="btn s'+(f.open?' on':'')+'" id="ccTog">'+svg('chev')+'Crear cola con filtros</button>'+(S.cq&&S.cq.label?'<span class="user">Cola en curso: '+esc(S.cq.label)+'</span>':'')+'</div>'+
    (f.open?'<div class="cc-p">'+
      sl('mes','Mes de creación',[['','Todos los meses']].concat(mk.map(function(k){return [k,mesTxt(k)+' ('+ms[k]+')']})))+
+     '<div class="cc-f cc-fd"><span>O por rango de fechas</span><div><input type="date" data-cc="from" title="Creado desde" aria-label="Creado desde" value="'+esc(f.from)+'"><i>a</i><input type="date" data-cc="to" title="Creado hasta" aria-label="Creado hasta" value="'+esc(f.to)+'"></div></div>'+
      sl('tipo','Tipo',[['','Todos'],['nuevo','Leads nuevos del mes'],['reactivacion','Reactivación']])+
      sl('etapa','Etapa',[['','Todas las activas']].concat(S.stages.map(function(x){return [x,x]})))+
      sl('owner','Propietario',[['','Todos'],['Sin asignar','Sin asignar']].concat(S.owners.filter(function(o){return o!=='Sin asignar'&&o!=='Unassigned'}).map(function(x){return [x,x]})))+
@@ -1577,6 +1623,17 @@ function renderCC(){
 }
 function ccEnCola(){var m={};if(S.cq&&S.cq.custom)S.cq.ids.forEach(function(x){m[x]=1});return m}
 function ccNsel(){return Object.keys(S.cc.sel).filter(byId).length}
+/* leads en Reactivación entre los que van a entrar a la cola; se reactivan si la casilla está marcada (de entrada, solo al filtrar por esa etapa) */
+function ccReactOn(){return S.cc.rx==null?S.cc.etapa===REACT:S.cc.rx}
+function ccRxHtml(){var s=ccSelIds(),n=(s.length?s.map(byId):ccLeads().slice(0,300)).filter(function(l){return l.etapa===REACT}).length;
+  return n?'<label class="cc-rx"><input type="checkbox" data-ccrx="1"'+(ccReactOn()?' checked':'')+'>Reactivar '+(n===1?'el que está':'los '+n+' que están')+' en Reactivación (vuelve'+(n===1?'':'n')+' a Nuevo)</label>':''}
+function ccEntra(ids,fn){
+  var rx=ccReactOn()?ids.filter(function(i){return byId(i).etapa===REACT}):[];
+  if(!rx.length){fn();return}
+  if(!confirmaReact(rx.length))return;
+  reactivar(rx,true).then(fn).catch(function(){});
+}
+function confirmaReact(n){return n<=50||confirm('Se van a reactivar '+n+' leads: vuelven a Nuevo y entran a la cola de hoy.\n\n¿Continuar?')}
 function ccPick(){
   var ls=ccLeads(),en=ccEnCola(),nsel=ccNsel(),hay=S.cq&&S.cq.custom,vis=ls.slice(0,150);
   var rows=vis.map(function(l){var dentro=!!en[l.id];
@@ -1585,7 +1642,7 @@ function ccPick(){
     '<div class="cc-pkh"><b>'+ls.length+'</b> lead'+(ls.length===1?'':'s')+' con estos filtros · marca los que quieras'+(S.cc.ges==='libre'&&S.cc.etapa!=='Confirmación de cita'?'<small>Sin los que tienen cita o seguimiento más adelante, ni los trabajados hoy o ayer</small>':'')+
       '<span class="cc-pkb">Marcar los primeros <input type="number" min="1" max="300" value="'+(S.cc.n||10)+'" data-ccn="1"> <button type="button" class="btn s" id="ccTop">Marcar</button> <button type="button" class="btn s" id="ccNone">Quitar marcas</button></span></div>'+
     '<div class="cc-list">'+(rows||'<div class="user">Ningún lead con estos filtros</div>')+(ls.length>vis.length?'<div class="user">Se muestran 150 de '+ls.length+'; «Marcar los primeros» usa todos</div>':'')+'</div>'+
-    '<div class="cc-go"><span id="ccSelN"><b>'+nsel+'</b> marcado'+(nsel===1?'':'s')+'</span><span class="user">Las marcas se guardan al cambiar de filtro: puedes tomar 10 de un mes y 10 de otro.</span>'+
+    '<div id="ccRx">'+ccRxHtml()+'</div><div class="cc-go"><span id="ccSelN"><b>'+nsel+'</b> marcado'+(nsel===1?'':'s')+'</span><span class="user">Las marcas se guardan al cambiar de filtro: puedes tomar 10 de un mes y 10 de otro.</span>'+
       (hay?'<button type="button" class="btn" id="ccAdd"'+(nsel?'':' disabled')+'>Agregar a la cola en curso</button>':'')+
       '<button type="button" class="btn p" id="ccLoad"'+(ls.length||nsel?'':' disabled')+'>'+(nsel?'Crear cola con los marcados':'Cargar todos a la cola')+'</button></div>'+
   '</div>';
@@ -1601,8 +1658,10 @@ $('ccBox').addEventListener('click',function(e){
     var en2=ccEnCola(),nu=ccSelIds().filter(function(x){return !en2[x]});
     if(!nu.length){toast('Esos leads ya están en la cola');return}
     var lugar=Math.max(0,500-q.ids.length);nu=nu.slice(0,lugar);
-    q.ids=q.ids.concat(nu);q.label=(q.label?q.label+' + ':'')+ccSelLabel(nu);
-    S.cc.sel={};S.cc.open=false;cqSave();toast('Se agregaron '+nu.length+' leads a la cola'+(lugar<500&&nu.length===lugar?' (máximo 500)':''));renderCola();return;
+    ccEntra(nu,function(){
+      q.ids=q.ids.concat(nu);q.label=(q.label?q.label+' + ':'')+ccSelLabel(nu);
+      S.cc.sel={};S.cc.open=false;cqSave();toast('Se agregaron '+nu.length+' leads a la cola'+(lugar<500&&nu.length===lugar?' (máximo 500)':''));renderCola();
+    });return;
   }
   if(e.target.closest('#ccLoad')){
     var sel=ccSelIds(),ids,lbl;
@@ -1610,15 +1669,21 @@ $('ccBox').addEventListener('click',function(e){
     else{var ls=ccLeads();if(!ls.length){toast('No hay leads con esos filtros');return}
       var cap=300;ids=ls.slice(0,cap).map(function(l){return l.id});lbl=ccLabel();
       if(ls.length>cap)toast('Se cargaron los primeros '+cap+' de '+ls.length+'; afina los filtros para el resto')}
-    S.cq={ids:ids,i:0,done:{},custom:1,label:lbl};
-    S.cc.sel={};S.cc.open=false;renderCC();cqOpen();
+    ccEntra(ids,function(){S.cq={ids:ids,i:0,done:{},custom:1,label:lbl};S.cc.sel={};S.cc.open=false;renderCC();cqOpen()});
   }
 });
 $('ccBox').addEventListener('change',function(e){
   var d=e.target.dataset||{};
-  if(d.ccid){if(e.target.checked)S.cc.sel[d.ccid]=1;else delete S.cc.sel[d.ccid];var n=ccNsel(),x=$('ccSelN');if(x)x.innerHTML='<b>'+n+'</b> marcado'+(n===1?'':'s');var a=$('ccAdd');if(a)a.disabled=!n;var lb=$('ccLoad');if(lb){lb.textContent=n?'Crear cola con los marcados':'Cargar todos a la cola';lb.disabled=!n&&!ccLeads().length}return}
+  if(d.ccid){if(e.target.checked)S.cc.sel[d.ccid]=1;else delete S.cc.sel[d.ccid];var n=ccNsel(),x=$('ccSelN');if(x)x.innerHTML='<b>'+n+'</b> marcado'+(n===1?'':'s');var a=$('ccAdd');if(a)a.disabled=!n;var lb=$('ccLoad');if(lb){lb.textContent=n?'Crear cola con los marcados':'Cargar todos a la cola';lb.disabled=!n&&!ccLeads().length}$('ccRx').innerHTML=ccRxHtml();return}
+  if(d.ccrx){S.cc.rx=e.target.checked;return}
   if(d.ccn){S.cc.n=+e.target.value||10;return}
-  var k=d.cc;if(!k)return;S.cc[k]=e.target.value;renderCC()});
+  var k=d.cc;if(!k||fechaAMedias(e.target))return;S.cc[k]=e.target.value;
+  if(k==='from'||k==='to'){ // el mes y el rango no se combinan; el campo de fecha no se rehace mientras se escribe
+    if(e.target.value){S.cc.mes='';$('ccBox').querySelector('[data-cc=mes]').value=''}
+    $('ccBox').querySelector('.cc-pk').outerHTML=ccPick();return}
+  if(k==='mes'&&S.cc.mes)S.cc.from=S.cc.to='';
+  if(k==='etapa')S.cc.rx=null;
+  renderCC()});
 function ccList(){
   var q=S.cq;if(!q||!q.custom)return '';
   var map={};(S.colaItems||[]).forEach(function(i){map[i.id]=i});

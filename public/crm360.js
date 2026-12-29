@@ -17,7 +17,7 @@ var GUIA_ETAPA = {
   'En proceso de documentos': ['Confirmar qué documentos faltan', 'Dar fecha para entregarlos', 'Avisar al vendedor cuando estén'],
   'Ganado': ['Agradecer la compra', 'Pedir referidos', 'Marcar el cierre/pago'],
   'Perdido': ['Anotar el motivo de la pérdida', 'Si cambia de opinión, volver a Contactado'],
-  'Reactivación': ['Mensaje corto para retomar', 'Si responde, pasa a Nuevo solo', 'Si no, se queda fuera de la cola diaria']
+  'Reactivación': ['Agregarlo a la cola: vuelve a Nuevo, con su seguimiento desde hoy', 'Mensaje corto para retomar', 'Si no responde en 7 días, regresa aquí solo']
 };
 
 function guiaEtapa(l) {
@@ -444,26 +444,31 @@ function prioLead(l) {
   var ci = (S.colaItems || []).filter(function (i) { return i.id === l.id; })[0];
   return (ci && ci.prio ? ci.prio : 0) * 1000 + leadScore(l).v * 10 + Math.min(9, diasSinTocar(l) || 0);
 }
-/** Manda leads a la cola ordenados por prioridad: se suman a la cola en curso o crean una nueva. */
-function aCola(ids, label, abrir) {
-  var go = function () {
+/** Manda leads a la cola: se suman a la cola en curso o crean una nueva. Van por prioridad.
+ *  op.orden = se respeta el orden en que llegan · op.react = los que están en Reactivación vuelven a Nuevo al entrar (si no, no tendrían seguimiento).
+ *  Devuelve una promesa: true si entró alguno. */
+function aCola(ids, label, abrir, op) {
+  op = op || {}; cqRestore(); // si se recargó la página, se retoma la cola guardada de hoy en vez de reemplazarla
+  var cola = function () { return run('getCola').then(function (c) { S.colaItems = c.items; }).catch(function () {}); };
+  var faltan = function (l) { var q = S.cq, en = {}; if (q) q.ids.forEach(function (x) { en[x] = 1; }); return l.filter(function (x) { return !en[x]; }).slice(0, Math.max(0, 500 - (q ? q.ids.length : 0))); };
+  return (S.colaItems || op.orden ? Promise.resolve() : cola()).then(function () {
     var ls = ids.map(byId).filter(function (l) { return l && l.etapa !== 'Ganado' && l.etapa !== 'Perdido'; });
-    ls.sort(function (a, b) { return prioLead(b) - prioLead(a); });
-    var nuevos = ls.map(function (l) { return l.id; }), q = S.cq, n;
-    if (!nuevos.length) { toast('No hay leads para agregar a la cola'); return; }
-    if (q) {
-      var en = {}; q.ids.forEach(function (x) { en[x] = 1; });
-      var nu = nuevos.filter(function (x) { return !en[x]; }).slice(0, Math.max(0, 500 - q.ids.length));
-      if (!nu.length) { toast('Esos leads ya están en la cola'); if (abrir) abrirCola(); return; }
-      q.ids = q.ids.concat(nu); q.label = (q.label || (q.custom ? '' : 'Cola del día')) + (q.label || !q.custom ? ' + ' : '') + label + ' (' + nu.length + ')'; q.custom = 1; n = nu.length;
-    } else {
-      nuevos = nuevos.slice(0, 500); S.cq = { ids: nuevos, i: 0, done: {}, custom: 1, label: label + ' (' + nuevos.length + ')' }; n = nuevos.length;
-    }
-    cqSave(); S.sel = {};
-    toast((n === 1 ? 'Se agregó 1 lead' : 'Se agregaron ' + n + ' leads') + ' a la cola, en orden de prioridad');
-    if (abrir) abrirCola(); else render();
-  };
-  if (!S.colaItems) run('getCola').then(function (c) { S.colaItems = c.items; go(); }).catch(go); else go();
+    if (!ls.length) { toast('No hay leads para agregar a la cola'); return false; }
+    if (!op.orden) ls.sort(function (a, b) { return prioLead(b) - prioLead(a); });
+    var nu = faltan(ls.map(function (l) { return l.id; }));
+    if (!nu.length) { toast(S.cq.ids.length >= 500 ? 'La cola ya tiene 500 leads, el máximo' : 'Esos leads ya están en la cola'); if (abrir) { var ya = S.cq.ids.indexOf(ls[0].id); if (ya >= 0) S.cq.i = ya; abrirCola(); } return false; }
+    var rx = op.react ? nu.filter(function (x) { return byId(x).etapa === REACT; }) : [];
+    if (rx.length && !confirmaReact(rx.length)) return false;
+    return (rx.length ? reactivar(rx, true).then(cola) : Promise.resolve()).then(function () {
+      nu = faltan(nu); var q = S.cq, n = nu.length, tope = n < ls.length && (q ? q.ids.length : 0) + n >= 500;
+      if (q) { if (abrir) q.i = q.ids.length; q.ids = q.ids.concat(nu); q.label = (q.label || (q.custom ? '' : 'Cola del día')) + (q.label || !q.custom ? ' + ' : '') + label + ' (' + n + ')'; q.custom = 1; }
+      else S.cq = { ids: nu, i: 0, done: {}, custom: 1, label: label + ' (' + n + ')' };
+      cqSave(); S.sel = {};
+      toast((n === 1 ? 'Se agregó 1 lead' : 'Se agregaron ' + n + ' leads') + ' a la cola' + (tope ? ' (máximo 500)' : rx.length ? (rx.length === n ? ', reactivado' + (n === 1 ? '' : 's') : ' (' + rx.length + ' de Reactivación)') : ', en orden de prioridad'));
+      if (abrir) abrirCola(); else render();
+      return true;
+    });
+  }).catch(function () { return false; });
 }
 function abrirCola() { var b = document.querySelector('nav [data-v=cola]'); if (b) b.click(); if (S.cq) setTimeout(cqOpen, 0); }
 function alertaSinTocar() {

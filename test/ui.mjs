@@ -372,6 +372,38 @@ try {
   await pg.fill('#rfQ', 'buz'); ok((await pg.locator('#reactBody tr.row').count()) === 0, 'búsqueda por última gestión');
   await pg.fill('#rfQ', ''); await pg.selectOption('#rfM', '');
   await pg.evaluate(() => { S.leads = S.leads.filter((l) => !/^rx/.test(l.id)); render(); });
+  { // ---- Reactivación → cola: rango de fechas y un solo paso (leads inventados, guardados en la base simulada) ----
+    const antes = await pg.evaluate(async () => { const cq = localStorage.getItem('cc_queue') || ''; S.cq = null; lsSet('cc_queue', ''); const ids = [];
+      for (let m = 8; m <= 10; m++) for (let i = 0; i < 3; i++) ids.push((await api.createLead({ nombre: 'Rango Ejemplo ' + m + i, whatsapp: '(787) 555-01' + m % 10 + i, fecha: '2026-' + ('0' + m).slice(-2) + '-1' + i + 'T10:00' })).id);
+      await api.bulkUpdate(ids, { etapa: 'Reactivación' }); await load(true); window.__rg = ids; return cq; });
+    await pg.click('nav [data-v=list]'); await pg.click('nav [data-v=react]'); await pg.waitForFunction(() => document.querySelectorAll('#reactBody tr.row').length === 9);
+    const teclea = async (s, v) => { await pg.click(s, { position: { x: 14, y: 12 } }); await pg.keyboard.type(v); };
+    await teclea('#rfFrom', '09012026'); await teclea('#rfTo', '09302026');
+    ok(await pg.evaluate(() => S.rf.from === '2026-09-01' && S.rf.to === '2026-09-30' && document.querySelectorAll('#reactBody tr.row').length === 3 && /Agregar los 3 a la cola/.test($('rfCola').textContent)), 'Reactivación: rango de fechas escrito con el teclado deja solo los de ese rango');
+    await pg.selectOption('#rfC', 'carg'); ok(await pg.locator('#reactBody tr.row').count() === 0 && await pg.isDisabled('#rfCola'), 'Reactivación: se puede filtrar por otra fecha (cargado); sin leads no hay botón'); await pg.selectOption('#rfC', 'creado');
+    await pg.click('#rfCola'); await pg.waitForFunction(() => S.cq && S.cq.ids.length === 3);
+    ok(await pg.evaluate(async () => { const b = (await api.getBootstrap()).leads; return S.cq.ids.every((i) => byId(i).etapa === 'Nuevo' && b.find((l) => l.id === i).etapa === 'Nuevo' && /Ejemplo 9/.test(byId(i).nombre)) && /^Reactivación · creado 1 sep a 30 sep \(3\)$/.test(S.cq.label) && JSON.parse(lsGet('cc_queue')).ids.length === 3 && S.leads.filter((l) => l.etapa === REACT).length === 6; }), 'Reactivación → cola en un paso: entran los del rango, reactivados, y los demás no se tocan');
+    ok(await pg.evaluate(() => S.cq.ids.every((i) => (colaDe(i) || {}).sugerencia)), 'los reactivados entran con lo que toca hacer hoy');
+    // marcar los primeros N y trabajarlos: se suman a la cola guardada aunque se haya recargado la página, y se abre el primero nuevo
+    await pg.click('#rfNoF'); await pg.fill('#rfTop', '2'); await pg.dispatchEvent('#rfTop', 'change'); await pg.click('#rfTopB');
+    const marc = await pg.evaluate(() => Object.keys(S.rsel)); ok(marc.length === 2 && /Agregar 2 a la cola/.test(await pg.innerText('#rfCola')), 'Reactivación: «Marcar los primeros» marca esa cantidad');
+    await pg.evaluate(() => { S.cq = null; }); await pg.click('#rfYa'); await pg.waitForSelector('#dTask:not(.hide)');
+    ok(await pg.evaluate((m) => S.cq.ids.length === 5 && m.includes(S.cur) && S.cq.i === 3, marc), '«Trabajarlos ahora» conserva la cola que ya había y abre el primero de los nuevos'); await pg.click('#cqExit');
+    // el mismo rango en «Crear cola con filtros»
+    await pg.waitForSelector('#ccTog'); if (!(await pg.locator('.cc-p').count())) await pg.click('#ccTog'); await pg.selectOption('[data-cc=ges]', ''); await pg.selectOption('[data-cc=mes]', ''); await pg.selectOption('[data-cc=tipo]', ''); await pg.selectOption('[data-cc=etapa]', 'Reactivación');
+    await teclea('[data-cc=from]', '08012026'); await teclea('[data-cc=to]', '10312026');
+    ok(/^4\s+leads/.test((await pg.innerText('.cc-pkh')).trim()) && /Reactivar los 4/.test(await pg.innerText('#ccRx')) && await pg.isChecked('[data-ccrx]'), 'cola con filtros: rango de fechas y aviso de que se reactivan');
+    await pg.fill('[data-ccn]', '10'); await pg.dispatchEvent('[data-ccn]', 'change'); await pg.click('#ccTop'); await pg.click('#ccAdd'); await pg.waitForFunction(() => S.cq.ids.length === 9); ok(await pg.evaluate(() => !S.leads.some((l) => l.etapa === REACT)), 'cola con filtros: los de Reactivación entran reactivados');
+    await pg.evaluate(async (cq) => { await api.deleteLeads(window.__rg); S.cq = null; lsSet('cc_queue', cq); S.rf = null; S.cc.sel = {}; S.cc.from = S.cc.to = S.cc.etapa = ''; S.cc.ges = 'libre'; S.cc.rx = null; S.cc.open = false; await load(true); $('reactBody').innerHTML = ''; }, antes);
+    // más de 50: se pide confirmar; si se cancela, no se reactiva ni se encola nadie (leads solo en pantalla)
+    ok(await pg.evaluate(async () => { const c = window.confirm, cq = lsGet('cc_queue'); lsSet('cc_queue', ''); S.cq = null; let msg = ''; window.confirm = (m) => { msg = m; return false; };
+      const ids = []; for (let i = 0; i < 51; i++) { ids.push('cf' + i); S.leads.push({ id: 'cf' + i, nombre: 'Cancela Ejemplo ' + i, etapa: REACT, fecha: '10/01/2026 9:00am', _t: 0, historial: '', tareas: [] }); }
+      const r = await aCola(ids, 'Reactivación', false, { react: true, orden: true }), bien = r === false && /reactivar 51 leads/.test(msg) && !S.cq && ids.every((i) => byId(i).etapa === REACT);
+      window.confirm = c; S.leads = S.leads.filter((l) => !/^cf/.test(l.id)); lsSet('cc_queue', cq || ''); return bien; }), 'más de 50 a la vez: pide confirmar y, si se cancela, no cambia nada');
+    // Leads: la fecha también se puede escribir (antes el año se quedaba en 0002)
+    await pg.click('nav [data-v=list]'); if (!(await pg.isVisible('#listFilters [data-f=from]'))) await pg.click('#fTog'); await teclea('#listFilters [data-f=from]', '12012026');
+    ok(await pg.evaluate(() => S.fl.from === '2026-12-01' && document.activeElement.dataset.f === 'from'), 'Leads: la fecha escrita con el teclado queda completa'); await pg.evaluate(() => { aplicarVista({}); });
+  }
   // ---- prioridad, alertas de escalamiento, embudo, previsión, vistas guardadas y menú ----
   ok(await pg.evaluate(() => ['seq'].every((v) => getComputedStyle(document.querySelector('nav [data-v=' + v + ']')).display === 'none') && getComputedStyle(document.querySelector('nav [data-v=guia]')).display !== 'none' && document.querySelectorAll('#mmPop [data-mgo]').length === 1 && !document.querySelector('[data-v=cli],#v-cli')), 'Secuencias queda en «Más» y la vista pública ya no está; la Guía (con el inventario) sigue en el menú lateral');
   await pg.evaluate(() => { const t = today(), hace = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
