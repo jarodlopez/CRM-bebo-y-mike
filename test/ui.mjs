@@ -778,6 +778,27 @@ try {
   await pg.evaluate(() => load(true)); await pg.waitForFunction(() => !Object.keys(globalThis.__fs.data.publico || {}).length, null, { timeout: 8000 });
   await pg.waitForFunction(() => /Vista pública eliminada/.test(document.body.innerText)); ok(await pg.evaluate((n) => Object.keys(globalThis.__fs.data.leads).length === n, nl), 'la copia pública que quedara de antes se borra al abrir y avisa; los leads no cambian');
   ok((await Promise.all(['operacion.html', 'operacion.js', 'vista.js'].map((f) => pg.evaluate((u) => fetch(u, { cache: 'no-store' }).then((r) => r.status), 'http://127.0.0.1:3113/' + f)))).every((s) => s === 404), 'la página pública ya no existe');
+  // asistente de la ficha: prepara la respuesta, propone los datos y solo guarda lo que quede marcado
+  { let modo = 'ok', ped = null; const manana = await pg.evaluate(() => agMas(today(), 1));
+    await pg.route('**/api/asistente', async (r) => { ped = { h: r.request().headers(), b: JSON.parse(r.request().postData()) }; await new Promise((k) => setTimeout(k, 120));
+      if (modo !== 'ok') return r.fulfill({ status: 429, json: { ok: false, codigo: 'cupo', error: 'Se llegó al límite gratis de Gemini' } });
+      return r.fulfill({ json: { ok: true, modelo: 'm', enviado: 'LEAD <b>x</b>', resumen: 'Busca una <img src=x onerror=alert(1)> guagua.', siguiente: 'Confirma la cita.', respuesta: 'Hola {nombre} 👋 Soy {asesor}. ¿Te espero mañana?', aviso: '',
+        datos: { vehiculo: 'Outlander Sport 2026', pfPago: 'Financiado', pfMensual: '$400', citaFecha: manana + 'T15:00' } } }); });
+    const id = await pg.evaluate(async () => { const n = await api.createLead({ nombre: 'Marta Asistente', telefono: '7875550171', correo: 'marta@example.com', notas: 'Le interesa una guagua' }); n._t = Date.now(); S.leads.unshift(n); openLead(n.id); return n.id; });
+    const lead = () => pg.evaluate((i) => JSON.parse(JSON.stringify(globalThis.__fs.data.leads[i])), id), antes = await lead();
+    ok(!(await pg.evaluate(() => document.querySelector('#iaSec details').open)) && await pg.isHidden('#iaTxt'), 'asistente: en la ficha sale plegado');
+    await pg.click('#iaSec summary'); await pg.fill('#iaTxt', 'Mañana a las 3 puedo, unos $400 al mes'); await pg.click('#iaBtn');
+    ok(await pg.isDisabled('#iaBtn') && /Preparando/.test(await pg.innerText('#iaBtn')), 'asistente: mientras trabaja no se puede pulsar dos veces'); await pg.waitForSelector('#iaMsg');
+    ok(ped.h.authorization === 'Bearer tok' && ped.b.mensaje === 'Mañana a las 3 puedo, unos $400 al mes' && ped.b.lead.etapa === 'Nuevo' && !JSON.stringify({ l: ped.b.lead, i: ped.b.inventario, m: ped.b.mensaje }).match(/Marta|7875550171|example\.com/) && ped.b.privado.nombre === 'Marta Asistente', 'asistente: manda la sesión y separa lo privado para que se quite');
+    ok(/^Hola Marta 👋 Soy \S+\. ¿Te espero mañana\?$/.test(await pg.inputValue('#iaMsg')) && await pg.locator('#iaOut img').count() === 0 && /LEAD <b>x<\/b>/.test(await pg.evaluate(() => document.querySelector('.ia-v pre').textContent)), 'asistente: pone el nombre aquí y no interpreta lo que llega como código');
+    ok(JSON.stringify(await lead()) === JSON.stringify(antes), 'asistente: pedir la respuesta no cambia nada del lead');
+    ok((await pg.locator('.ia-f').count()) === 4, 'asistente: propone los cuatro datos'); if (SH) await pg.locator('#iaSec').screenshot({ path: SH + '/pc-asistente.png' });
+    await pg.fill('#iaMsg', 'Mi versión'); await pg.uncheck('[data-iak=pfMensual]'); await pg.click('#iaSave'); await pg.waitForFunction((i) => globalThis.__fs.data.leads[i].pfPago === 'Financiado', id, { timeout: 8000 });
+    const d = await lead(); ok(d.vehiculo === 'Outlander Sport 2026' && d.citaFecha === manana + 'T15:00' && !d.pfMensual && d.etapa === antes.etapa && d.intentos === antes.intentos && d.historial === antes.historial, 'asistente: guarda solo lo marcado, sin mover la etapa ni contar gestión');
+    await pg.waitForFunction(() => document.querySelectorAll('.ia-f').length === 1); ok(await pg.inputValue('#iaMsg') === 'Mi versión' && await pg.inputValue('#iaTxt') !== '' && !(await pg.isChecked('[data-iak=pfMensual]')), 'asistente: al guardar se conserva lo escrito y queda solo lo que falta');
+    modo = 'cupo'; await pg.click('#iaBtn'); await pg.waitForSelector('#iaOut .ia-e'); ok(/límite gratis/.test(await pg.innerText('#iaOut')) && await pg.isEnabled('#iaBtn') && await pg.locator('#iaMsg').count() === 0, 'asistente: si se acaba el cupo lo dice y deja volver a intentar');
+    await pg.evaluate((i) => openLead(S.leads.find((l) => l.id !== i).id), id); ok(await pg.inputValue('#iaTxt') === '' && await pg.innerText('#iaOut') === '', 'asistente: otro lead empieza limpio');
+    await pg.click('#iaSec summary'); await pg.evaluate(async (i) => { await api.deleteLeads([i]); S.leads = S.leads.filter((l) => l.id !== i); }, id); await pg.click('#dClose'); await pg.unroute('**/api/asistente'); }
   await pg.click('#meBtn'); await pg.click('#logoutBtn'); await pg.waitForSelector('#login:not(.hide)'); ok(await pg.isVisible('#lgEmail'), 'cuenta: «Cerrar sesión» vuelve a la entrada');
   ok(errs.length === 0, 'sin errores de JavaScript ' + JSON.stringify(errs));
 } finally { if (browser) await browser.close(); srv.kill(); }

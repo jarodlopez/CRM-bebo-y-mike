@@ -107,6 +107,14 @@ core.traerMeta = async () => {
   if (x.vistas.length) await core.metaListo(x.vistas).catch(() => {}); // si falla, la próxima vez se reconocen por su ID
   return Object.assign({}, m, x, { tablas: null });
 };
+// Asistente de la ficha (api/asistente.mjs): solo lee lo que se le manda y contesta; no guarda nada
+core.asistente = async (pedido) => {
+  const r = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await auth.currentUser.getIdToken()) }, body: JSON.stringify(pedido) })
+    .catch(() => { throw new Error('Sin conexión. Revisa tu internet'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || 'El asistente no contestó (' + r.status + ')');
+  return j;
+};
 // Cada cambio marca los leads afectados para mandarlos a la hoja unos segundos después
 const MARCA = { updateLead: (r) => [r.id], addNote: (r) => [r.id], logActivity: (r) => [r.id], registrarIntento: (r) => [r.id], createLead: (r) => [r.id],
   bulkUpdate: (r, a) => a[0], bulkLog: (r, a) => a[0], traerMarcas: (r) => r.map((l) => l.id),

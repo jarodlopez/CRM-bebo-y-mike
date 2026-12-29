@@ -668,3 +668,9 @@ body.pub .toast{opacity:1}
   .rt-s{padding:9px 1px;font-size:10.5px;letter-spacing:-.01em}.mt-f,#mtBody .mact{flex-wrap:wrap}.mt-f input{flex:1 1 100%}
   body.pub .pub-h{padding:12px 16px}.mbox{padding:20px 18px;border-radius:20px}.dona{gap:14px}
 }
+/* asistente de la ficha */
+.ia .acts{margin:8px 0 0}#iaMsg{field-sizing:content;min-height:150px}.ia-n{margin:8px 0 0;font-size:12px}#iaOut:not(:empty){margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.ia-r,.ia-s{margin:0 0 10px;font-size:13.5px;line-height:1.5}.ia-e{margin:8px 0 0;padding:9px 12px;border-radius:10px;background:var(--warn-l);color:var(--warn);font-size:13px}
+.ia-d{margin-top:16px}.ia-d>b{display:block;margin-bottom:6px;font-size:13px}.ia-f{display:flex;align-items:flex-start;gap:9px;margin:0;padding:6px 0;font-size:13.5px;font-weight:400;color:var(--ink);cursor:pointer}.ia-f input{flex:none;width:16px;height:16px;margin:2px 0 0}.ia-f span{min-width:0;overflow-wrap:anywhere}.ia-f small{color:var(--dim)}
+.ia .ia-v{margin-top:14px;font-size:12px;color:var(--dim)}.ia .ia-v>summary{display:inline-block;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.ia .ia-v>summary::after{content:none}.ia .ia-v[open]>summary{margin-bottom:8px}
+.ia-v pre{margin:0;padding:12px;max-height:260px;overflow:auto;border-radius:10px;background:var(--bg);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}

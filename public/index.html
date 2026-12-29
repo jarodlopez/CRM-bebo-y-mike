@@ -918,6 +918,7 @@ function openLead(id){
   '</div>'+
   (typeof GRP_ETAPAS!=='undefined'&&GRP_ETAPAS.indexOf(l.etapa)!==-1?'<div class="acts"><button class="btn" data-copy="grpTxt" title="Copiar el mensaje para el grupo">'+svg('copy')+'Mensaje al grupo</button></div>':'')+
   '<div class="acts dec"><button class="btn ok" data-ag="Confirmación de cita">'+svgi('check')+'Se agendó</button><button class="btn bad" data-ag="Perdido">'+svgi('no')+'No agendó</button></div>'+
+  (typeof iaHtml==='function'?iaHtml(l):'')+
   '<div class="tk" id="tkBox">'+tkHtml(l)+'</div>'+
   (typeof grupoHtml==='function'?grupoHtml(l):'')+
   perfilHtml(l)+
@@ -2339,6 +2340,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(pedirCit
 <script src="crm360.js"></script>
 <script src="puente.js"></script>
 <script src="inventario.js"></script>
+<script src="asistente.js"></script>
 <script src="kb.js"></script>
 <script src="meta.js"></script>
 <script src="bandeja.js"></script>

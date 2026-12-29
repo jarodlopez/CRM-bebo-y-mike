@@ -1,7 +1,7 @@
 # CRM Leads · Bebo y Mike
 
 Sitio estático en Vercel + login con Firebase (correo y contraseña) + datos en Firestore.
-No hay servidor propio ni cuenta de servicio: solo una función de Vercel que lee el inventario público del dealer.
+No hay servidor propio ni cuenta de servicio: solo dos funciones de Vercel, una que lee el inventario público del dealer y otra para el asistente de la ficha.
 
 - `public/index.html` interfaz (Resumen, Pipeline, Leads, Cola del día, Reporte, Reporte Invicta)
 - `public/tema.css` toda la visual: colores, tarjetas, barra lateral, celular. Los reportes en PDF llevan su propio estilo dentro de `index.html` y no dependen de este archivo
@@ -13,9 +13,10 @@ No hay servidor propio ni cuenta de servicio: solo una función de Vercel que le
 - `public/sheet.js` envío de actualizaciones a la hoja de Invicta (cola, reintentos, estado)
 - `apps-script/Code.gs` script que vive en la hoja de Invicta y recibe lo que manda el CRM
 - `api/inventario.mjs` función de Vercel (se publica sola): lee https://www.beboymike.com/inventario y devuelve las unidades. Una lectura al día: se guarda hasta las 4:00 am de Puerto Rico
+- `api/asistente.mjs` función de Vercel: comprueba la sesión, quita los datos personales y consulta a Gemini. `public/asistente.js` es la sección «Asistente» de la ficha
 - `public/inventario.js` copia del inventario en el navegador (hasta las 4:00 am), Guía → Inventario y lista de «Vehículo de interés»
 - `public/llamar.js` llamada con un toque, solo en el celular (enlace `tel:` que abre la app de Phone.com; sin API ni tokens): normaliza el número, pregunta el resultado al volver y pasa al siguiente lead
-- `test/` pruebas (`node test/run.mjs`, `node test/marco.mjs`, `node test/llamar.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)
+- `test/` pruebas (`node test/run.mjs`, `node test/marco.mjs`, `node test/llamar.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/asistente.mjs [--real]`, `node test/ui.mjs`)
 
 ## Puesta en marcha (una sola vez)
 1. Firebase → Build → **Firestore Database** → Crear base de datos (modo producción, región cercana).
@@ -39,6 +40,15 @@ si ya existe (por CRM ID, o por nombre en una fila sin ID) actualiza esa fila. *
 Dos clientes con el mismo nombre y distinto teléfono o correo van en filas distintas.
 El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en todos los reportes. Si cambias el script, vuelve a Implementar → Administrar implementaciones → editar → nueva versión.
 
+## Conectar el asistente (una sola vez)
+1. En Google AI Studio crea una llave de API en un **proyecto nuevo y sin facturación**. No uses el proyecto `crmbeboymike`: la clave web de Firebase es pública, y si Gemini se activa en ese proyecto cualquiera podría gastar el cupo con ella.
+2. Vercel → el proyecto → Settings → Environment Variables → `GEMINI_API_KEY`. La llave nunca va en este repositorio.
+3. Vuelve a publicar (Deployments → Redeploy). Mientras falte la llave, el asistente lo dice y el resto del CRM funciona igual.
+
+Los correos que pueden usarlo están en `CORREOS` (`api/asistente.mjs`) y son los mismos de `firestore.rules`. `GEMINI_MODEL` (opcional) cambia los modelos, separados por coma.
+
+**Privacidad:** con el plan gratis Google puede usar lo que recibe para mejorar sus productos, y pide no enviarle datos personales. Antes de enviar se quitan el nombre del cliente, los teléfonos, los correos, los enlaces y los números largos; el crédito y las notas de la hoja tampoco salen. Lo que no se puede reconocer solo es lo que esté escrito en las notas, como el nombre de un familiar o una dirección. «Ver lo que se envió» enseña el texto exacto.
+
 ## Funciones del flujo de gestión
 - **Intentos de contacto:** en cada lead, «WhatsApp» y «Correo» abren el chat o el correo con el mensaje listo y preguntan cómo salió; «Llamé» anota una llamada. No se guarda nada hasta elegir el resultado (Contestó, Buzón de voz, Pidió agendar…). Meta: 3 por lead al día (2 llamadas + 1 WhatsApp).
 - **Cola del día:** por contactar, contactados hoy a los que les falta un paso, con éxito, listos por hoy y sin tarea. Sugiere el siguiente paso.
@@ -51,6 +61,7 @@ El FDL solo escribe los días con actividad. Un lead eliminado deja de contar en
 - **Avisos de Inicio:** una sola franja, lo urgente primero; al tocar uno se abre su lista debajo.
 - **Leads:** la búsqueda siempre está a la vista y los demás filtros detrás de «Filtros (n)». «Guardar vista» aparece cuando hay un filtro puesto.
 - **Resumen:** arriba lo esencial (indicadores, gestiones por día, resultado y velocidad). Campañas, Cómo contactar mejor, Detalle, Metas y Embudo van plegados con su dato principal; en cada dispositivo se recuerda lo que dejas abierto.
+- **Asistente** (ficha): pega lo que contestó el cliente y prepara un resumen, el siguiente paso, la respuesta de WhatsApp (con el inventario real) y los datos que dio. No envía nada, no cuenta como gestión y solo guarda los datos que dejes marcados al pulsar «Guardar en el lead». Si la respuesta trae una cifra que no está en el lead ni en el inventario, avisa.
 - **Se agendó / No agendó:** un clic en el lead. Completa vehículo de interés y fecha de la cita para que salgan en el cierre.
 - **Pegar formulario** (nuevo lead): pega el formulario de Meta y detecta nombre, teléfono, correo, vehículo y notas.
 - **Reporte:** cierre de gestión (agendamientos del día, seguimientos pendientes, resultados) e inicio de gestión.
