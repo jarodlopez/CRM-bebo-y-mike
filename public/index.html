@@ -743,7 +743,16 @@ var WA_X={
  wa_recordatorio:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te recuerdo tu cita{cita}. ¿Nos confirmas que podrás asistir? Si necesitas cambiarla, avísame y la movemos.',
  wa_noasistio:'Saludos, {nombre}. Espero te encuentres bien. Soy {asesor} de {cliente} en Toa Baja. Te esperábamos en tu cita y no pudimos verte, no te preocupes. ¿Qué día y hora te quedan mejor para reagendarla?'
 };
-var PL_NOM={wa_primero:'Primer contacto',wa_tpl:'Primer contacto, después de llamar',wa_tpl3:'Seguimiento',wa_cierre:'Cierre (último intento)',wa_recordatorio:'Recordatorio de cita',wa_noasistio:'No asistió a la cita'};
+/* Según lo último que se marcó en el lead (ver waRes). Mismo formato de Meta: pocas variables y opciones que caben en un botón */
+var WA_R={
+ wa_r_llamada:'Hola {nombre} 👋 Soy {asesor}, de {cliente}. Intenté llamarte para dar seguimiento a tu solicitud de información de nuestras guaguas, pero no pude concretar la llamada.\n\n¿En qué momento te puedo volver a marcar? Responde con el número:\n1. Hoy en la tarde\n2. Mañana en la mañana\n3. Sigamos por este chat',
+ wa_r_llamada_tarde:'Hola {nombre} 👋 Soy {asesor}, de {cliente}. Intenté llamarte para dar seguimiento a tu solicitud de información de nuestras guaguas, pero no pude concretar la llamada.\n\n¿En qué momento te puedo volver a marcar? Responde con el número:\n1. Mañana en la mañana\n2. Mañana en la tarde\n3. Sigamos por este chat',
+ wa_r_cita:'Hola {nombre} 👋 Soy {asesor}, de {cliente}. Intenté llamarte para coordinar el día y la hora de tu cita, pero no pude concretar la llamada.\n\n¿Cómo prefieres que la coordinemos? Responde con el número:\n1. Llámame hoy\n2. Llámame mañana\n3. Sigamos por este chat',
+ wa_r_mensaje:'Hola {nombre} 👋 Soy {asesor}, de {cliente}. Te escribí para dar seguimiento a tu solicitud de información de nuestras guaguas y quería saber si pudiste ver mi mensaje.\n\n¿Cómo quieres que sigamos? Responde con el número:\n1. Cuéntame por aquí\n2. Prefiero una llamada\n3. Por ahora no',
+ wa_r_chat:'Hola {nombre} 👋 Soy {asesor}, de {cliente}. ¡Gracias por responder! Con gusto te ayudo con la información de guaguas que solicitaste.\n\n¿Cómo quieres que sigamos? Responde con el número:\n1. Ver opciones por aquí\n2. Prefiero una llamada\n3. Quiero visitarlos',
+ wa_r_cierre:'Hola {nombre} 👋 Soy {asesor}, de {cliente}. He tratado de comunicarme contigo para dar seguimiento a tu solicitud de información de nuestras guaguas y no quiero molestarte.\n\n¿Qué prefieres que haga? Responde con el número:\n1. Sigo interesado\n2. Escríbeme más adelante\n3. Ya no me interesa'
+};
+var PL_NOM={wa_r_llamada:'Llamada de seguimiento sin respuesta',wa_r_llamada_tarde:'Llamada de seguimiento sin respuesta (después de las 3 pm)',wa_r_cita:'Llamada para coordinar la cita, sin respuesta',wa_r_mensaje:'Mensaje de seguimiento sin respuesta',wa_r_chat:'Respondió por escrito',wa_r_cierre:'Contactado que dejó de responder (4 intentos)',wa_primero:'Primer contacto',wa_tpl:'Primer contacto, después de llamar',wa_tpl3:'Seguimiento',wa_cierre:'Cierre (último intento)',wa_recordatorio:'Recordatorio de cita',wa_noasistio:'No asistió a la cita'};
 function plNom(k){return PL_NOM[k]||(k.indexOf('wa_e_')===0?'Etapa: '+k.substring(5):k.indexOf('call_')===0?'Guion de llamada · '+k.substring(5):k)}
 function plShared(k){return (S.seq&&S.seq.plantillas&&S.seq.plantillas[k])||''}
 function waTpl3(){return waGet('wa_tpl3')}
@@ -751,10 +760,32 @@ function colaDe(id){return (S.colaItems||[]).filter(function(i){return i.id===id
 function esDia3(id){var c=colaDe(id);return !!(c&&c.plantilla==='wa_tpl3')}
 // clave de la plantilla de WhatsApp según el estatus (Nuevo usa la cadencia: primer contacto o día 3)
 // la cola dice qué plantilla toca (paso de la secuencia, recordatorio de cita, no asistió); si no, va por etapa
-function waKey(l){var c=colaDe(l.id);if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||l.etapa==='Intentando contacto'||!WA_E[l.etapa]))return prKey(l,c.plantilla);return l.etapa==='Nuevo'||!WA_E[l.etapa]?prKey(l):'wa_e_'+l.etapa}
+// lo último que se marcó manda sobre la etapa, menos cuando toca cita, «No asistió» o el cierre de la secuencia
+function waKey(l){var c=colaDe(l.id),r=c&&(c.cita||c.plantilla==='wa_noasistio')?'':waRes(l,c&&c.plantilla);if(r)return r;
+  if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||l.etapa==='Intentando contacto'||!WA_E[l.etapa]))return prKey(l,c.plantilla);return l.etapa==='Nuevo'||!WA_E[l.etapa]?prKey(l):'wa_e_'+l.etapa}
+/* Mensaje según el último resultado marcado ('' = el de siempre).
+   Ya contactado: cuentan los intentos sin respuesta desde que respondió o desde que se le puso esa etapa a mano (los de ese mismo día se toman como anteriores a la marca).
+   Todavía sin contactar: solo si se le llamó hoy, no contestó y ya se le había escrito antes. */
+var NO_CONTESTO=/^(Buzón de voz|No contest)/i;
+function waRes(l,plan){
+  var A=intentosDe(l),u=A[0],e=l.etapa;if(!u)return '';
+  var noCogio=u.canal==='Llamada'&&NO_CONTESTO.test(u.res),llam=new Date().getHours()<15?'wa_r_llamada':'wa_r_llamada_tarde';
+  if(e==='Nuevo'||e==='Intentando contacto'){
+    var re=String(l.reintegro||'').substring(0,10);
+    return noCogio&&u.day===today()&&plan!=='wa_cierre'&&A.some(function(a){return a.canal==='WhatsApp'&&a.day>=re})?llam:'';
+  }
+  if(e!=='Contactado'&&e!=='Por agendar'&&e!=='Por reagendar')return '';
+  if(u.ok)return e==='Contactado'&&u.canal!=='Llamada'?'wa_r_chat':'';
+  var de=String(l.etapaDesde||'').substring(0,10),aMano=!A.some(function(a){return a.ok&&a.day===de}),n=0;
+  while(n<A.length&&!A[n].ok&&(A[n].day>de||(A[n].day===de&&!aMano)))n++;
+  if(!n)return '';
+  if(n>=4)return 'wa_r_cierre';
+  if(u.canal==='Llamada')return !noCogio?'':e==='Contactado'?llam:'wa_r_cita';
+  return e==='Contactado'?'wa_r_mensaje':'';
+}
 // primer contacto: «Te acabo de llamar» solo si de verdad se le llamó
 function prKey(l,k){return k&&k!=='wa_tpl'&&k!=='wa_primero'?k:+l.llamadas||/: Llamada: /.test(l.historial)?'wa_tpl':'wa_primero'}
-function waDef(k){return k==='wa_tpl'?WA_DEF:k==='wa_tpl3'?WA_D3:WA_X[k]||WA_E[k.substring(5)]||WA_DEF}
+function waDef(k){return k==='wa_tpl'?WA_DEF:k==='wa_tpl3'?WA_D3:WA_X[k]||WA_R[k]||WA_E[k.substring(5)]||WA_DEF}
 // orden: lo que editaste en este dispositivo > lo que guardó el equipo en Secuencias > el mensaje de fábrica
 function waGet(k){var t=lsGet(k),sh=plShared(k),v=WA_PREV[k]||[];return (v.indexOf(t)<0&&t)||(v.indexOf(sh)<0&&sh)||waDef(k)}
 function waActual(l){return waGet(waKey(l))}
@@ -1358,7 +1389,7 @@ var SQ_PL=['wa_primero','wa_tpl','wa_tpl3','wa_cierre','wa_recordatorio','wa_noa
 function sqClone(o){return JSON.parse(JSON.stringify(o))}
 function sqDefTxt(k){return k.indexOf('call_')===0?(CALL_E[k.substring(5)]||''):waDef(k)}
 function sqTxt(k){var c=S.seqEd.plantillas[k];return c!=null&&(WA_PREV[k]||[]).indexOf(c)<0?c:sqDefTxt(k)}
-function sqLocales(){var r=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(wa_primero|wa_tpl3?|wa_e_|wa_cierre|wa_recordatorio|wa_noasistio|call_)/.test(k))r.push(k)}}catch(e){}return r}
+function sqLocales(){var r=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^(wa_primero|wa_tpl3?|wa_e_|wa_cierre|wa_recordatorio|wa_noasistio|wa_r_|call_)/.test(k))r.push(k)}}catch(e){}return r}
 function sqTlHtml(q){var dias={};q.pasos.forEach(function(x){(dias[x.dia]=dias[x.dia]||[]).push(x)});
   return Object.keys(dias).map(Number).sort(function(a,b){return a-b}).map(function(d){return '<div class="sq-dd"><b>Día '+d+'</b>'+dias[d].map(function(x){return '<span class="sq-ch '+(x.canal==='Llamada'?'ll':x.canal==='WhatsApp'?'wa':'em')+'">'+svg(x.canal==='Llamada'?'phone':x.canal==='WhatsApp'?'wa':'mail')+esc(x.t||x.canal)+(x.canal==='Email'?' <i>opcional</i>':'')+'</span>'}).join('')+'</div>'}).join('<span class="sq-ar">'+svg('chev')+'</span>');}
 function sqTl(){var t=document.querySelector('#seqBody .sq-tl');if(t)t.innerHTML=sqTlHtml(S.seqEd.secuencias[S.seqI])||'<span class="dim">Sin pasos todavía</span>'}
@@ -1392,6 +1423,7 @@ function renderSeq(){
       '<div class="sq-acts"><button type="button" class="btn s" id="sqAdd">+ Añadir paso</button><span class="dim">El día cuenta desde que el lead entró al CRM o desde su última respuesta. Lo que no se hace en su día sube como atrasado. Los pasos de email son solo sugerencia.</span></div></div>'+
     '<div class="card"><h3>Mensajes</h3><div class="sq-var">Puedes usar <code>{nombre}</code> <code>{asesor}</code> <code>{cliente}</code> <code>{cita}</code> <code>{vehiculo}</code> <code>{mes}</code>; se llenan solos con los datos del lead.</div>'+
       '<div class="sq-pls">'+plCard(SQ_PL)+'</div>'+
+      '<details class="sq-more"><summary>Mensajes según el último resultado</summary><div class="sq-pls">'+plCard(Object.keys(WA_R))+'</div></details>'+
       '<details class="sq-more"><summary>Mensajes por etapa</summary><div class="sq-pls">'+plCard(Object.keys(WA_E).map(function(e){return 'wa_e_'+e}))+'</div></details>'+
       '<details class="sq-more"><summary>Guiones de llamada por etapa</summary><div class="sq-pls">'+plCard(Object.keys(CALL_E).map(function(e){return 'call_'+e}))+'</div></details></div>'+
     '<div class="card"><h3>Reglas automáticas</h3>'+

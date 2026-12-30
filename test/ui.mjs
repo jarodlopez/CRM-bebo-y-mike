@@ -189,13 +189,31 @@ try {
     ok(dos[0][0] === 'wa_primero' && sinLlamar(dos[0][1]) && dos[1][0] === 'wa_tpl' && trasLlamar(dos[1][1]), 'primer WhatsApp: dice «Te llamé» solo si de verdad se le llamó');
     const llamado = await pg.evaluate(() => !!byId(S.cur).llamadas); ok((llamado ? trasLlamar : sinLlamar)(wa), 'mensaje del botón de WhatsApp (con nombre y asesor): ' + wa.slice(0, 90)); }
   { // lo que Meta pide para aprobar una plantilla, en los mensajes de llamada sin respuesta y de seguimiento
-    const T = await pg.evaluate(() => [WA_DEF, WA_E['Intentando contacto'], WA_D3]), todos = await pg.evaluate(() => [WA_DEF, WA_D3].concat(Object.values(WA_X), Object.values(WA_E))), v = /\{\w+\}/g;
+    const T = await pg.evaluate(() => [WA_DEF, WA_E['Intentando contacto'], WA_D3].concat(Object.values(WA_R))), todos = await pg.evaluate(() => [WA_DEF, WA_D3].concat(Object.values(WA_X), Object.values(WA_E), Object.values(WA_R))), v = /\{\w+\}/g;
     ok(T.every((t) => t.length <= 1024 && !/^\s*\{|\}\s*$/.test(t) && !/\}\s*\{/.test(t) && !/\n{3}| {4}/.test(t) && t.split(/\s+/).length > 8 * t.match(v).length && t.match(/\n\d\. .+/g).every((x) => x.slice(4).length <= 25)), 'formato de Meta: variables con texto alrededor, pocas para el largo y opciones que caben en un botón');
     ok(todos.length > 10 && todos.every((t) => !/detalle|oferta|gratis|descuento|regalo|🎁|\{mes\}/i.test(t)), 'ningún mensaje de fábrica lleva promoción'); }
   ok(await pg.evaluate(() => { const a = localStorage.getItem('wa_tpl'); const r = Object.keys(WA_PREV).every((k) => WA_PREV[k].length && WA_PREV[k].every((t) => { const x = localStorage.getItem(k); localStorage.setItem(k, t); const b = waGet(k) === waDef(k); if (x === null) localStorage.removeItem(k); else localStorage.setItem(k, x); return b; })); if (a === null) localStorage.removeItem('wa_tpl'); else localStorage.setItem('wa_tpl', a); return r; }), 'si quedó guardado el mensaje de fábrica anterior, se usa el nuevo');
   { const lk = await pg.innerText('#dBody .lk'); ok(/(en|entró a) (Nuevo|Intentando contacto|Por agendar)/.test(lk) && /intentos?/.test(lk) && /seguidos sin respuesta/.test(lk) && /lead (nuevo|reciente|viejo)/.test(lk) && /(último contacto|sin contacto)/.test(lk), 'la ficha resume el lead en números: ' + lk.replace(/\n/g, ' ')); }
   ok(await pg.evaluate(() => { const l = { historial: '[22/12/2026 10:00am] a@b: Llamada: Buzón de voz\n[21/12/2026 9:00am] a@b: WhatsApp: Sin respuesta\n[20/12/2026 9:00am] a@b: Llamada: Contestó\n[19/12/2026 9:00am] a@b: Llamada: No contestó', intentos: 4 }; const n = leadNums(l); return n.intentos === 4 && n.positivos === 1 && n.sinResp === 2; }), 'cuenta los intentos sin respuesta desde la última respuesta');
   ok(await pg.evaluate(() => !!WA_E['Intentando contacto'] && !!WA_E['Contactado'] && !!CALL_E['Intentando contacto'] && !!CALL_E['Contactado'] && waKey({ id: 'x', etapa: 'Contactado' }) === 'wa_e_Contactado' && !/Stars|Hilux/.test(WA_E['Contactado'] + WA_E['Intentando contacto'])), 'mensajes y guiones nuevos para Intentando contacto y Contactado');
+  { // el mensaje sigue a lo último que se marcó, no solo a la etapa
+    const K = await pg.evaluate(() => {
+      const D = (n) => ymd(new Date(Date.now() - n * 864e5)), H = (a) => a.map(([n, t]) => { const d = D(n).split('-'); return '[' + d[2] + '/' + d[1] + '/' + d[0] + ' 10:00] a@b: ' + t; }).join('\n');
+      const RD = Date, hora = (h, f) => { const o = RD.prototype.getHours; RD.prototype.getHours = () => h; try { return f(); } finally { RD.prototype.getHours = o; } };
+      const k = (etapa, desde, hist, h, plan, x) => { const id = 'prueba', ant = S.colaItems; S.colaItems = plan ? [Object.assign({ id, plantilla: plan }, x)] : []; try { return hora(h || 10, () => waKey({ id, nombre: 'Ana', etapa, etapaDesde: D(desde), llamadas: 1, historial: H(hist) })); } finally { S.colaItems = ant; } };
+      const NC = 'Llamada: No contestó', SI = 'Llamada: Contestó', WS = 'WhatsApp: Sin respuesta', C = 'Contactado';
+      return {
+        contesto: k(C, 1, [[1, SI]]), noDespues: k(C, 1, [[0, NC], [1, SI]]), buzonTarde: k(C, 1, [[0, 'Llamada: Buzón de voz'], [1, SI]], 16), mismoDia: k(C, 0, [[0, NC], [0, SI]]),
+        aMano: k(C, 1, [[1, NC], [2, WS]]), aManoLuego: k(C, 1, [[0, NC], [1, NC]]), escribio: k(C, 1, [[0, WS], [1, SI]]), respWa: k(C, 0, [[0, 'WhatsApp: Respondió'], [1, WS]]),
+        cuatro: k(C, 5, [[0, NC], [1, WS], [2, NC], [3, WS], [5, SI]]), equivocado: k(C, 1, [[0, 'Llamada: Número equivocado'], [1, SI]]), agendar: k('Por agendar', 1, [[0, NC], [1, 'Llamada: Pidió agendar']]),
+        cita: k(C, 1, [[0, NC], [1, SI]], 10, 'wa_recordatorio', { cita: true }), noAsistio: k('Por reagendar', 1, [[0, NC], [1, SI]], 10, 'wa_noasistio'),
+        primera: k('Intentando contacto', 0, [[0, NC]], 10, 'wa_tpl'), tercera: k('Intentando contacto', 5, [[0, NC], [2, WS], [5, NC]], 10, 'wa_tpl3'), dia3: k('Intentando contacto', 3, [[2, NC], [3, WS]], 10, 'wa_tpl3'), cierre: k('Intentando contacto', 7, [[0, NC], [4, WS]], 10, 'wa_cierre')
+      };
+    });
+    const E = { contesto: 'wa_e_Contactado', noDespues: 'wa_r_llamada', buzonTarde: 'wa_r_llamada_tarde', mismoDia: 'wa_r_llamada', aMano: 'wa_e_Contactado', aManoLuego: 'wa_r_llamada', escribio: 'wa_r_mensaje', respWa: 'wa_r_chat', cuatro: 'wa_r_cierre', equivocado: 'wa_e_Contactado', agendar: 'wa_r_cita',
+      cita: 'wa_recordatorio', noAsistio: 'wa_noasistio', primera: 'wa_tpl', tercera: 'wa_r_llamada', dia3: 'wa_tpl3', cierre: 'wa_cierre' };
+    const mal = Object.keys(E).filter((x) => K[x] !== E[x]).map((x) => x + ': ' + K[x]);
+    ok(!mal.length, 'el mensaje de WhatsApp sigue al último resultado marcado (' + Object.keys(E).length + ' casos) ' + mal.join(', ')); }
   const area = await pg.inputValue('#tplTxt');
   ok(/^Hola \w+ 👋 Soy Jarod, de Bebo & Mike Mitsubishi en Toa Baja\./.test(area) && !/[{}]/.test(area) && !/Hilux|Stars/.test(area), 'la plantilla de la tarjeta ya sale con el nombre del lead y Bebo & Mike');
   const t3 = await pg.evaluate(() => { const id = S.cur, l = byId(id), ant = S.colaItems; S.colaItems = [{ id, paso: 'Día 3: WhatsApp de seguimiento', plantilla: 'wa_tpl3' }]; const r = waTexto(waActual(l), l); S.colaItems = ant; return r; });
@@ -750,6 +768,7 @@ try {
   ok(/no frena los demás pasos/.test(await pg.innerText('table.sq-t')), 'Secuencias: el paso de email dice que es sugerencia');
   ok(await pg.isDisabled('#sqSave'), 'Secuencias: Guardar inactivo sin cambios');
   ok(await pg.isChecked('[data-rg=topeLlamadas]') && await pg.isChecked('[data-rg=waPrimero]') && /Día 0 les va al revés/.test(await pg.innerText('.sq-wa')) && (await pg.locator('[data-pl=wa_primero]').inputValue()).includes('Te escribo por la info'), 'Secuencias: tope de llamadas, «WhatsApp primero» y su mensaje se pueden cambiar');
+  ok(await pg.locator('[data-pl^=wa_r_]').count() === 6, 'Secuencias: los mensajes según el último resultado se pueden editar');
   await pg.uncheck('[data-rg=waPrimero]');
   await pg.click('#sqAdd'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=t]').fill('Llamada de rescate');
   await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').fill('10'); await pg.locator('table.sq-t tbody tr').last().locator('[data-sf=dia]').dispatchEvent('change');
