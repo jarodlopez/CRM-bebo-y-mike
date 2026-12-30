@@ -207,11 +207,12 @@ try {
         aMano: k(C, 1, [[1, NC], [2, WS]]), aManoLuego: k(C, 1, [[0, NC], [1, NC]]), escribio: k(C, 1, [[0, WS], [1, SI]]), respWa: k(C, 0, [[0, 'WhatsApp: Respondió'], [1, WS]]),
         cuatro: k(C, 5, [[0, NC], [1, WS], [2, NC], [3, WS], [5, SI]]), equivocado: k(C, 1, [[0, 'Llamada: Número equivocado'], [1, SI]]), agendar: k('Por agendar', 1, [[0, NC], [1, 'Llamada: Pidió agendar']]),
         cita: k(C, 1, [[0, NC], [1, SI]], 10, 'wa_recordatorio', { cita: true }), noAsistio: k('Por reagendar', 1, [[0, NC], [1, SI]], 10, 'wa_noasistio'),
-        primera: k('Intentando contacto', 0, [[0, NC]], 10, 'wa_tpl'), tercera: k('Intentando contacto', 5, [[0, NC], [2, WS], [5, NC]], 10, 'wa_tpl3'), dia3: k('Intentando contacto', 3, [[2, NC], [3, WS]], 10, 'wa_tpl3'), cierre: k('Intentando contacto', 7, [[0, NC], [4, WS]], 10, 'wa_cierre')
+        primera: k('Intentando contacto', 0, [[0, NC]], 10, 'wa_tpl'), tercera: k('Intentando contacto', 5, [[0, NC], [2, WS], [5, NC]], 10, 'wa_tpl3'), dia3: k('Intentando contacto', 3, [[2, NC], [3, WS]], 10, 'wa_tpl3'), cierre: k('Intentando contacto', 7, [[0, 'Llamada: Buzón de voz'], [4, WS]], 10, 'wa_cierre'), cierreSinLlamar: k('Intentando contacto', 7, [[2, NC], [4, WS]], 10, 'wa_cierre'),
+        soloLlamadas: k('Intentando contacto', 3, [[0, 'Llamada: Buzón de voz'], [3, NC]], 10, 'wa_tpl'), react: k('Reactivación', 9, [[0, 'Llamada: Buzón de voz'], [9, NC]]), reactSinLlamar: k('Reactivación', 9, [[9, NC]])
       };
     });
     const E = { contesto: 'wa_e_Contactado', noDespues: 'wa_r_llamada', buzonTarde: 'wa_r_llamada_tarde', mismoDia: 'wa_r_llamada', aMano: 'wa_e_Contactado', aManoLuego: 'wa_r_llamada', escribio: 'wa_r_mensaje', respWa: 'wa_r_chat', cuatro: 'wa_r_cierre', equivocado: 'wa_e_Contactado', agendar: 'wa_r_cita',
-      cita: 'wa_recordatorio', noAsistio: 'wa_noasistio', primera: 'wa_tpl', tercera: 'wa_r_llamada', dia3: 'wa_tpl3', cierre: 'wa_cierre' };
+      cita: 'wa_recordatorio', noAsistio: 'wa_noasistio', primera: 'wa_tpl', tercera: 'wa_r_llamada', dia3: 'wa_tpl3', cierre: 'wa_r_llamada', cierreSinLlamar: 'wa_cierre', soloLlamadas: 'wa_r_llamada', react: 'wa_r_llamada', reactSinLlamar: 'wa_e_Reactivación' };
     const mal = Object.keys(E).filter((x) => K[x] !== E[x]).map((x) => x + ': ' + K[x]);
     ok(!mal.length, 'el mensaje de WhatsApp sigue al último resultado marcado (' + Object.keys(E).length + ' casos) ' + mal.join(', ')); }
   const area = await pg.inputValue('#tplTxt');

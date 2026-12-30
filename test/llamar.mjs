@@ -126,6 +126,8 @@ try {
   await pg.evaluate(() => sessionStorage.setItem('fs', JSON.stringify(__fs.data))); await login(pg); await pg.waitForSelector('.ll-p:not(.hide)');
   ok(/Prueba Cinco/.test(await pg.innerText('#llPanel')) && (await lead(pg, 'Prueba Cinco')).ll === 0, 'si la página se recarga en medio de la llamada, la pregunta vuelve a salir y no hay nada registrado');
   await pg.tap('[data-llres="No contestó"]'); await pg.waitForSelector('.ll-go'); await pg.tap('#llPanel [data-llno]');
+  ok((await pg.innerText('#dName')) === 'Prueba Cinco' && await pg.evaluate(() => S.view === 'list' && S.fl.canal === 'Facebook'), 'al recargar sigue abierta la misma ficha, con la lista y su filtro');
+  await pg.tap('#dClose'); await pg.evaluate(() => { S.fl.canal = ''; buildFilters(); });
 
   // error al guardar: no se pierde la llamada
   await pg.evaluate(() => { S.view = 'list'; S.lmode = 'tabla'; render(); window.__ri = api.registrarIntento; api.registrarIntento = () => Promise.reject(new Error('sin red')); });

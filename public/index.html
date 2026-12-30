@@ -232,9 +232,26 @@ function load(todo){ // todo = botón «Recargar»: vuelve a leer también la bi
     $('user').textContent=d.user;
     LOADED=Date.now();DIA=today();S.colaItems=null;S.colaCarga=0;
     $('loading').classList.add('hide');
-    buildFilters();marcaCarga();render();perfil();if(S.view!=='home')alCalcula(vencMem());campana();badgeBandeja();badgeReact();quitaVistaPublica();Llamar.retomar();marcasDealer();metaTrae();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
+    var pos=posLee();cqRestore();buildFilters();marcaCarga();render();posAbre(pos);perfil();if(S.view!=='home')alCalcula(vencMem());campana();badgeBandeja();badgeReact();quitaVistaPublica();Llamar.retomar();marcasDealer();metaTrae();clearTimeout(S.respT);S.respT=setTimeout(respaldoAuto,15000);
   }).catch(function(e){$('loading').innerHTML='No se pudieron cargar los leads: '+esc(e&&e.message||e)+'. <button class="btn s" id="reintentar">Reintentar</button>';$('reintentar').onclick=function(){load(true)}});
 }
+/* Al refrescar se vuelve a donde estabas: pantalla, filtros, lead abierto y la nota a medio escribir. Vale para esta pestaña y para la misma cuenta. */
+var POS_K='crm_pos',posHecho=false;
+function posGuarda(){
+  if(!LOADED||!posHecho)return;
+  var ab=$('drawer').classList.contains('open')&&S.cur,n=ab&&$('noteTxt');
+  try{sessionStorage.setItem(POS_K,JSON.stringify({u:$('user').textContent,v:S.view,lm:S.lmode||'',fl:S.fl,ct:S.colaTipo||'',cs:!!S.colaSin,id:ab||'',nota:n?n.value:''}))}catch(e){}
+}
+function posLee(){ // solo en la primera carga de la página: «Recargar» ya conserva todo en memoria
+  if(posHecho)return null;posHecho=true;
+  var p=null;try{p=JSON.parse(sessionStorage.getItem(POS_K)||'null')}catch(e){}
+  if(!p||p.u!==$('user').textContent||!$('v-'+p.v))return null;
+  S.view=p.v;if(p.lm)S.lmode=p.lm;Object.assign(S.fl,p.fl||{});S.colaTipo=p.ct||'';S.colaSin=!!p.cs;
+  return p;
+}
+function posAbre(p){if(!p||!p.id||!byId(p.id))return;openLead(p.id);if(p.nota&&$('noteTxt'))$('noteTxt').value=p.nota}
+window.addEventListener('pagehide',posGuarda);
+document.addEventListener('visibilitychange',function(){if(document.hidden)posGuarda()}); // el celular puede cerrar la pestaña sin avisar
 function marcaCarga(){var d=new Date(LOADED),h=((d.getHours()%12)||12)+':'+('0'+d.getMinutes()).slice(-2)+(d.getHours()<12?' am':' pm'),b=$('reload');b.querySelector('span').textContent=S.leads.length+' leads · '+h;b.setAttribute('aria-label','Recargar: '+S.leads.length+' leads, leídos a las '+h)}
 /* números pequeños del menú */
 function menuNum(k,n,t){document.querySelectorAll('[data-nb="'+k+'"]').forEach(function(e){e.textContent=n>0?n:'';e.title=n>0?t:''})}
@@ -760,20 +777,17 @@ function colaDe(id){return (S.colaItems||[]).filter(function(i){return i.id===id
 function esDia3(id){var c=colaDe(id);return !!(c&&c.plantilla==='wa_tpl3')}
 // clave de la plantilla de WhatsApp según el estatus (Nuevo usa la cadencia: primer contacto o día 3)
 // la cola dice qué plantilla toca (paso de la secuencia, recordatorio de cita, no asistió); si no, va por etapa
-// lo último que se marcó manda sobre la etapa, menos cuando toca cita, «No asistió» o el cierre de la secuencia
-function waKey(l){var c=colaDe(l.id),r=c&&(c.cita||c.plantilla==='wa_noasistio')?'':waRes(l,c&&c.plantilla);if(r)return r;
+// lo último que se marcó manda sobre la etapa, menos cuando toca cita o «No asistió»
+function waKey(l){var c=colaDe(l.id),r=c&&(c.cita||c.plantilla==='wa_noasistio')?'':waRes(l);if(r)return r;
   if(c&&c.plantilla&&(c.cita||c.plantilla==='wa_noasistio'||l.etapa==='Nuevo'||l.etapa==='Intentando contacto'||!WA_E[l.etapa]))return prKey(l,c.plantilla);return l.etapa==='Nuevo'||!WA_E[l.etapa]?prKey(l):'wa_e_'+l.etapa}
 /* Mensaje según el último resultado marcado ('' = el de siempre).
    Ya contactado: cuentan los intentos sin respuesta desde que respondió o desde que se le puso esa etapa a mano (los de ese mismo día se toman como anteriores a la marca).
-   Todavía sin contactar: solo si se le llamó hoy, no contestó y ya se le había escrito antes. */
+   Todavía sin contactar (o en Reactivación): si la llamada de hoy no la contestó y no era el primer intento. */
 var NO_CONTESTO=/^(Buzón de voz|No contest)/i;
-function waRes(l,plan){
+function waRes(l){
   var A=intentosDe(l),u=A[0],e=l.etapa;if(!u)return '';
   var noCogio=u.canal==='Llamada'&&NO_CONTESTO.test(u.res),llam=new Date().getHours()<15?'wa_r_llamada':'wa_r_llamada_tarde';
-  if(e==='Nuevo'||e==='Intentando contacto'){
-    var re=String(l.reintegro||'').substring(0,10);
-    return noCogio&&u.day===today()&&plan!=='wa_cierre'&&A.some(function(a){return a.canal==='WhatsApp'&&a.day>=re})?llam:'';
-  }
+  if(e==='Nuevo'||e==='Intentando contacto'||e===REACT)return noCogio&&u.day===today()&&(A.length>1||+l.intentos>1)?llam:'';
   if(e!=='Contactado'&&e!=='Por agendar'&&e!=='Por reagendar')return '';
   if(u.ok)return e==='Contactado'&&u.canal!=='Llamada'?'wa_r_chat':'';
   var de=String(l.etapaDesde||'').substring(0,10),aMano=!A.some(function(a){return a.ok&&a.day===de}),n=0;
@@ -1794,13 +1808,13 @@ $('colaBody').addEventListener('click',function(e){
     run('registrarIntento',box.dataset.id,box.dataset.tipo,rb.dataset.qres).then(function(n){replaceLead(n);S.ctlT=0;toast(n.aviso||'Gestión registrada');if(S.cq&&S.cq.done&&S.cq.ids.indexOf(n.id)>=0){S.cq.done[n.id]=1;cqSave()}if(respondio(n)&&document.contains(box)){box.innerHTML=notaHtml(n.id);if(box.previousElementSibling)box.previousElementSibling.classList.add('fin');notaFoco(box);return}renderCola()}).catch(function(){box.querySelectorAll('button').forEach(function(x){x.disabled=false})});
     return}
 },true);
-$('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0)S.cq.i=k;openLead(q.dataset.id)}});
+$('colaBody').addEventListener('click',function(e){var q=e.target.closest('.qr');if(q){var k=S.cq?S.cq.ids.indexOf(q.dataset.id):-1;if(k>=0){S.cq.i=k;cqSave()}openLead(q.dataset.id)}});
 // ---------- cola como tareas (estilo HubSpot): se entra y van pasando al finalizar ----------
 function cqPendientes(){var its=(S.colaItems||[]).filter(function(i){return i.grupo==='pendiente'&&colaTipoOk(i,S.colaTipo)});if(typeof prioCola==='function')its=prioCola(its);return its.map(function(i){return i.id})}
 function cqBanner(c){
   var n=cqPendientes().length;
   if(S.cq){var d=Object.keys(S.cq.done).length;
-    return '<div class="cq-run"><div><b>Cola en curso'+(S.cq.label?' · '+esc(S.cq.label):'')+'</b><span>'+d+' de '+S.cq.ids.length+' tareas completadas</span></div><div class="bar"><i style="width:'+Math.round(d/Math.max(1,S.cq.ids.length)*100)+'%"></i></div><button class="btn p" id="cqCont">Continuar</button><button class="btn" id="cqStop">Terminar cola</button></div>'}
+    return '<div class="cq-run"><div><b>Cola en curso'+(S.cq.label?' · '+esc(S.cq.label):'')+'</b><span>'+d+' de '+S.cq.ids.length+' tareas completadas'+(S.cq.day&&S.cq.day<today()?' · iniciada el '+fCorta(S.cq.day):'')+'</span></div><div class="bar"><i style="width:'+Math.round(d/Math.max(1,S.cq.ids.length)*100)+'%"></i></div><button class="btn p" id="cqCont">Continuar</button><button class="btn" id="cqStop">Terminar cola</button></div>'}
   return '<div class="cq-run"><div><b>Tareas de contacto</b><span>'+n+' leads por gestionar hoy</span></div><div class="sp"></div><button class="btn p" id="cqStart"'+(n?'':' disabled')+'>'+svg('chev')+'Iniciar cola</button></div>';
 }
 function cqStart(){
@@ -1809,18 +1823,19 @@ function cqStart(){
 }
 function cqSave(){
   var q=S.cq;
-  if(!q||!q.custom){lsSet('cc_queue','');return}
-  lsSet('cc_queue',JSON.stringify({day:today(),ids:q.ids,done:q.done,i:q.i,label:q.label||''}));
+  if(!q){lsSet('cc_queue','');return}
+  lsSet('cc_queue',JSON.stringify({day:q.day=q.day||today(),custom:q.custom?1:0,ids:q.ids,done:q.done,i:q.i,label:q.label||''}));
 }
+// la cola en curso se queda guardada en este navegador hasta que se termina o se cancela, aunque se refresque o cambie el día
 function cqRestore(){
   if(S.cq)return;
   var r=null;try{r=JSON.parse(lsGet('cc_queue')||'null')}catch(e){}
-  if(!r||r.day!==today()||!r.ids||!r.ids.length)return;
+  if(!r||!r.ids||!r.ids.length||(r.custom==null&&r.day!==today()))return; // las guardadas antes de este cambio (sin «custom») valían solo ese día
   var ids=r.ids.filter(byId);if(!ids.length)return;
   var done={};ids.forEach(function(x){if(r.done&&r.done[x])done[x]=1});
   var cur=r.ids[r.i||0],i=ids.indexOf(cur);
-  S.cq={ids:ids,i:i<0?0:i,done:done,custom:1,label:r.label};
-  toast('Cola retomada: '+(r.label||'personalizada'));
+  S.cq={ids:ids,i:i<0?0:i,done:done,custom:r.custom===0?0:1,label:r.label,day:r.day};
+  toast('Cola retomada'+(r.label?': '+r.label:''));
 }
 function cqOpen(){cqSave();var id=S.cq.ids[S.cq.i];if(!byId(id)){cqGo(1);return}openLead(id)}
 function cqGo(dir){

@@ -97,7 +97,7 @@ var Llamar = (function () {
   }
   function siguiente(id) { return siguientes(id)[0] || ''; }
   function abrir(id) {
-    var k = S.cq ? S.cq.ids.indexOf(id) : -1; if (k >= 0) S.cq.i = k;
+    var k = S.cq ? S.cq.ids.indexOf(id) : -1; if (k >= 0) { S.cq.i = k; cqSave(); }
     seguir = true; try { openLead(id); } finally { seguir = false; }
   }
   function pasar(id) {

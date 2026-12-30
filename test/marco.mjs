@@ -123,6 +123,21 @@ try {
     ok(JSON.stringify(r.map((x) => x[0])) === JSON.stringify(['Hola 👋 Soy yo.', 'Saludos. Espero.', 'Saludos, ¿con quién tengo el gusto? Soy yo.']) && r.every((x) => x[1] && x[2]), 'sin nombre: saludo sin «Sin» y la plantilla conserva {nombre} ' + JSON.stringify(r)); }
   await pg.context().close();
 
+  // ---------- refrescar con una cola en curso: sigue donde estaba hasta que se termina o se cancela ----------
+  { const q = await entrar({ viewport: { width: 1440, height: 900 } });
+    const recarga = async () => { await q.evaluate(() => sessionStorage.setItem('fs', JSON.stringify(__fs.data))); await q.reload({ waitUntil: 'commit' }); await q.waitForSelector('#login:not(.hide)'); await q.fill('#lgEmail', 'asesor@example.com'); await q.fill('#lgPass', 'clave123'); await q.click('#lgBtn'); await q.waitForSelector('#loading.hide', { state: 'attached' }); };
+    const cq = () => q.evaluate(() => S.cq && { ids: S.cq.ids.join(), i: S.cq.i, d: Object.keys(S.cq.done).join(), c: !!S.cq.custom });
+    await ir(q, 'cola'); await q.click('#cqStart'); await q.waitForSelector('#dTask:not(.hide)'); await q.click('#cqNext'); await q.waitForFunction(() => /TAREA 2 DE/.test(document.getElementById('dTask').innerText));
+    await q.fill('#noteTxt', 'nota a medias'); const a = await cq(), n = await q.innerText('#dName');
+    await recarga(); await q.waitForSelector('#drawer.open');
+    ok(JSON.stringify(await cq()) === JSON.stringify(a) && !a.c && a.d && (await q.innerText('#dName')) === n && /TAREA 2 DE \d+\s+1 completadas/.test(await q.innerText('#dTask')) && await q.inputValue('#noteTxt') === 'nota a medias' && await q.evaluate(() => S.view) === 'cola', 'refrescar: la cola del día sigue en la misma tarea, con lo completado y la nota sin guardar');
+    await q.click('#cqExit'); await recarga(); await q.waitForSelector('#cqCont'); ok(!(await q.locator('#drawer.open').count()), 'refrescar: si saliste de la ficha no se vuelve a abrir, y la cola ofrece «Continuar»');
+    await q.evaluate(() => { const r = JSON.parse(localStorage.getItem('cc_queue')); r.day = agMas(today(), -1); localStorage.setItem('cc_queue', JSON.stringify(r)); sessionStorage.removeItem('crm_pos'); });
+    await q.evaluate(() => { posHecho = false; }); await recarga(); ok(JSON.stringify((await cq()).ids) === JSON.stringify(a.ids), 'refrescar: la cola no vence al cambiar el día'); await ir(q, 'cola'); await q.waitForSelector('#cqStop'); ok(/iniciada el /.test(await q.innerText('.cq-run')), 'cola de otro día: dice cuándo se inició');
+    await q.click('#cqStop'); await q.waitForSelector('#cqStart'); await recarga(); await q.waitForSelector('#cqStart'); ok(!(await cq()), 'refrescar: una cola cancelada no vuelve');
+    await q.evaluate(() => localStorage.setItem('cc_queue', JSON.stringify({ day: '2020-01-01', ids: [S.leads[0].id], done: {}, i: 0, label: 'vieja' }))); await recarga(); ok(!(await cq()), 'una cola vieja guardada antes de este cambio no reaparece');
+    await q.context().close(); }
+
   // ---------- celular ----------
   const m = await entrar({ ...devices['Pixel 7'] });
   const cabe = async (v) => ok(await m.evaluate(() => innerWidth === screen.width && document.documentElement.scrollWidth <= screen.width), 'celular: ' + v + ' cabe en la pantalla');
