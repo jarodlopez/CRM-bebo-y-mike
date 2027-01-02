@@ -13,6 +13,8 @@ No hay servidor propio ni cuenta de servicio: solo una función de Vercel que le
 - `public/sheet.js` envío de actualizaciones a la hoja de Invicta (cola, reintentos, estado)
 - `apps-script/Code.gs` script que vive en la hoja de Invicta y recibe lo que manda el CRM
 - `api/inventario.mjs` función de Vercel (se publica sola): lee https://www.beboymike.com/inventario y devuelve las unidades. Una lectura al día: se guarda hasta las 4:00 am de Puerto Rico
+- `api/foto.mjs` función de Vercel: trae las fotos de catálogo del inventario para poder verlas y copiarlas (no acepta otras direcciones)
+- `public/autos.js` vista Inventario: fotos, especificaciones y un mensaje por vehículo listo para copiar, sin precio
 - `public/inventario.js` copia del inventario en el navegador (hasta las 4:00 am), Guía → Inventario y lista de «Vehículo de interés»
 - `public/llamar.js` llamada con un toque, solo en el celular (enlace `tel:` que abre la app de Phone.com; sin API ni tokens): normaliza el número, pregunta el resultado al volver y pasa al siguiente lead
 - `test/` pruebas (`node test/run.mjs`, `node test/marco.mjs`, `node test/llamar.mjs`, `node test/sheet.mjs`, `node test/inventario.mjs [--real]`, `node test/ui.mjs`)

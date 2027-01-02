@@ -1,4 +1,5 @@
 // Prueba de interfaz: navegador real + Firebase simulado (login) + Firestore en memoria. Uso: node test/ui.mjs
+import { fijaEnPagina } from './fecha.mjs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -36,7 +37,7 @@ const ok = (c, m) => { if (!c) throw new Error('FALLÓ: ' + m); console.log('OK:
 let browser;
 try {
   browser = await chromium.launch({ args: ['--no-proxy-server'] });
-  const pg = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const pg = await fijaEnPagina(await browser.newPage({ viewport: { width: 1400, height: 900 } }));
   const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
   pg.on('dialog', (d) => { console.log('dialog:', d.message().replace(/\n/g, ' | ')); const r = pg.__resp; pg.__resp = undefined; d.accept(r); });
   for (const [n, body] of [['firebase-app.js', FAKE_APP], ['firebase-auth.js', FAKE_AUTH], ['firebase-firestore.js', FS]])
@@ -635,7 +636,7 @@ try {
   if (SH) { await shot('pc-agenda-enlace'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); await shot('movil-agenda-enlace'); await pg.setViewportSize({ width: 1400, height: 900 }); await pg.waitForTimeout(200); }
   await pg.click('[data-cit=nueva]'); await pg.waitForFunction(() => /k=b{64}$/.test((document.querySelector('#citBox input') || {}).value || ''), null, { timeout: 8000 }); ok(true, 'Agenda: «Cambiar enlace» crea otro');
   // la página del dealer
-  { const cit = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SH ? 2 : 1 }); cit.on('pageerror', (e) => errs.push('citas: ' + e));
+  { const cit = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SH ? 2 : 1 }); await fijaEnPagina(cit); cit.on('pageerror', (e) => errs.push('citas: ' + e));
     await cit.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ body: '', contentType: 'text/css' })); await cit.route('**/script.google.com/**', responde);
     const k = await pg.evaluate(() => [-3, -1, 0, 1].map((n) => agMas(today(), n))), C = (id, nombre, cita, estado, vehiculo, vendedor) => ({ id, nombre, cita, estado, vehiculo: vehiculo || '', vendedor: vendedor || '' });
     const L = [C('c1', 'Prueba <b>U.', k[0] + 'T11:00', 'si', 'Mirage', 'Tricia'), C('c2', 'Luis E.', k[1] + 'T16:00', ''), C('c3', 'Carmen R.', k[2] + 'T00:30', '', 'Outlander Sport', 'Ricardo'), C('c4', 'Prueba D.', k[2] + 'T15:00', '', 'Eclipse Cross'), C('c5', 'Prueba T.', k[3], '', 'Outlander')];
@@ -745,7 +746,19 @@ try {
     await pg.evaluate(() => openLead(S.leads.find((l) => l.nombre === 'Luis Gómez').id)); await pg.waitForSelector('#e_vehiculo[list=invDl]'); await pg.fill('#e_vehiculo', 'Outlander 2027');
     ok(/2 en inventario \(2027\)/.test(await pg.innerText('.inv-h')) && (await pg.locator('#invDl option').count()) === 6, 'Ficha: el vehículo de interés se escoge del inventario y dice cuántos hay');
     await pg.evaluate(() => document.querySelector('.inv-h').scrollIntoView({ block: 'center' })); await shot('pc-ficha-inventario');
-    await pg.click('[data-invver]'); await pg.waitForFunction(() => S.view === 'guia' && document.getElementById('kbQ').value === 'Outlander'); ok((await pg.locator('.inv-t tbody tr').count()) === 4, 'Ficha: «en inventario» abre la lista ya filtrada');
+    await pg.click('[data-invver]'); await pg.waitForFunction(() => S.view === 'autos' && document.getElementById('auQ').value === 'Outlander'); ok((await pg.locator('.au').count()) === 4, 'Ficha: «en inventario» abre las tarjetas ya filtradas');
+    { const px = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 60; c.height = 40; c.getContext('2d').fillRect(0, 0, 60, 40); return c.toDataURL('image/jpeg').split(',')[1]; }), A = 'https://assets.dealerappcenter.com/x/';
+      const foto = (r) => r.fulfill({ body: Buffer.from(px, 'base64'), contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' } }); await pg.route('https://assets.dealerappcenter.com/**', foto); await pg.route('**/api/foto*', foto); await pg.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await pg.evaluate((a) => { const u = Inv.datos().u; Object.assign(u[0], { t: 'SE FWD', mo: '1.5L Turbo', c: 'Gris' }); Object.assign(u[1], { t: 'SE FWD', co: 'Gasolina', mc: 26, mh: 31, f: [a + '1.jpg', a + '2.jpg'] }); Object.assign(u[3], { t: 'SEL', f: ['http://media.chromedata.com/autoBuilderData/stockPhotos/1.jpg'] }); render(); }, A);
+      const nueva = pg.locator('.au', { hasText: 'Mitsubishi Outlander SE FWD 2027' }), usada = pg.locator('.au', { hasText: 'Mitsubishi Outlander SEL 2022' });
+      ok(await pg.locator('.au').count() === 4 && /2 unidades/.test(await nueva.innerText()) && /21,000 millas/.test(await usada.innerText()) && /Foto de catálogo/.test(await usada.innerText()) && !/\$|42,000|43,500/.test(await pg.innerText('#v-autos')), 'Inventario: los nuevos iguales van juntos, el usado con sus millas, y ningún precio a la vista');
+      await nueva.locator('[data-auf="1"]').click(); ok(/2 de 2/.test(await nueva.innerText()) && /2\.jpg$/.test(await nueva.locator('img').getAttribute('src')), 'Inventario: se pasan las fotos');
+      const lee = () => pg.evaluate(() => navigator.clipboard.readText());
+      await nueva.locator('[data-auc=msg]').click(); const mN = await lee(); await usada.locator('[data-auc=msg]').click(); const mU = await lee();
+      ok(mN === '🚗 *Mitsubishi Outlander SE FWD 2027*\n\n• Condición: Nuevo\n• Motor: 1.5L Turbo\n• Combustible: Gasolina\n• Consumo: 26 MPG ciudad / 31 MPG autopista\n• Colores: Gris, Rojo\n\n¿Te gustaría verlo en persona? Estamos en Toa Baja. ¿Qué día te queda mejor?' && /• Condición: Usado\n• Millaje: 21,000 millas/.test(mU) && !/\$|VIN|http|precio/i.test(mN + mU), 'Inventario: el mensaje sale listo para pegar, sin precio, VIN ni enlace');
+      await nueva.locator('[data-auc=foto]').click(); await pg.waitForFunction(() => /Foto copiada/.test(document.getElementById('toast').textContent)); ok(await pg.evaluate(async () => (await navigator.clipboard.read())[0].types.includes('image/png')), 'Inventario: la foto se copia para pegarla en el chat');
+      await pg.click('[data-aun=usados]'); ok(await pg.locator('.au').count() === 1, 'Inventario: filtro de usados'); await pg.selectOption('#auMk', 'Toyota'); await pg.fill('#auQ', ''); ok(await pg.locator('.au').count() === 1 && /Corolla Cross/.test(await pg.innerText('.au')), 'Inventario: filtro por marca'); await shot('pc-autos'); }
+    await pg.click('nav [data-v=guia]'); await pg.click('[data-kb=inv]'); await pg.fill('#kbQ', 'Outlander');
     ok(pedidos === 1, 'Inventario: se pide una sola vez al website');
     ok(await pg.evaluate(() => { const h = Date.UTC(2026, 11, 24, 12), d = (u) => ({ leido: new Date(u).toISOString(), t: u }); return Inv.alDia(d(Date.UTC(2026, 11, 24, 8, 1)), h) && Inv.alDia(d(Date.UTC(2026, 11, 24, 8, 1)), Date.UTC(2026, 11, 25, 7, 59)) && !Inv.alDia(d(Date.UTC(2026, 11, 24, 7, 50)), h) && !Inv.alDia(d(Date.UTC(2026, 11, 24, 8, 1)), Date.UTC(2026, 11, 25, 8, 1) + 36e5) && !Inv.alDia(null, h); }), 'Inventario: una lectura al día, desde las 4:00 am'); modo = 'mal'; await pg.click('[data-invya]'); await pg.waitForSelector('#kbBody .kb-warn'); ok(/última lista guardada/.test(await pg.innerText('#kbBody')) && (await pg.locator('.inv-t tbody tr').count()) === 4, 'Inventario: si el website falla se queda la última lista buena');
     await pg.setViewportSize({ width: 420, height: 900 }); await pg.fill('#kbQ', ''); await shot('movil-inventario'); await pg.setViewportSize({ width: 1400, height: 900 }); }

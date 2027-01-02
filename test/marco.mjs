@@ -141,7 +141,7 @@ try {
   // ---------- celular ----------
   const m = await entrar({ ...devices['Pixel 7'] });
   const cabe = async (v) => ok(await m.evaluate(() => innerWidth === screen.width && document.documentElement.scrollWidth <= screen.width), 'celular: ' + v + ' cabe en la pantalla');
-  for (const v of ['home', 'list', 'cola', 'agenda', 'react', 'dash', 'rep', 'inv', 'guia', 'seq']) { await ir(m, v); await m.waitForTimeout(v === 'dash' ? 900 : 250); if (v === 'dash') await m.evaluate(() => document.querySelectorAll('.pl:not([open])>summary').forEach((s) => s.click())); await cabe(v); }
+  for (const v of ['home', 'list', 'cola', 'agenda', 'react', 'dash', 'rep', 'inv', 'autos', 'guia', 'seq']) { await ir(m, v); await m.waitForTimeout(v === 'dash' ? 900 : 250); if (v === 'dash') await m.evaluate(() => document.querySelectorAll('.pl:not([open])>summary').forEach((s) => s.click())); await cabe(v); }
   await ir(m, 'home'); await m.waitForSelector('#homeBody .kc'); await m.tap('#belBtn');
   ok(await m.evaluate(() => { const r = document.getElementById('belPop').getBoundingClientRect(); return r.left >= 0 && r.right <= screen.width && r.bottom <= innerHeight; }), 'celular: la lista de alertas cabe'); await m.tap('#belBtn'); ok(await m.isHidden('#belPop'), 'celular: tocar otra vez la campana la cierra');
   await m.tap('#gs'); await m.keyboard.type('carmen'); await m.waitForSelector('#gsP .gs-r'); ok(await m.evaluate(() => { const r = document.getElementById('gsP').getBoundingClientRect(); return r.left >= 0 && r.right <= screen.width; }), 'celular: el buscador cabe');

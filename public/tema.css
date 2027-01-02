@@ -406,6 +406,19 @@ table.inv th,table.inv td{border:1px solid var(--line2);padding:7px 11px;text-al
 .inv-top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:6px}.inv-top .btn{margin-left:auto}
 .inv-t td{vertical-align:top}.inv-t td small{display:block;color:var(--dim);font-size:12px}.inv-t summary{cursor:pointer;color:var(--mut)}.inv-t td i{display:none}
 .inv-u{padding:5px 0;font-size:12.5px;white-space:normal;border-bottom:1px solid var(--line2)}.inv-u:last-child{border-bottom:0}.inv-u a{color:var(--mut)}.inv-u a:hover{color:var(--brand)}
+/* Inventario para el cliente: tarjetas con foto y mensaje */
+.au-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.au-f input{flex:1 1 220px;min-width:0}.au-f select{flex:0 1 195px;min-width:0}
+.au-i{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:14px}.au-i .btn{margin-left:auto}
+.au-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.au{display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r);background:var(--card);box-shadow:var(--sh)}
+.au-p{position:relative;aspect-ratio:3/2;background:var(--card3)}.au-p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}.au-p img.cat{object-fit:contain;background:#fff}
+.au-p .sf{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:13px}
+.au-p small{position:absolute;left:10px;bottom:10px;padding:2px 9px;border-radius:99px;background:rgba(18,18,20,.78);color:#fff;font-size:12px}.au-p small.n{left:auto;right:10px}
+.au-p button{position:absolute;top:50%;width:40px;height:40px;margin-top:-20px;padding:0;border:0;border-radius:50%;background:rgba(18,18,20,.66);color:#fff;font-size:22px;line-height:1;cursor:pointer}.au-p [data-auf="-1"]{left:8px}.au-p [data-auf="1"]{right:8px}
+.au-b{display:flex;flex-direction:column;gap:8px;flex:1;padding:14px 16px 16px}.au-b h3{margin:0;font:700 16px/1.3 var(--display);text-wrap:balance}.au-c{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mut)}
+.au-d{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}.au-d dt{color:var(--mut)}.au-d dd{margin:0;overflow-wrap:anywhere}
+.au-b details{font-size:13px}.au-b summary{cursor:pointer;color:var(--mut)}.au-m{margin-top:6px;padding:10px 12px;border-radius:var(--r3);background:var(--card2);white-space:pre-wrap;overflow-wrap:anywhere}
+.au-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:4px}.au-a .btn{flex:1 1 auto;justify-content:center}
 .kb-top.iv>.btn,.kb-top.iv #kbN,.kb-top.iv #kbV{display:none}.inv-h{margin-top:4px;font-size:12px;min-height:16px}
 .bj-r{cursor:pointer}.bj-r:hover{background:var(--card2)}.bj-d td{background:var(--card2);white-space:normal}
 .bj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 18px;padding:6px 0}.bj-grid small{display:block;color:var(--mut);font-size:12px}.bj-grid span{word-break:break-word}

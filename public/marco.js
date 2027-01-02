@@ -7,6 +7,7 @@ var SUBT = {
   rep: 'Inicio, cierre y reporte semanal para enviar',
   inv: 'Reporte FDL y agendamientos del mes en la hoja de Invicta',
   guia: 'Guion, preguntas, objeciones, mensajes e inventario',
+  autos: 'Fotos y especificaciones del website, listas para copiar y sin precio',
   react: 'Leads que dejaron de responder y vale la pena retomar',
   seq: 'Pasos de seguimiento, mensajes y reglas del equipo',
   bandeja: 'Leads que mandó la hoja de Google, para cargarlos al CRM'

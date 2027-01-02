@@ -61,8 +61,6 @@ window.renderGuia=function(){
   window.kbLoad().then(function(k){if(k)setKB(k);draw()}).catch(function(err){document.getElementById('kbBody').innerHTML='<p>No se pudo leer la guía: '+esc(err.message)+'</p>'});
 };
 function traeInv(ya){if(window.Inv)Inv.cargar(ya,true).then(function(){if(st.tab==='inv')draw()})}
-/* abre Guía → Inventario ya buscando un modelo (desde la ficha del lead) */
-window.abrirInventario=function(q){st.tab='inv';st.q=q||'';st.inv='todos';S.view='guia';render();var i=document.getElementById('kbQ');if(i)i.value=st.q;draw();traeInv()};
 function draw(){
   document.querySelectorAll('#v-guia [data-kb]').forEach(function(b){b.classList.toggle('on',b.dataset.kb===st.tab)});
   var iv=st.tab==='inv',kq=document.getElementById('kbQ');document.querySelector('#v-guia .kb-top').classList.toggle('iv',iv);kq.placeholder=iv?'Buscar modelo, año, color o VIN':'Buscar (ej. mensualidad, crédito, Eclipse)';

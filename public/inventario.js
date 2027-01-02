@@ -2,7 +2,7 @@
 // Lo lee /api/inventario (api/inventario.mjs) una vez al día: el día del inventario empieza a las 4:00 am de Puerto Rico.
 // Aquí se guarda una copia en este navegador para no pedirlo cada vez y para seguir viendo la última lista buena si el website falla. No toca Firestore ni los leads.
 (function(){
-var KEY='inv_web';
+var KEY='inv_web'; // v:2 = la copia trae especificaciones y fotos; una anterior se vuelve a pedir
 var D=leer(),pide=null,falla='',fallo=0;
 function leer(){try{var d=JSON.parse(localStorage.getItem(KEY)||'null');return d&&Array.isArray(d.u)&&d.u.length?d:null}catch(e){return null}}
 function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
@@ -16,11 +16,11 @@ function alDia(d,ahora){
 }
 /** fuerza = botón «Actualizar» · insiste = se abrió la pestaña Inventario (las fichas, si acaba de fallar, esperan 30 minutos) */
 function cargar(fuerza,insiste){
-  if(!fuerza&&(alDia(D)||!insiste&&Date.now()-fallo<18e5))return Promise.resolve(D);
+  if(!fuerza&&(D&&D.v===2&&alDia(D)||!insiste&&Date.now()-fallo<18e5))return Promise.resolve(D);
   if(pide)return pide;
   pide=fetch('/api/inventario'+(fuerza?'?ya='+Date.now():'')).then(function(r){return r.json().catch(function(){return {}}).then(function(j){
     if(!r.ok||!j.ok||!Array.isArray(j.unidades)||!j.unidades.length)throw new Error(j.error||'el lector respondió '+r.status);
-    falla='';fallo=0;D={t:Date.now(),leido:j.leido,parcial:!!j.parcial,u:j.unidades};
+    falla='';fallo=0;D={v:2,t:Date.now(),leido:j.leido,parcial:!!j.parcial,u:j.unidades};
     try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}
     return D;
   })}).catch(function(e){fallo=Date.now();falla=(e&&e.message)||String(e);return D}).then(function(d){pide=null;return d});

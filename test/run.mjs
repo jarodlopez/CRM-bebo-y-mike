@@ -1,3 +1,4 @@
+import './fecha.mjs';
 import assert from 'node:assert';
 import * as fs from './fake_fs.js';
 import { createApi, parseCsv, dayKey, CONFIG, sheetLead, limpiarSecuencias, agruparPasos, fechaCreacion, etapaTrasIntento, conWaPrimero, waPrimero, vencidoDe, intentosDe, llamadasSinResp, horasLlamada, otraHora, primerContacto } from '../public/core.js';
