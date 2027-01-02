@@ -53,6 +53,10 @@ try {
   // ---------- Inicio ----------
   const kc = async (t) => (await pg.innerText('#homeBody .kc:has-text("' + t + '") .kc-n')).trim();
   ok(await kc('Por contactar hoy') === '5' && await kc('Citas de hoy') === '0' && await kc('Leads nuevos') === '2' && /1 cita más en los próximos 7 días/.test(await pg.innerText('#homeBody .kg')), 'Inicio: las tarjetas salen de los leads que ya están cargados');
+  // al deslizar rápido, una computadora lenta aún no ha pintado el fondo de la página: el menú y el borde no pueden depender de él
+  { const st = await pg.addStyleTag({ content: 'html,body{background:#fff!important}' }), b64 = (await pg.screenshot()).toString('base64');
+    const px = await pg.evaluate(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return [[4, 300], [4, i.height - 4], [4, i.height / 2], [i.width - 4, 400], [i.width - 4, i.height - 4], [i.width / 2, i.height - 4]].map((p) => x.getImageData(p[0], p[1], 1, 1).data[0]); }, b64);
+    ok(px.every((v) => v < 60), 'marco: el menú y los bordes siguen oscuros aunque falte el fondo de la página: ' + px); await st.evaluate((e) => e.remove()); }
   ok(/^4 gestiones en 14 días/.test(await pg.innerText('#actP')) && await pg.locator('#gAct svg path').count() >= 3, 'Inicio: actividad de los últimos 14 días');
   { let r0 = await lecturas(pg); await pg.click('#actSeg [data-act=r]'); ok(/^2 respuestas/.test(await pg.innerText('#actP')) && await pg.getAttribute('#actSeg [data-act=r]', 'aria-pressed') === 'true', 'Inicio: la gráfica cambia a respuestas');
     await pg.click('#actSeg [data-act=n]'); ok(/^\d+ leads? nuevos?/.test(await pg.innerText('#actP')) && await lecturas(pg) === r0, 'Inicio: cambia a leads nuevos sin leer la base'); await pg.click('#actSeg [data-act=g]');

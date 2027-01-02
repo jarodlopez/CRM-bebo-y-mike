@@ -6,6 +6,8 @@ var CEL=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'');
 function real(u){return /^https:\/\/assets\.dealerappcenter\.com\//.test(u)}
 // las del dealer se piden directo; las de catálogo pasan por /api/foto porque su sitio no deja copiarlas
 function foto(u){return real(u)?u:'/api/foto?u='+encodeURIComponent(u)}
+// en la tarjeta va la copia pequeña que hace el website del dealer (unos 80 KB; las originales llegan a 6 MB y traban el scroll); si falla, la original
+function mini(u){return real(u)?'https://www.beboymike.com/_next/image?url='+encodeURIComponent(u)+'&w=640&q=75':foto(u)}
 /** Unidades → tarjetas. En los nuevos iguales cada dato sale de la primera unidad que lo tenga, y las fotos de la que tenga fotos propias. */
 function tarjetas(us){
   var g={},o=[];
@@ -32,7 +34,7 @@ function datos(c){
 function mensaje(c){return '🚗 *'+titulo(c)+'*\n\n'+datos(c).map(function(d){return '• '+d[0]+': '+d[1]}).join('\n')+'\n\n¿Te gustaría verlo en persona? Estamos en Toa Baja. ¿Qué día te queda mejor?'}
 function fotoHtml(c){
   var n=c.f.length,i=pos[c.k]||0,u=c.f[i];if(!n)return '<span class="sf">Sin foto en el website</span>';
-  return '<img loading="lazy" alt="'+esc(titulo(c)+(n>1?', foto '+(i+1):''))+'"'+(real(u)?' crossorigin="anonymous"':' class="cat"')+' src="'+esc(foto(u))+'">'+
+  return '<img loading="lazy" decoding="async" alt="'+esc(titulo(c)+(n>1?', foto '+(i+1):''))+'"'+(real(u)?' data-o="'+esc(u)+'"':' class="cat"')+' src="'+esc(mini(u))+'">'+
     (real(u)?'':'<small>Foto de catálogo</small>')+(n>1?'<button type="button" data-auf="-1" aria-label="Foto anterior">‹</button><button type="button" data-auf="1" aria-label="Foto siguiente">›</button><small class="n">'+(i+1)+' de '+n+'</small>':'');
 }
 function carta(c,i){
@@ -53,7 +55,8 @@ function pinta(){
   T=tarjetas(d.u.filter(function(x){
     if(st.con==='nuevos'&&!x.n||st.con==='usados'&&x.n||st.mk&&x.mk!==st.mk)return false;
     var t=Inv.norm([x.mk,x.m,x.t,x.y,x.c,x.v,x.ca,x.co].join(' '));return q.every(function(w){return t.indexOf(w)!==-1})}));
-  inf.innerHTML='<span class="user">Leído del website: '+esc(Inv.cuando())+'</span><button type="button" class="btn s" data-auya>Actualizar</button>'+
+  var nv=T.reduce(function(a,c){return a+c.u.length},0);
+  inf.innerHTML='<span><b>'+nv+(nv===1?' vehículo':' vehículos')+'</b>'+(T.length<nv?' en '+T.length+(T.length===1?' tarjeta':' tarjetas')+' (los nuevos iguales van juntos)':'')+'</span><span class="user">Leído del website: '+esc(Inv.cuando())+'</span><button type="button" class="btn s" data-auya>Actualizar</button>'+
     (Inv.falla()?'<p class="kb-warn">No se pudo leer el website ahora ('+esc(Inv.falla())+'). Esta es la última lista guardada.</p>':d.parcial?'<p class="kb-warn">El website no respondió completo: pueden faltar unidades.</p>':'');
   g.innerHTML=T.map(carta).join('')||'<p>Nada coincide con la búsqueda.</p>';
 }
@@ -91,7 +94,7 @@ window.renderAutos=function(){
           toast(sh&&x&&x.name==='NotAllowedError'?'Fotos listas: toca «Compartir fotos» otra vez':x&&x.message==='navegador'?'Este navegador no deja copiar fotos':'No se pudo traer la foto')}).then(function(){b.disabled=false});
       }
     });
-    el.addEventListener('error',function(e){if(e.target.tagName==='IMG')e.target.outerHTML='<span class="sf">La foto no cargó</span>'},true);
+    el.addEventListener('error',function(e){var m=e.target;if(m.tagName!=='IMG')return;if(m.dataset.o){m.src=m.dataset.o;m.removeAttribute('data-o')}else m.outerHTML='<span class="sf">La foto no cargó</span>'},true);
   }
   pinta();trae();
 };

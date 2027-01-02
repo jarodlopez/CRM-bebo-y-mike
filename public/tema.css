@@ -35,7 +35,8 @@ main,.drawer,.modal,.mm-pop,.sheet,.ll-p{scrollbar-color:#c9c9d1 transparent}
 
 /* ==================== marco: menú, barra de arriba y panel ==================== */
 .app{position:relative;z-index:1;display:grid;grid-template-columns:var(--sw) minmax(0,1fr);min-height:100vh}
-.side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:18px;padding:16px 14px 14px;color:var(--fmut);overflow:auto;scrollbar-width:none}
+/* el menú y el borde derecho llevan su propio fondo: si dependen del de la página, al deslizar rápido en una computadora lenta se ven blancos */
+.side{position:sticky;top:0;background:var(--frame);height:100vh;height:100dvh;display:flex;flex-direction:column;gap:18px;padding:16px 14px 14px;color:var(--fmut);overflow:auto;scrollbar-width:none}
 .side::-webkit-scrollbar{display:none}
 .brand{display:flex;align-items:center;gap:12px;padding:0 6px}
 .brand span{width:46px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}.brand img{width:42px;height:auto;display:block}
@@ -68,6 +69,7 @@ header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:
 header.top::after,.content::after{content:"";pointer-events:none;height:var(--pr);background-repeat:no-repeat;background-size:var(--pr) var(--pr);background-position:0 0,100% 0}
 header.top::after{position:absolute;left:0;right:0;top:100%;background-image:radial-gradient(circle at 100% 100%,transparent calc(var(--pr) - .5px),var(--frame) var(--pr)),radial-gradient(circle at 0 100%,transparent calc(var(--pr) - .5px),var(--frame) var(--pr))}
 .content::after{position:fixed;z-index:19;left:var(--sw);right:var(--gap);bottom:var(--gap);background-image:radial-gradient(circle at 100% 0,transparent calc(var(--pr) - .5px),var(--frame) var(--pr)),radial-gradient(circle at 0 0,transparent calc(var(--pr) - .5px),var(--frame) var(--pr));box-shadow:0 var(--gap) 0 0 var(--frame)}
+.content::before{content:"";position:fixed;z-index:18;top:0;right:0;bottom:0;width:var(--gap);background:var(--frame);pointer-events:none}body.pub .content::before{display:none}
 main{flex:1;width:100%;padding:26px 28px 64px;background:var(--bg)}
 main>*{max-width:1640px;margin-left:auto;margin-right:auto}
 .vh{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:20px}
